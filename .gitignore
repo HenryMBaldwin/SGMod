@@ -15,3 +15,5 @@ mods/SGProbeClone/capture/*
 !mods/SGProbeClone/capture/.keep
 mods/SGProbeRoot/capture/*
 !mods/SGProbeRoot/capture/.keep
+mods/SGProbeRegistry/capture/*
+!mods/SGProbeRegistry/capture/.keep
