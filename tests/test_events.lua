@@ -63,7 +63,7 @@ return {
             local names = table.concat(events.names(), ",")
             assert(
                 names
-                    == "catalog_ready,hud_ready,item_equipped,loot_list_generated,statue_group_constructed,statue_setup"
+                    == "catalog_ready,hud_ready,item_equipped,loot_list_generated,map_loaded,statue_group_constructed,statue_setup"
             )
             local ok, err = pcall(events.on, "statue_spawned", function() end)
             assert(not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'), err)
@@ -236,6 +236,54 @@ return {
             local calls, handler = recorder()
             require("sgmod").events.on("catalog_ready", handler)
             assert(#calls == 1 and #stub.construct_listeners == 0)
+        end,
+    },
+
+    {
+        "map_loaded fires once the local pawn is in the new game state's world",
+        function(stub)
+            local function world_object(stub_, name)
+                local world = stub_.object(name, "World")
+                local function in_world(object)
+                    function object:GetWorld()
+                        return world
+                    end
+                    return object
+                end
+                return in_world
+            end
+            local in_hub = world_object(stub, "L_Hub")
+            local hub_pawn = in_hub(stub.object("BP_Player_C_0", "BP_Player_C"))
+            local controller =
+                in_hub(stub.object("BP_PlayerController_C_0", "BP_PlayerController_C", { Pawn = hub_pawn }))
+            function controller:IsLocalPlayerController()
+                return true
+            end
+            stub.instances.PlayerController = { controller }
+
+            local events = require("sgmod").events
+            local calls, handler = recorder()
+            events.on("map_loaded", handler)
+            assert(#calls == 1 and calls[1].map == "L_Hub" and calls[1].pawn == hub_pawn)
+
+            local in_run = world_object(stub, "L_Run_01")
+            stub.construct(paths.classes.game_state, in_run(stub.object("BP_GameState_C_0", "BP_GameState_C")))
+            stub.advance_frames(3)
+            assert(#calls == 1)
+            local run_pawn = in_run(stub.object("BP_Player_C_1", "BP_Player_C"))
+            controller.Pawn = run_pawn
+            stub.advance_frames(1)
+            assert(#calls == 2 and calls[2].map == "L_Run_01" and calls[2].pawn == run_pawn)
+            stub.advance_frames(5)
+            assert(#calls == 2)
+
+            stub.construct(paths.classes.game_state, stub.object("Default__BP_GameState_C", "BP_GameState_C"))
+            stub.advance_frames(events.MAP_WAIT_FRAMES + 1)
+            assert(#calls == 2 and stub.active_actions() == 0)
+
+            local late, late_handler = recorder()
+            events.on("map_loaded", late_handler)
+            assert(#late == 1 and late[1].map == "L_Run_01")
         end,
     },
 

@@ -12,6 +12,9 @@ local Events = {}
 --- Frames a newly constructed HUD widget has to reach the viewport before it is ignored.
 Events.HUD_WAIT_FRAMES = 600
 
+--- Frames a newly constructed game state has for the local pawn to appear in its world before it is ignored.
+Events.MAP_WAIT_FRAMES = 600
+
 ---@class SG.EventHandle
 ---@field name string
 ---@field active boolean False once removed or refused.
@@ -113,6 +116,49 @@ local DEFINITIONS = {
                 end,
             })
             return hook.reason
+        end,
+    },
+
+    map_loaded = {
+        sticky = true,
+        current = function(fields)
+            return util.valid(fields.pawn)
+        end,
+        start = function(fire)
+            local frames = require("sgmod.core.frames")
+            local player = require("sgmod.player")
+            local function local_pawn()
+                local controller = player.controller()
+                local pawn = controller
+                    and util.safe(function()
+                        return controller.Pawn
+                    end)
+                return util.valid(pawn) and pawn or nil
+            end
+            local function world_name(object)
+                return util.safe(function()
+                    return util.name(object:GetWorld())
+                end)
+            end
+            local existing = local_pawn()
+            if existing then
+                fire({ map = world_name(existing), pawn = existing })
+            end
+            require("sgmod.construct").on_construct(game_paths.classes.game_state, function(game_state)
+                local waited = 0
+                local wait
+                wait = frames.each(function()
+                    waited = waited + 1
+                    local map = util.valid(game_state) and world_name(game_state)
+                    local pawn = map and local_pawn()
+                    if pawn and world_name(pawn) == map then
+                        wait:remove()
+                        fire({ map = map, pawn = pawn })
+                    elseif not util.valid(game_state) or waited >= Events.MAP_WAIT_FRAMES then
+                        wait:remove()
+                    end
+                end)
+            end)
         end,
     },
 

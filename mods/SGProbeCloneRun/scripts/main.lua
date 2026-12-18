@@ -171,18 +171,15 @@ sg.events.on("item_equipped", function(fields)
     end
 end)
 
-sg.events.on("hud_ready", function()
+sg.events.on("map_loaded", function(fields)
     offered_this_batch = false
-    local in_hub = sg.player.map() == sg.game.paths.maps.hub
-    sg.timer.after_frames(2, function()
-        report("map loaded")
-        if in_hub then
-            chest_pending = true
-        elseif chest_pending then
-            chest_pending = false
-            spawn_chest()
-        end
-    end)
+    report("map loaded")
+    if fields.map == sg.game.paths.maps.hub then
+        chest_pending = true
+    elseif chest_pending then
+        chest_pending = false
+        spawn_chest()
+    end
 end)
 
 sg.input.bind(mod.config.report_key, function()
