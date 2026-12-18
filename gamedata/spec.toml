@@ -1,0 +1,34 @@
+# What SGMod needs from the game, by name. tools/gen_paths.py finds each one in a UE4SS object dump
+# and writes shared/sgmod/game/generated/paths.lua.
+
+# Class name, as the last part of its path.
+[classes]
+statue_group = "BP_Prayer_Statue_Group_C"
+seed_chest = "BP_SeedChoice_Base_C"
+player_state = "NG_PlayerState"
+hud_root = "W_PrimaryUILayout_C"
+base_item_asset = "NG_BaseItemAsset"
+item_asset = "NG_ItemAsset"
+weapon_asset = "NG_TreeItemAsset"
+class_asset = "NG_ClassAsset"
+
+# Owning class and function name.
+[functions]
+setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
+generate_loot_list = "BP_SeedChoice_Base_C:GenerateLootList"
+equip_item = "NG_PlayerState:EquipItem"
+get_equipped_items = "NG_PlayerState:GetEquippedItems"
+get_random_item = "NG_ItemBlueprintFunctionLibrary:GetRandomItem"
+get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
+
+# Object name, as the last part of its path.
+[objects]
+item_library = "Default__NG_ItemBlueprintFunctionLibrary"
+
+# Map names as the world reports them; copied through unchanged.
+[maps]
+startup = "L_Startup"
+hub = "L_Hub"
+tutorial = "L_Tutorial"
+transition = "L_Transition"
+run = "L_MasterLevel"

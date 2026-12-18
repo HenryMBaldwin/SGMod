@@ -13,8 +13,8 @@ install *mods=default_mods:
 dry-run *mods=default_mods:
     tools/install.sh --dry-run {{ mods }}
 
-# Run the unit tests and the installer test
-test: test-lua test-install
+# Run every test and check that generated game data matches its spec
+test: test-lua test-install test-gen
 
 # Run the Lua unit tests
 test-lua:
@@ -23,6 +23,15 @@ test-lua:
 # Run the installer against a fake repo and game folder
 test-install:
     tests/install_test.sh
+
+# Test the game data generators and check generated files match gamedata/spec.toml
+test-gen:
+    python3 tests/test_gen_paths.py
+    python3 tools/gen_paths.py --check
+
+# Regenerate game paths from a UE4SS object dump (default: the game's ue4ss folder)
+gen-paths *dump:
+    python3 tools/gen_paths.py {{ if dump == "" { "" } else { "--dump " + dump } }}
 
 # Format Lua and Markdown
 fmt:
