@@ -6,6 +6,8 @@ local GENERATE_LOOT_LIST = "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedCh
 local STATUE_GROUP_CLASS = "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue_Group.BP_Prayer_Statue_Group_C"
 local SETUP_STATUE = STATUE_GROUP_CLASS .. ":SetupStatue"
 local ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
+local EQUIP_ITEM = "/Script/NinjaGarden.NG_PlayerState:EquipItem"
+local SEED_PATH = "/Game/GameplayAbilitySystem/Seeds/KillHeal/Seed_KillHeal.Seed_KillHeal"
 
 local function enable_blueprint_hooks()
     local util = require("sgmod.util")
@@ -29,9 +31,68 @@ local function status_line(stub, check_name)
     return last
 end
 
+local function text(value)
+    return {
+        ToString = function()
+            return value
+        end,
+    }
+end
+
+local function seed_item(stub)
+    return stub.object("Seed_KillHeal", "NG_ItemAsset", {
+        ItemName = text("Blessed Seedling"),
+        ItemTag = tag("Item.Seed.KillHeal"),
+        PrayerTag = tag("Gameplay.Prayer.Matriarch"),
+        ItemRarity = 2,
+        Price = 300,
+    })
+end
+
+local function expose_item_catalog(stub, item_paths)
+    local library = stub.object("Default__KismetSystemLibrary", "KismetSystemLibrary")
+    function library:GetPrimaryAssetIdList(asset_type, out_ids)
+        assert(asset_type.Name:ToString() == "Item")
+        for i, path in ipairs(item_paths) do
+            out_ids[i] = { PrimaryAssetName = FName(path) }
+        end
+    end
+    function library:GetSoftObjectReferenceFromPrimaryAssetId(id)
+        return id
+    end
+    function library:Conv_SoftObjectReferenceToString(soft)
+        return text(soft.PrimaryAssetName:ToString())
+    end
+    stub.objects["/Script/Engine.Default__KismetSystemLibrary"] = library
+end
+
+local function enter_map(stub, map_name, with_state)
+    local world = stub.object(map_name, "World")
+    local state = with_state and stub.object("NG_PlayerState_0", "NG_PlayerState") or stub.invalid_object()
+    function state:GetEquippedItems()
+        return {}
+    end
+    function state:HasAuthority()
+        return true
+    end
+    local controller = stub.object("BP_PlayerController_C_0", "BP_PlayerController_C", { PlayerState = state })
+    function controller:IsLocalPlayerController()
+        return true
+    end
+    function controller:GetWorld()
+        return world
+    end
+    function controller:HasAuthority()
+        return true
+    end
+    stub.instances.PlayerController = { controller }
+    stub.instances.World = { world }
+    return state
+end
+
 local function load_mod(stub)
     enable_blueprint_hooks()
-    for _, path in ipairs({ GET_RANDOM_ITEM, GENERATE_LOOT_LIST, SETUP_STATUE }) do
+    for _, path in ipairs({ GET_RANDOM_ITEM, GENERATE_LOOT_LIST, SETUP_STATUE, EQUIP_ITEM }) do
         stub.loaded_functions[path] = true
     end
     stub.loadable[ASSET] = stub.object("UI_HousesSymbol_Keeper_01", "Texture2D")
@@ -115,6 +176,64 @@ return {
             load_mod(stub)
             stub.advance_ms(30000)
             assert(status_line(stub, "native_hook"):match("WAITING%s+native_hook%s+open or reroll a seed chest"))
+        end,
+    },
+    {
+        "step 5 probes pass when items, the player, the loot list and EquipItem are readable",
+        function(stub)
+            local item = seed_item(stub)
+            stub.loadable[SEED_PATH] = item
+            expose_item_catalog(stub, { SEED_PATH })
+            load_mod(stub)
+
+            local state = enter_map(stub, "Hub_Garden", true)
+            stub.advance_ms(2000)
+            enter_map(stub, "L_Forest_01", true)
+            stub.advance_ms(3000)
+
+            local chest = stub.object("BP_SeedChoice_C_0", "BP_SeedChoice_C", {
+                LootList = { item },
+                ReplicatedItemAssets = { item },
+            })
+            stub.call_hook(GENERATE_LOOT_LIST, nil, stub.param(chest))
+            stub.call_hook(EQUIP_ITEM, nil, stub.param(state), stub.param(item), stub.param(1), stub.param(false))
+            stub.press(Key.F8)
+
+            for _, check_name in ipairs({ "item_registry", "item_fields", "local_player", "loot_list", "item_equipped" }) do
+                local line = status_line(stub, check_name)
+                assert(line and line:match("PASS"), check_name .. ": " .. tostring(line))
+            end
+            assert(status_line(stub, "item_fields"):match("Blessed Seedling"))
+            assert(status_line(stub, "loot_list"):match("1 items: Blessed Seedling"))
+            assert(status_line(stub, "item_equipped"):match("level 1, host true"))
+            local catalog = require("sgmod.util").read_file(SGMOD_ROOT .. "/SGConstraintCheck/item_catalog_probe.tsv")
+            assert(catalog and catalog:match("Item%.Seed%.KillHeal\tBlessed Seedling\tGameplay%.Prayer%.Matriarch"))
+        end,
+    },
+
+    {
+        "local_player waits until both the hub and a run map have a player state",
+        function(stub)
+            load_mod(stub)
+            enter_map(stub, "Hub_Garden", true)
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            assert(status_line(stub, "local_player"):match("WAITING.*Hub_Garden: controller 1/1, state 1/1"))
+            stub.instances.PlayerController = nil
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            assert(status_line(stub, "local_player"):match("no local controller in"))
+        end,
+    },
+
+    {
+        "item_registry fails with the reason when the asset manager lists no items",
+        function(stub)
+            expose_item_catalog(stub, {})
+            load_mod(stub)
+            stub.advance_ms(5000)
+            stub.press(Key.F8)
+            assert(status_line(stub, "item_registry"):match("FAIL.*returned no Item ids"))
         end,
     },
 }
