@@ -11,3 +11,5 @@ mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
 mods/SGProbeEquip/capture/*
 !mods/SGProbeEquip/capture/.keep
+mods/SGProbeClone/capture/*
+!mods/SGProbeClone/capture/.keep
