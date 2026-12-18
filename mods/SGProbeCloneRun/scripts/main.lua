@@ -1,4 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
+-- Spawns a seed chest in front of the player on the first map after the hub.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -19,6 +20,34 @@ local clone
 local clone_address
 local clone_count = 0
 local offered_this_batch = false
+local chest_pending = true
+
+-- Distance in front of the player, in Unreal units, where the seed chest spawns.
+local CHEST_DISTANCE = 300
+
+local function spawn_chest()
+    local controller = sg.player.controller()
+    local ok, err = pcall(function()
+        local pawn = controller.Pawn
+        local location = pawn:K2_GetActorLocation()
+        local forward = pawn:GetActorForwardVector()
+        local yaw = pawn:K2_GetActorRotation().Yaw
+        local class = sg.assets.load(sg.game.paths.classes.seed_chest)
+        local chest = controller:GetWorld():SpawnActor(class, {
+            X = location.X + forward.X * CHEST_DISTANCE,
+            Y = location.Y + forward.Y * CHEST_DISTANCE,
+            Z = location.Z,
+        }, { Pitch = 0, Yaw = yaw + 180, Roll = 0 })
+        if not util.valid(chest) then
+            error("SpawnActor returned no actor")
+        end
+    end)
+    if ok then
+        mod.log:info("spawned a seed chest")
+    else
+        mod.log:error("could not spawn a seed chest: %s", tostring(err))
+    end
+end
 
 local function make_clone()
     local source = sg.content.items.get("seed", SOURCE_ID)
@@ -144,8 +173,15 @@ end)
 
 sg.events.on("hud_ready", function()
     offered_this_batch = false
+    local in_hub = sg.player.map() == sg.game.paths.maps.hub
     sg.timer.after_frames(2, function()
         report("map loaded")
+        if in_hub then
+            chest_pending = true
+        elseif chest_pending then
+            chest_pending = false
+            spawn_chest()
+        end
     end)
 end)
 
