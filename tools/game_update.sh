@@ -4,13 +4,15 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: tools/game_update.sh [--game DIR] [--timeout SECONDS] [--no-launch]
+Usage: tools/game_update.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--mod NAME]
 
 Installs SGGameUpdate, launches Serpent's Gaze through Steam, waits for its
 capture marker, then regenerates paths, deity data, and LuaLS item aliases. The
 update mod runs in isolation; the previous mods.txt and any existing update mod
 are restored when this command exits. --no-launch verifies that installation and
-restoration path without launching Steam.
+restoration path without launching Steam. --mod runs another unattended mod
+from mods/ the same way and copies its capture folder to the scratch path it
+prints, without regenerating anything.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
@@ -24,6 +26,7 @@ steam_game="$HOME/.steam/steam/steamapps/common/Serpent's Gaze"
 game="${SG_GAME_DIR:-$steam_game}"
 timeout_seconds=180
 launch=1
+mod_name=SGGameUpdate
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -38,6 +41,11 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --no-launch) launch=0 ;;
+        --mod)
+            [[ $# -ge 2 && "$2" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "error: --mod needs a mod folder name" >&2; exit 2; }
+            mod_name="$2"
+            shift
+            ;;
         -h | --help)
             usage
             exit 0
@@ -59,7 +67,7 @@ ue4ss="$win64/ue4ss"
 exe="$win64/NinjaGarden-Win64-Shipping.exe"
 mods_directory="$ue4ss/Mods"
 mods_txt="$mods_directory/mods.txt"
-update_mod="$mods_directory/SGGameUpdate"
+update_mod="$mods_directory/$mod_name"
 capture="$update_mod/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
@@ -86,25 +94,25 @@ snapshot="$(mktemp -d "$ue4ss/.sgmod-game-update.XXXXXX")"
 had_update_mod=0
 if [[ -e "$update_mod" ]]; then
     had_update_mod=1
-    cp -a "$update_mod" "$snapshot/SGGameUpdate"
+    cp -a "$update_mod" "$snapshot/$mod_name"
 fi
 cp -a "$mods_txt" "$snapshot/mods.txt"
 
 restore() {
     local restored_mods="$mods_txt.sgmod-restore"
-    sed -E 's/^([[:space:]]*SGGameUpdate[[:space:]]*:[[:space:]]*)1([[:space:]]*)$/\10\2/' "$snapshot/mods.txt" >"$restored_mods"
+    sed -E "s/^([[:space:]]*$mod_name[[:space:]]*:[[:space:]]*)1([[:space:]]*)\$/\\10\\2/" "$snapshot/mods.txt" >"$restored_mods"
     mv "$restored_mods" "$mods_txt"
     rm -rf "$update_mod"
     if [[ $had_update_mod -eq 1 ]]; then
-        mv "$snapshot/SGGameUpdate" "$update_mod"
+        mv "$snapshot/$mod_name" "$update_mod"
     fi
     rm -rf "$snapshot"
 }
 trap restore EXIT
 
-"$repo/tools/install.sh" --game "$game" SGGameUpdate
-awk '
-    /^[[:space:]]*SGGameUpdate[[:space:]]*:/ {
+"$repo/tools/install.sh" --game "$game" "$mod_name"
+awk -v mod_name="$mod_name" '
+    $0 ~ "^[[:space:]]*" mod_name "[[:space:]]*:" {
         sub(/:[[:space:]]*[01][[:space:]]*$/, ": 1")
         print
         next
@@ -132,7 +140,7 @@ while [[ ! -f "$capture/complete" && $SECONDS -lt $deadline ]]; do
 done
 
 if [[ ! -f "$capture/complete" ]]; then
-    echo "error: SGGameUpdate did not finish within ${timeout_seconds}s" >&2
+    echo "error: $mod_name did not finish within ${timeout_seconds}s" >&2
     pids="$(pgrep -f '[N]injaGarden-Win64-Shipping\.exe' || true)"
     if [[ -n "$pids" ]]; then
         echo "terminating timed-out game process(es): $pids" >&2
@@ -142,8 +150,17 @@ if [[ ! -f "$capture/complete" ]]; then
 fi
 
 status="$(tr -d '\r\n' <"$capture/complete")"
+if [[ "$mod_name" != SGGameUpdate ]]; then
+    results="${TMPDIR:-/tmp}/sgmod-$mod_name-$(date +%Y%m%d-%H%M%S)"
+    cp -a "$capture" "$results"
+    echo "$mod_name finished: $status; results in $results"
+    if [[ -n "$save_backup" ]] && ! diff -rq "$save_backup" "$saves" >/dev/null; then
+        echo "warning: the game changed its saves during the run; the previous saves are in $save_backup" >&2
+    fi
+    exit 0
+fi
 if [[ "$status" != "complete" ]]; then
-    echo "error: SGGameUpdate reported $status; see $capture/report.lua" >&2
+    echo "error: $mod_name reported $status; see $capture/report.lua" >&2
     exit 1
 fi
 

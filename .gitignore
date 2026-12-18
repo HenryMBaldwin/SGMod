@@ -5,3 +5,5 @@ mods/SGGameUpdate/capture/*
 !mods/SGGameUpdate/capture/.keep
 .markdownlint.json
 /types/game/
+mods/SGProbeItems/capture/*
+!mods/SGProbeItems/capture/.keep
