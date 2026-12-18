@@ -6,6 +6,7 @@ mod manifest;
 mod new;
 mod package;
 mod project;
+mod tags;
 
 use std::path::PathBuf;
 
@@ -43,6 +44,25 @@ enum Command {
     },
     /// Build the Thunderstore package into dist/
     Package,
+    /// Write the gameplay tags for the items in content.json, which dev also does
+    Tags {
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+}
+
+/// Declares the project's item tags and says so when the game needs a restart to read new ones.
+fn declare_tags(project: &Project, game: &Game) {
+    match tags::declare(project, game) {
+        Ok(Some(declared)) if declared.added > 0 => println!(
+            "{}: {} new item tags; the game reads them when it next starts",
+            declared.file.display(),
+            declared.added
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("error: {error:#}"),
+    }
 }
 
 fn main() -> Result<()> {
@@ -64,21 +84,36 @@ fn main() -> Result<()> {
             let game = Game::locate(game.as_deref())?;
             project.write_editor_settings(&game)?;
             let target = game.mods_dir().join(project.name());
-            let print = |report: Result<deploy::DeployReport>| match report {
-                Ok(report) if watch && report == deploy::DeployReport::default() => {}
-                Ok(report) => println!(
-                    "{}: {} copied, {} removed",
-                    target.display(),
-                    report.copied,
-                    report.removed
-                ),
-                Err(error) => eprintln!("error: {error:#}"),
+            let print = |report: Result<deploy::DeployReport>| {
+                match report {
+                    Ok(report) if watch && report == deploy::DeployReport::default() => {}
+                    Ok(report) => println!(
+                        "{}: {} copied, {} removed",
+                        target.display(),
+                        report.copied,
+                        report.removed
+                    ),
+                    Err(error) => eprintln!("error: {error:#}"),
+                }
+                declare_tags(&project, &game);
             };
             if watch {
                 println!("watching {}; press Ctrl+C to stop", project.root.display());
                 deploy::watch(&project, &game, print)?;
             } else {
                 print(Ok(deploy::deploy(&project, &game)?));
+            }
+        }
+        Command::Tags { game } => {
+            let project = Project::find(&current)?;
+            let game = Game::locate(game.as_deref())?;
+            match tags::declare(&project, &game)? {
+                Some(declared) => println!(
+                    "{}: {} new item tags",
+                    declared.file.display(),
+                    declared.added
+                ),
+                None => println!("no content.json in {}", project.root.display()),
             }
         }
         Command::Package => {

@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "id": "TestSeed",
+      "from": "seed:HealStatBuff",
+      "name": "SGMod Test Seed",
+      "rarity": "rare",
+      "effect_from": "weed:Swiftness"
+    }
+  ]
+}

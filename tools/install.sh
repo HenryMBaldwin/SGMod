@@ -267,6 +267,13 @@ if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
 fi
 for mod in "${mods[@]}"; do
     sync_folder "$repo/mods/$mod" "$ue4ss/Mods/$mod"
+    if [[ -f "$repo/mods/$mod/content.json" ]]; then
+        change "write the gameplay tags for $mod's content.json"
+        if [[ $dry_run -eq 0 ]]; then
+            (cd "$repo/mods/$mod" && cargo run --quiet --release --manifest-path "$repo/tool/Cargo.toml" -- tags --game "$game") \
+                || fail "could not write the gameplay tags for $mod"
+        fi
+    fi
 done
 
 if [[ "$exe_hash" == "$supported_exe" ]]; then

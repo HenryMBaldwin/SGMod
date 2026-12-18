@@ -40,6 +40,11 @@ impl Game {
         self.root.join(UE4SS).join("Mods")
     }
 
+    /// The folder of extra gameplay tag files the game reads at startup.
+    pub fn tags_dir(&self) -> PathBuf {
+        self.root.join("NinjaGarden/Config/Tags")
+    }
+
     /// Where SGMod and UE4SS's shared Lua lives, which editors read for types.
     pub fn shared_dir(&self) -> PathBuf {
         self.mods_dir().join("shared")

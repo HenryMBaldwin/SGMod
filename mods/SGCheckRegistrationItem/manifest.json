@@ -1,0 +1,7 @@
+{
+  "name": "SGCheckRegistrationItem",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/HenryMBaldwin/sgmod",
+  "description": "Development mod: declares the test seed SGCheckRegistration checks.",
+  "dependencies": []
+}
