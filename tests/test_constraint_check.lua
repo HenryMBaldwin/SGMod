@@ -210,7 +210,10 @@ return {
             assert(status_line(stub, "item_equipped"):match("level 1, host true"))
             local catalog =
                 require("sgmod.core.util").read_file(SGMOD_ROOT .. "/SGConstraintCheck/item_catalog_probe.tsv")
-            assert(catalog and catalog:match("Item%.Seed%.KillHeal\tBlessed Seedling\tGameplay%.Prayer%.Matriarch"))
+            assert(
+                catalog
+                    and catalog:match("Item%.Seed%.KillHeal\tBlessed Seedling\tmatriarch\tGameplay%.Prayer%.Matriarch")
+            )
         end,
     },
 
@@ -269,6 +272,41 @@ return {
             stub.press(Key.F8)
             local line = status_line(stub, "game_paths")
             assert(line:match("PASS.*all " .. #entries .. " paths resolved"), line)
+        end,
+    },
+    {
+        "deities passes when every catalog deity tag is known and every icon loads",
+        function(stub)
+            for _, deity in ipairs(require("sgmod.content.deities").all()) do
+                for _, icon in ipairs({ deity.symbol, deity.blessing_icon }) do
+                    stub.loadable[icon] = stub.object(icon:match("([^.]+)$"), "Texture2D")
+                end
+            end
+            expose_item_catalog(stub, { seed_item(stub) })
+            load_mod(stub)
+            enter_map(stub, "L_Hub", true)
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            local line = status_line(stub, "deities")
+            assert(line:match("PASS.*all tags known, all icons load; blessings: matriarch 0"), line)
+        end,
+    },
+
+    {
+        "deities fails naming unknown deity tags and icons that do not load",
+        function(stub)
+            local item = seed_item(stub)
+            item.PrayerTag = tag("Gameplay.Prayer.Newcomer")
+            expose_item_catalog(stub, { item })
+            load_mod(stub)
+            enter_map(stub, "L_Hub", true)
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            local line = status_line(stub, "deities")
+            assert(
+                line:match("FAIL.*unknown deity tags: Gameplay%.Prayer%.Newcomer; icons that did not load: /Game/"),
+                line
+            )
         end,
     },
 }

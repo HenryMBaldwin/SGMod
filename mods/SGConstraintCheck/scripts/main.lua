@@ -51,6 +51,7 @@ local ORDER = {
     "loot_list",
     "item_equipped",
     "game_paths",
+    "deities",
 }
 
 local checks = {
@@ -71,9 +72,11 @@ local checks = {
     loot_list = { status = "WAITING", hint = "open or reroll a seed chest" },
     item_equipped = { status = "WAITING", hint = "pick a seed or blessing" },
     game_paths = { status = "WAITING", hint = "Blueprint classes resolve once their level loads" },
+    deities = { status = "WAITING", hint = "runs once the item catalog is built" },
 }
 
 local check_loot_list
+local check_deities
 
 local counts = { native = 0, blueprint = 0, constructed = 0, setups = 0 }
 local written_groups = {}
@@ -275,6 +278,7 @@ local function check_item_registry()
     local equipped = #sg.player.equipped_objects()
     local equipped_found = #sg.player.equipped_items()
     mod.log:info("item kinds: %s", summarize_counts(kinds))
+    check_deities(items)
     set(
         "item_registry",
         equipped_found == equipped and "PASS" or "FAIL",
@@ -458,6 +462,44 @@ local function check_game_paths()
 end
 
 sg.timer.every(PLAYER_POLL_MS, check_game_paths)
+
+-- Every deity tag in the catalog is a known deity, and every deity icon loads.
+check_deities = function(items)
+    local unknown, missing_icons, blessing_counts = {}, {}, {}
+    for _, item in ipairs(items) do
+        if item.deity_tag and not item.deity then
+            unknown[item.deity_tag] = true
+        end
+    end
+    for _, deity in ipairs(sg.content.deities.all()) do
+        for _, icon in ipairs({ deity.symbol, deity.blessing_icon }) do
+            if not sg.assets.load(icon) then
+                missing_icons[#missing_icons + 1] = icon
+            end
+        end
+        blessing_counts[#blessing_counts + 1] = deity.id .. " " .. #sg.content.deities.blessings(deity.id)
+    end
+    local unknown_tags = {}
+    for tag in pairs(unknown) do
+        unknown_tags[#unknown_tags + 1] = tag
+    end
+    table.sort(unknown_tags)
+    local detail = "blessings: " .. table.concat(blessing_counts, ", ")
+    if #unknown_tags > 0 or #missing_icons > 0 then
+        set(
+            "deities",
+            "FAIL",
+            string.format(
+                "unknown deity tags: %s; icons that did not load: %s; %s",
+                #unknown_tags > 0 and table.concat(unknown_tags, ", ") or "none",
+                #missing_icons > 0 and table.concat(missing_icons, ", ") or "none",
+                detail
+            )
+        )
+    else
+        set("deities", "PASS", "all tags known, all icons load; " .. detail)
+    end
+end
 
 local function report(reason)
     mod.log:info(

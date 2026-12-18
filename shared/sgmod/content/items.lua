@@ -1,6 +1,7 @@
 --- The game's items as plain tables, read from the game at runtime and cached.
 
 local arguments = require("sgmod.core.arguments")
+local deities = require("sgmod.content.deities")
 local game_paths = require("sgmod.game.paths")
 local log = require("sgmod.log")
 local util = require("sgmod.core.util")
@@ -16,6 +17,7 @@ local Items = {}
 ---@field name string?
 ---@field description string? Raw text, including the game's markup such as <Math>17+3*{l}</>.
 ---@field deity_tag string? Such as "Gameplay.Prayer.Matriarch".
+---@field deity string? The deity's id in sg.content.deities, such as "matriarch".
 ---@field rarity "common"|"rare"|"legendary"|string|nil Nil for weapons and classes.
 ---@field price number?
 ---@field path string Full object path.
@@ -74,6 +76,9 @@ local function new_entry(object)
     local rarity_value = util.safe(function()
         return object.ItemRarity
     end)
+    local deity_tag = text_of(function()
+        return object.PrayerTag.TagName:ToString()
+    end)
     return {
         id = rest or tag or util.name(object) or "?",
         kind = KIND_BY_CLASS[util.class_name(object) or ""] or (family and (KIND_BY_TAG_FAMILY[family] or snake_case(
@@ -86,9 +91,8 @@ local function new_entry(object)
         description = text_of(function()
             return object.ItemDescription:ToString()
         end),
-        deity_tag = text_of(function()
-            return object.PrayerTag.TagName:ToString()
-        end),
+        deity_tag = deity_tag,
+        deity = deity_tag and deities.by_tag(deity_tag) and deities.by_tag(deity_tag).id or nil,
         rarity = rarity_value ~= nil and (RARITY_NAMES[rarity_value] or tostring(rarity_value)) or nil,
         price = util.safe(function()
             return object.Price
@@ -236,13 +240,14 @@ function Items.dump(path)
         return nil, "the item catalog is not built yet"
     end
     path = path or (require("sgmod.mod").get().paths.root .. "/item_catalog.tsv")
-    local lines = { "kind\tid\ttag\tname\tdeity_tag\trarity\tprice\tpath" }
+    local lines = { "kind\tid\ttag\tname\tdeity\tdeity_tag\trarity\tprice\tpath" }
     for _, entry in ipairs(built.entries) do
         lines[#lines + 1] = table.concat({
             cell(entry.kind),
             cell(entry.id),
             cell(entry.tag),
             cell(entry.name),
+            cell(entry.deity),
             cell(entry.deity_tag),
             cell(entry.rarity),
             cell(entry.price),

@@ -122,11 +122,13 @@ return {
 
             local seed = items.get("seed", "KillHeal")
             assert(seed.kind == "seed" and seed.tag == "Item.Seed.KillHeal" and seed.name == "Blessed Seedling")
-            assert(seed.deity_tag == "Gameplay.Prayer.Matriarch" and seed.rarity == "legendary" and seed.price == 300)
+            assert(seed.deity_tag == "Gameplay.Prayer.Matriarch" and seed.deity == "matriarch")
+            assert(seed.rarity == "legendary" and seed.price == 300)
             assert(seed.path == "/Game/GameplayAbilitySystem/Items/Seed_KillHeal.Seed_KillHeal")
 
             local blessing = items.by_tag("Item.blessing.Old")
-            assert(blessing.kind == "blessing" and blessing.rarity == "common" and blessing.deity_tag == nil)
+            assert(blessing.kind == "blessing" and blessing.rarity == "common")
+            assert(blessing.deity_tag == nil and blessing.deity == nil)
 
             local upgrade = items.get("ability_upgrade", "Mace.Special2.ChargeAoe")
             assert(upgrade and upgrade.rarity == "rare")
@@ -208,7 +210,7 @@ return {
             assert(rows == 6)
             assert(
                 contents:match(
-                    "seed\tKillHeal\tItem%.Seed%.KillHeal\tBlessed Seedling\tGameplay%.Prayer%.Matriarch\tlegendary\t300\t"
+                    "seed\tKillHeal\tItem%.Seed%.KillHeal\tBlessed Seedling\tmatriarch\tGameplay%.Prayer%.Matriarch\tlegendary\t300\t"
                 )
             )
         end,

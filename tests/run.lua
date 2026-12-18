@@ -40,6 +40,7 @@ local test_files = {
     "test_game_paths",
     "test_player",
     "test_items",
+    "test_deities",
     "test_constraint_check",
     "test_validation",
     "test_isolation",
