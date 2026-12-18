@@ -1,33 +1,21 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "Lua 5.4",
-  "runtime.path": ["shared/?.lua", "shared/?/?.lua", "tests/?.lua"],
-  "workspace.library": [],
+  "runtime.path": [
+    "shared/?.lua",
+    "shared/?/?.lua",
+    "tests/?.lua"
+  ],
+  "workspace.library": [
+    "types/UE4SS",
+    "types/game"
+  ],
   "workspace.checkThirdParty": false,
   "diagnostics.globals": [
-    "EngineTickAvailable",
-    "ExecuteInGameThreadWithDelay",
-    "LoopInGameThreadWithDelay",
-    "ExecuteInGameThreadAfterFrames",
-    "LoopInGameThreadAfterFrames",
-    "CancelDelayedAction",
-    "UninstallCurrentMod",
-    "RegisterHook",
-    "UnregisterHook",
-    "RegisterKeyBind",
-    "Key",
-    "ModifierKey",
-    "FindFirstOf",
-    "FindAllOf",
-    "StaticFindObject",
-    "LoadAsset",
-    "NotifyOnNewObject",
-    "ModRef",
-    "GetCurrentThreadId",
-    "GetGameThreadId",
-    "FName",
-    "IsInGameThread",
-    "ExecuteInGameThread",
     "SGMOD_ROOT"
-  ]
+  ],
+  "workspace.ignoreDir": [
+    "types"
+  ],
+  "diagnostics.libraryFiles": "Disable"
 }

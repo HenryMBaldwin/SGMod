@@ -29,8 +29,11 @@ function Construct.on_construct(class_path, fn)
     arguments.check("sg.on_construct", "fn", fn, "function")
     local handle = setmetatable({ class_path = class_path, active = true }, ConstructHandle)
     local protected = report.protect(fn, report.label("on_construct " .. class_path:match("[^./]+$"), 2))
+    -- UE4SS's Types.lua types this callback as fun(); UE4SS passes the object and unregisters it when it returns true.
+    ---@diagnostic disable-next-line: redundant-parameter, redundant-return-value
     NotifyOnNewObject(class_path, function(object)
         if not handle.active then
+            ---@diagnostic disable-next-line: redundant-return-value
             return true
         end
         protected(object)

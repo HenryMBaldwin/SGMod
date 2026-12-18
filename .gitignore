@@ -4,3 +4,4 @@ __pycache__/
 mods/SGGameUpdate/capture/*
 !mods/SGGameUpdate/capture/.keep
 .markdownlint.json
+/types/game/

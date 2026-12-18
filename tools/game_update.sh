@@ -164,6 +164,14 @@ python3 "$repo/tools/gen_paths.py" --dump "$dump"
 python3 "$repo/tools/gen_deities.py"
 python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
 
+game_types="$ue4ss/Mods/shared/types"
+if [[ -d "$game_types" ]]; then
+    rm -rf "$repo/types/game"
+    mkdir -p "$repo/types/game"
+    cp -a "$game_types/." "$repo/types/game/"
+    echo "copied UE4SS game types to types/game"
+fi
+
 echo "capture report: $destination/report.lua"
 git -C "$repo" diff --stat -- gamedata shared/sgmod/game/generated
 

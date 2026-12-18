@@ -27,6 +27,8 @@ end
 ---@param path string
 ---@return string?
 function Claims.holder(path)
+    -- UE4SS's Types.lua omits GetSharedVariable's name parameter.
+    ---@diagnostic disable-next-line: redundant-parameter
     local value = ModRef:GetSharedVariable(KEY_PREFIX .. path)
     if type(value) == "string" then
         return value

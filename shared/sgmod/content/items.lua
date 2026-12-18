@@ -108,6 +108,7 @@ local function build(player_state)
         return nil, "NG_ItemBlueprintFunctionLibrary default object not found"
     end
     local ok, result = pcall(function()
+        ---@diagnostic disable-next-line: undefined-field
         return library:GetItems(player_state, {}, {}, false, true)
     end)
     if not ok then

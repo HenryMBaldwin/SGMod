@@ -1,3 +1,5 @@
+---@diagnostic disable: duplicate-set-field
+
 return {
     {
         "input.bind calls fn for the named key",
