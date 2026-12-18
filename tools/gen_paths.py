@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Writes shared/sgmod/game/generated/paths.lua from gamedata/spec.toml and a UE4SS object dump."""
+"""Writes shared/sgmod/game/generated/paths.lua and item_families.json from gamedata/spec.toml and a UE4SS object dump."""
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import struct
@@ -13,11 +14,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SPEC = REPO / "gamedata" / "spec.toml"
 OUT = REPO / "shared" / "sgmod" / "game" / "generated" / "paths.lua"
+FAMILIES_OUT = OUT.with_name("item_families.json")
 MANIFEST = REPO / "compat" / "manifest.lua"
 STEAM_GAME = Path.home() / ".steam/steam/steamapps/common/Serpent's Gaze"
 DUMP_LINE = re.compile(r"^\[[0-9A-Fa-f]+\] (\S+) (\S+)")
 SPEC_HASH_LINE = re.compile(r"^-- spec sha256: ([0-9a-f]{64})$", re.M)
 GROUPS = ("classes", "functions", "objects")
+COPIED = ("maps", "item_families")
 
 
 def default_dump():
@@ -78,7 +81,8 @@ def resolve(spec, index):
                 errors.append(f"{group}.{key}: no {group[:-1] if group != 'classes' else 'class'} named {name}")
             else:
                 errors.append(f"{group}.{key}: {name} is ambiguous: " + ", ".join(matches))
-    resolved["maps"] = dict(sorted(spec.get("maps", {}).items()))
+    for group in COPIED:
+        resolved[group] = dict(sorted(spec.get(group, {}).items()))
     return resolved, errors
 
 
@@ -93,13 +97,17 @@ def render(resolved, dump_name):
         "",
         "return {",
     ]
-    for group in (*GROUPS, "maps"):
+    for group in (*GROUPS, *COPIED):
         lines.append(f"    {group} = {{")
         for key, value in resolved[group].items():
             lines.append(f"        {key} = {lua_string(value)},")
         lines.append("    },")
     lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def render_families(resolved):
+    return json.dumps(resolved["item_families"], indent=2) + "\n"
 
 
 def check():
@@ -109,6 +117,11 @@ def check():
     match = SPEC_HASH_LINE.search(OUT.read_text())
     if not match or match.group(1) != spec_hash():
         print(f"{OUT.relative_to(REPO)} is out of date with gamedata/spec.toml; run just gen-paths", file=sys.stderr)
+        return 1
+    with open(SPEC, "rb") as spec_file:
+        families = {"item_families": dict(sorted(tomllib.load(spec_file).get("item_families", {}).items()))}
+    if not FAMILIES_OUT.exists() or FAMILIES_OUT.read_text() != render_families(families):
+        print(f"{FAMILIES_OUT.relative_to(REPO)} is out of date with gamedata/spec.toml; run just gen-paths", file=sys.stderr)
         return 1
     print(f"{OUT.relative_to(REPO)} matches gamedata/spec.toml")
     return 0
@@ -144,6 +157,7 @@ def main():
         return 1
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(render(resolved, dump.name))
+    FAMILIES_OUT.write_text(render_families(resolved))
     count = sum(len(resolved[group]) for group in GROUPS)
     print(f"wrote {OUT.relative_to(REPO)}: {count} paths from {dump.name}")
     return 0

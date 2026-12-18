@@ -49,6 +49,12 @@ class GenPathsTest(unittest.TestCase):
         self.assertEqual(resolved["objects"]["group_default"], "/Game/Prayer/BP_Group.Default__BP_Group_C")
         self.assertEqual(resolved["maps"], {"hub": "L_Hub"})
 
+    def test_item_families_are_copied_and_rendered_as_json(self):
+        resolved, errors = gen_paths.resolve({"item_families": {"weapon": "Tree", "seed": "Seed"}}, self.index)
+        self.assertEqual(errors, [])
+        self.assertIn('weapon = "Tree",', gen_paths.render(resolved, self.dump.name))
+        self.assertEqual(gen_paths.render_families(resolved), '{\n  "seed": "Seed",\n  "weapon": "Tree"\n}\n')
+
     def test_maps_require_exact_packaged_filenames(self):
         directory = b"\x0b\0\0\0L_Hub.umap\0\x0f\0\0\0Old_L_Run.umap\0"
         errors = gen_paths.validate_maps({"hub": "L_Hub", "run": "L_Run", "intro": "L_Start"}, directory)

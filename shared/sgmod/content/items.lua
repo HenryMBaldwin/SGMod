@@ -23,18 +23,11 @@ local Items = {}
 ---@field path string Full object path.
 ---@field object any The game's item asset.
 
-local KIND_BY_TAG_FAMILY = {
-    Seed = "seed",
-    Blessing = "blessing",
-    blessing = "blessing",
-    MinorBlessing = "minor_blessing",
-    AbilityUpgrade = "ability_upgrade",
-    Utility = "utility",
-    Mushroom = "mushroom",
-    Weed = "weed",
-    Tree = "weapon",
-    Class = "class",
-}
+-- Keyed by lowercase family: gameplay tags compare case-insensitively, and some blessings use Item.blessing.
+local KIND_BY_TAG_FAMILY = {}
+for kind, family in pairs(game_paths.item_families) do
+    KIND_BY_TAG_FAMILY[family:lower()] = kind
+end
 
 local KIND_BY_CLASS = {
     [game_paths.short_name(game_paths.classes.weapon_asset)] = "weapon",
@@ -81,9 +74,9 @@ local function new_entry(object)
     end)
     return {
         id = rest or tag or util.name(object) or "?",
-        kind = KIND_BY_CLASS[util.class_name(object) or ""] or (family and (KIND_BY_TAG_FAMILY[family] or snake_case(
-            family
-        ))) or "unknown",
+        kind = KIND_BY_CLASS[util.class_name(object) or ""]
+            or (family and (KIND_BY_TAG_FAMILY[family:lower()] or snake_case(family)))
+            or "unknown",
         tag = tag,
         name = text_of(function()
             return object.ItemName:ToString()

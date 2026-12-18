@@ -103,6 +103,25 @@ local function container_names(object)
     return table.concat(names, ",")
 end
 
+-- Makes the catalog ready with the given item objects: a player exists and GetItems returns them.
+local function catalog_with(stub, objects)
+    local library = stub.object("Default__NG_ItemBlueprintFunctionLibrary", "NG_ItemBlueprintFunctionLibrary")
+    function library:GetItems()
+        local wrapped = {}
+        for i, object in ipairs(objects) do
+            wrapped[i] = stub.param(object)
+        end
+        return wrapped
+    end
+    stub.objects["/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"] = library
+    local state = stub.object("BP_PlayerState_C_0", "BP_PlayerState_C")
+    local controller = stub.object("BP_PlayerController_C_0", "BP_PlayerController_C", { PlayerState = state })
+    function controller:IsLocalPlayerController()
+        return true
+    end
+    stub.instances.PlayerController = { controller }
+end
+
 return {
     {
         "clone copies the source, applies the options and roots the object",
@@ -220,6 +239,39 @@ return {
             assert(not ok and err:match("another item already uses the tag"), err)
             local ok2, err2 = pcall(sg.register.item, source)
             assert(not ok2 and tostring(err2):match("item must come from sg.register.clone"), err2)
+        end,
+    },
+
+    {
+        "items_from_file registers each entry once the catalog is ready",
+        function(stub)
+            allow_construction(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
+            local effect = weed(stub)
+            catalog_with(stub, { source.object, effect.object })
+            local path = SGMOD_ROOT .. "/content_register.json"
+            local file = assert(io.open(path, "w"))
+            file:write([[{ "items": [ { "id": "Swift", "from": "seed:TemporaryHeals", "name": "Swift Relief",
+                "rarity": "legendary", "effect_from": "weed:Swiftness" },
+              { "id": "Lost", "from": "seed:NoSuchSeed" } ] }]])
+            file:close()
+            local sg = require("sgmod")
+            assert(sg.register.items_from_file(path))
+            local registered = sg.content.items.get(
+                "seed",
+                (require("sgmod.mod").find_name() or "unknown"):gsub("[^%w_]", "_") .. "_Swift"
+            )
+            assert(registered, "the item was not registered")
+            assert(registered.name == "Swift Relief" and registered.rarity == "legendary")
+            assert(entries[registered.tag] == registered.object)
+            assert(registered.object.GameplayEffect == "GE_Weed_StatSwiftness_C")
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("Lost: no seed named NoSuchSeed", 1, true) ~= nil
+            end
+            assert(logged)
         end,
     },
 

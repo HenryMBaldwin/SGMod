@@ -31,3 +31,15 @@ hub = "L_Hub"
 tutorial = "L_Tutorial"
 transition = "L_Transition"
 run = "L_MasterLevel"
+
+# Item kind to the family in its gameplay tag, Item.<Family>.<Id>. Not resolved from the dump.
+[item_families]
+seed = "Seed"
+blessing = "Blessing"
+minor_blessing = "MinorBlessing"
+ability_upgrade = "AbilityUpgrade"
+utility = "Utility"
+mushroom = "Mushroom"
+weed = "Weed"
+weapon = "Tree"
+class = "Class"

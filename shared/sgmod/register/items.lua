@@ -76,7 +76,8 @@ function Register.item(item)
     if type(item) ~= "table" or item.object == nil or item.source == nil then
         error("sg.register.item: item must come from sg.register.clone", 2)
     end
-    local family = item.source.tag and item.source.tag:match("^Item%.([^.]+)%.")
+    local family = game_paths.item_families[item.kind]
+        or (item.source.tag and item.source.tag:match("^Item%.([^.]+)%."))
     if not family then
         return false, "the source item has no Item.<Family>.<Name> tag: " .. tostring(item.source.tag)
     end
