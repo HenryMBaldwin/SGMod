@@ -162,5 +162,14 @@ check "game-update restores its prior mod folder" contains "$ue4ss/Mods/SGGameUp
 check "game-update restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
 check "game-update no-launch reports preparation" contains "$out" "prepared capture"
 
+# A leftover enabled update mod is restored disabled.
+game="$(make_game)"
+ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+mkdir -p "$ue4ss/Mods/SGGameUpdate/scripts"
+echo "-- leftover" >"$ue4ss/Mods/SGGameUpdate/scripts/main.lua"
+sed -i '/^BPModLoaderMod/a SGGameUpdate : 1' "$ue4ss/Mods/mods.txt"
+"$repo/tools/game_update.sh" --game "$game" --no-launch >"$out"
+check "game-update leaves its mod disabled" grep -qx "SGGameUpdate : 0" "$ue4ss/Mods/mods.txt"
+
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

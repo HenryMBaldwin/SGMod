@@ -83,7 +83,7 @@ cp -a "$mods_txt" "$snapshot/mods.txt"
 
 restore() {
     local restored_mods="$mods_txt.sgmod-restore"
-    cp -a "$snapshot/mods.txt" "$restored_mods"
+    sed -E 's/^([[:space:]]*SGGameUpdate[[:space:]]*:[[:space:]]*)1([[:space:]]*)$/\10\2/' "$snapshot/mods.txt" >"$restored_mods"
     mv "$restored_mods" "$mods_txt"
     rm -rf "$update_mod"
     if [[ $had_update_mod -eq 1 ]]; then
