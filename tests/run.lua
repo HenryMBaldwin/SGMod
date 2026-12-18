@@ -43,6 +43,7 @@ local test_files = {
     "test_deities",
     "test_events",
     "test_ui",
+    "test_build_overlay",
     "test_constraint_check",
     "test_validation",
     "test_isolation",
