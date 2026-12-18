@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- Spawns a seed chest in front of the player on the first map after the hub.
+-- F10 spawns a seed chest in front of the player.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -9,6 +9,7 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({
     config = {
         report_key = "F9",
+        chest_key = "F10",
     },
 })
 
@@ -20,7 +21,6 @@ local clone
 local clone_address
 local clone_count = 0
 local offered_this_batch = false
-local chest_pending = true
 
 -- Distance in front of the player, in Unreal units, where the seed chest spawns.
 local CHEST_DISTANCE = 300
@@ -60,13 +60,6 @@ local function spawn_chest()
                 return chest.bHidden
             end))
         )
-        sg.timer.after_frames(120, function()
-            local now = util.safe(function()
-                local moved = controller.Pawn:K2_GetActorLocation()
-                return string.format("%.0f %.0f %.0f", moved.X, moved.Y, moved.Z)
-            end)
-            mod.log:info("two seconds later: chest valid %s, player at %s", tostring(util.valid(chest)), tostring(now))
-        end)
     end)
     if not ok then
         mod.log:error("could not spawn a seed chest: %s", tostring(err))
@@ -195,16 +188,12 @@ sg.events.on("item_equipped", function(fields)
     end
 end)
 
-sg.events.on("map_loaded", function(fields)
+sg.events.on("map_loaded", function()
     offered_this_batch = false
     report("map loaded")
-    if fields.map == sg.game.paths.maps.hub then
-        chest_pending = true
-    elseif chest_pending then
-        chest_pending = false
-        spawn_chest()
-    end
 end)
+
+sg.input.bind(mod.config.chest_key, spawn_chest)
 
 sg.input.bind(mod.config.report_key, function()
     report("F9")
