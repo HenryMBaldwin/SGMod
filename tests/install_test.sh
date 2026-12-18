@@ -147,6 +147,8 @@ rm "$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
 check "unknown build without a signature warns about the crash" contains "$out" "which crashes this game"
 
 check "missing mod is an error" bash -c "! '$install' --game '$game' NoSuchMod 2>/dev/null"
+check "unsafe mod name is an error" bash -c "! '$install' --game '$game' '../SGInstallTest' 2>/dev/null"
+check "regex characters in a mod name are an error" bash -c "! '$install' --game '$game' 'SG.*' 2>/dev/null"
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

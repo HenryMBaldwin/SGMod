@@ -39,7 +39,7 @@ local function watch()
 end
 
 --- Calls fn when the mod unloads, in reverse order of registration.
---- A function assigned to ModRef.OnUnload directly is kept and runs after these, with a warning.
+--- Assigning ModRef.OnUnload directly is unsupported: SGMod re-wraps it within WATCH_MS, best effort.
 ---@param fn fun()
 function Unload.add(fn)
     arguments.check("sg.on_unload", "fn", fn, "function")

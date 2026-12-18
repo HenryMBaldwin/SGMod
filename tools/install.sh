@@ -68,6 +68,7 @@ manifest="$repo/compat/manifest.lua"
 [[ -f "$ue4ss/UE4SS.dll" && -f "$settings" && -f "$mods_txt" ]] || fail "UE4SS is not installed in $win64"
 
 for mod in "${mods[@]}"; do
+    [[ "$mod" =~ ^[A-Za-z0-9_-]+$ ]] || fail "mod names may contain only letters, digits, _ and -: $mod"
     [[ -f "$repo/mods/$mod/scripts/main.lua" ]] || fail "no mod named $mod in $repo/mods"
 done
 
@@ -238,8 +239,8 @@ if [[ "$exe_hash" == "$supported_exe" ]]; then
 else
     say "warning: unknown game build (exe sha256 $exe_hash); Blueprint-hook signature not installed"
     if [[ -f "$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua" ]]; then
-        say "         a signature from an earlier build is installed; if it no longer matches,"
-        say "         UE4SS logs that and Blueprint hooks never fire"
+        say "         a signature from an earlier build is installed and is untested on this build;"
+        say "         Blueprint hooks may fail or be unsafe until SGMod ships an updated signature"
     elif [[ "$(setting_value HookProcessLocalScriptFunction)" == "1" ]]; then
         say "warning: HookProcessLocalScriptFunction = 1 without a signature uses UE4SS's generic resolver,"
         say "         which crashes this game; set it to 0 in $settings"
