@@ -88,8 +88,9 @@ engine checks that need a person at the keyboard.
 
 - A first release of SGMod and the `sgmod` tool on the releases page.
 - Publishing and installing mods through
-  [Thunderstore](https://thunderstore.io/) and r2modman, once Serpent's Gaze has
-  a community there.
+  [Thunderstore](https://thunderstore.io/) and
+  [r2modman](https://github.com/ebkr/r2modmanPlus), once Serpent's Gaze has a
+  community there.
 - Mods made of data files alone, such as new items described in JSON, with no
   Lua needed.
 - New items that work fully on their first launch, without a restart.
