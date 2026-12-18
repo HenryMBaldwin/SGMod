@@ -19,3 +19,5 @@ mods/SGProbeRegistry/capture/*
 !mods/SGProbeRegistry/capture/.keep
 mods/SGProbeOwned/capture/*
 !mods/SGProbeOwned/capture/.keep
+mods/SGProbeRegister/capture/*
+!mods/SGProbeRegister/capture/.keep

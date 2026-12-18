@@ -24,6 +24,7 @@ Sgmod.content = {
 }
 Sgmod.register = {
     clone = require("sgmod.register.clone").item,
+    item = require("sgmod.register.items").item,
 }
 
 --- Returns the calling mod's logger, config and saved state, creating them on first use.

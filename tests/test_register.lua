@@ -51,6 +51,58 @@ local function allow_construction(stub)
     return constructed
 end
 
+-- An NG_AssetManager whose ItemMap is keyed by tag name.
+local function asset_manager(stub)
+    local entries = {}
+    local item_map = {}
+    function item_map:Find(key)
+        return entries[key.TagName:ToString()]
+    end
+    function item_map:Add(key, value)
+        entries[key.TagName:ToString()] = value
+    end
+    function item_map:Remove(key)
+        entries[key.TagName:ToString()] = nil
+    end
+    local manager = stub.object("NG_AssetManager_0", "NG_AssetManager", { ItemMap = item_map })
+    stub.instances.NG_AssetManager = { manager }
+    return manager, entries
+end
+
+local function tag_library(stub, registered)
+    local library = stub.object("Default__BlueprintGameplayTagLibrary", "BlueprintGameplayTagLibrary")
+    function library:MatchesTag(tag, parent)
+        return registered[tag.TagName:ToString()] == true and parent.TagName:ToString() == "Item.Seed"
+    end
+    stub.objects["/Script/GameplayTags.Default__BlueprintGameplayTagLibrary"] = library
+end
+
+local function with_container(item, names, parents)
+    local tags, parent_tags = {}, {}
+    for i, name in ipairs(names) do
+        tags[i] = { TagName = FName(name) }
+    end
+    for i, name in ipairs(parents) do
+        parent_tags[i] = { TagName = FName(name) }
+    end
+    item.object.ItemTagContainer = { GameplayTags = tags, ParentTags = parent_tags }
+    return item
+end
+
+local function tag_file()
+    local paths = require("sgmod.core.paths")
+    os.execute("mkdir -p '" .. paths.tags_directory .. "'")
+    return paths.tags_directory .. "/SGMod_" .. (require("sgmod.mod").find_name() or "unknown") .. ".ini"
+end
+
+local function container_names(object)
+    local names = {}
+    for i, tag in ipairs(object.ItemTagContainer.GameplayTags) do
+        names[i] = tag.TagName:ToString()
+    end
+    return table.concat(names, ",")
+end
+
 return {
     {
         "clone copies the source, applies the options and roots the object",
@@ -112,6 +164,62 @@ return {
             end
             local item, err = sg.register.clone(source, { id = "Broken" })
             assert(item == nil and err:match("could not clone TemporaryHeals as Broken: .*no memory"), err)
+        end,
+    },
+
+    {
+        "register adds the clone to the item map under its own tag and lists a new tag in the tag file",
+        function(stub)
+            allow_construction(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            local file = tag_file()
+            os.remove(file)
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals", "Gameplay.Prayer.Tree" }, {
+                "Item.Seed",
+                "Item",
+            })
+            local item = sg.register.clone(source, { id = "SwiftRelief" })
+            local ok, err = sg.register.item(item)
+            assert(ok, err)
+            local prefix = item.id:match("^(.+)_SwiftRelief$")
+            assert(prefix and item.tag == "Item.Seed." .. item.id, item.tag)
+            assert(entries[item.tag] == item.object)
+            assert(item.object.ItemTag.TagName:ToString() == item.tag)
+            assert(container_names(item.object) == item.tag .. ",Gameplay.Prayer.Tree")
+            assert(container_names(source.object) == "Item.Seed.TemporaryHeals,Gameplay.Prayer.Tree")
+            local contents = require("sgmod.core.util").read_file(file)
+            assert(contents and contents:find('GameplayTagList=(Tag="' .. item.tag .. '"', 1, true), contents)
+            assert(sg.register.item(item))
+            local _, count = require("sgmod.core.util").read_file(file):gsub("GameplayTagList", "")
+            assert(count == 1)
+            stub.unload()
+            assert(entries[item.tag] == nil)
+        end,
+    },
+
+    {
+        "a registered tag writes no tag file and a tag taken by another item is refused",
+        function(stub)
+            allow_construction(stub)
+            local _, entries = asset_manager(stub)
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
+            local item = sg.register.clone(source, { id = "Known" })
+            local file = tag_file()
+            os.remove(file)
+            local mod_prefix = (require("sgmod.mod").find_name() or "unknown"):gsub("[^%w_]", "_")
+            tag_library(stub, { ["Item.Seed." .. mod_prefix .. "_Known"] = true })
+            assert(sg.register.item(item))
+            assert(require("sgmod.core.util").read_file(file) == nil)
+
+            local other = sg.register.clone(source, { id = "Taken" })
+            entries["Item.Seed." .. mod_prefix .. "_Taken"] = stub.object("Seed_Other", "NG_ItemAsset")
+            local ok, err = sg.register.item(other)
+            assert(not ok and err:match("another item already uses the tag"), err)
+            local ok2, err2 = pcall(sg.register.item, source)
+            assert(not ok2 and tostring(err2):match("item must come from sg.register.clone"), err2)
         end,
     },
 }

@@ -10,8 +10,9 @@ package.path = table.concat({
 
 local temp_root = os.tmpname()
 os.remove(temp_root)
-os.execute("mkdir -p '" .. temp_root .. "/Mods'")
-SGMOD_ROOT = temp_root .. "/Mods"
+local ue4ss_root = temp_root .. "/NinjaGarden/Binaries/Win64/ue4ss"
+os.execute("mkdir -p '" .. ue4ss_root .. "/Mods'")
+SGMOD_ROOT = ue4ss_root .. "/Mods"
 
 local stub = require("ue4ss_stub")
 local real_print = print
@@ -23,8 +24,8 @@ local function reset_sdk()
         end
     end
     stub.install()
-    os.remove(temp_root .. "/UE4SS-settings.ini")
-    os.remove(temp_root .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua")
+    os.remove(ue4ss_root .. "/UE4SS-settings.ini")
+    os.remove(ue4ss_root .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua")
 end
 
 local test_files = {

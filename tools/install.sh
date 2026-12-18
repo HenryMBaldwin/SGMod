@@ -228,6 +228,11 @@ if [[ "$dll_hash" != "$supported_dll" ]]; then
 fi
 
 sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
+tags_directory="$win64/../../Config/Tags"
+if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
+    change "create NinjaGarden/Config/Tags for gameplay tags registered by mods"
+    [[ $dry_run -eq 1 ]] || mkdir -p "$tags_directory"
+fi
 for mod in "${mods[@]}"; do
     sync_folder "$repo/mods/$mod" "$ue4ss/Mods/$mod"
 done

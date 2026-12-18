@@ -238,6 +238,57 @@ function Items.from_object(object)
     return built and address and built.by_address[address] or nil
 end
 
+--- Adds an item registered at runtime to this mod's catalog, if the catalog is built. Used by sg.register.item.
+---@param entry SG.Item
+function Items.add(entry)
+    local built = catalog
+    if not built or built.by_kind_id[entry.kind .. ":" .. entry.id] then
+        return
+    end
+    built.entries[#built.entries + 1] = entry
+    built.by_kind[entry.kind] = built.by_kind[entry.kind] or {}
+    table.insert(built.by_kind[entry.kind], entry)
+    built.by_kind_id[entry.kind .. ":" .. entry.id] = entry
+    if entry.tag then
+        built.by_tag[entry.tag] = entry
+    end
+    built.by_path[entry.path] = entry
+    local address = util.address(entry.object)
+    if address then
+        built.by_address[address] = entry
+    end
+end
+
+--- Removes an item added with Items.add.
+---@param entry SG.Item
+function Items.remove(entry)
+    local built = catalog
+    if not built then
+        return
+    end
+    for i, existing in ipairs(built.entries) do
+        if existing == entry then
+            table.remove(built.entries, i)
+            break
+        end
+    end
+    for i, existing in ipairs(built.by_kind[entry.kind] or {}) do
+        if existing == entry then
+            table.remove(built.by_kind[entry.kind], i)
+            break
+        end
+    end
+    built.by_kind_id[entry.kind .. ":" .. entry.id] = nil
+    if entry.tag then
+        built.by_tag[entry.tag] = nil
+    end
+    built.by_path[entry.path] = nil
+    local address = util.address(entry.object)
+    if address then
+        built.by_address[address] = nil
+    end
+end
+
 --- Writes the catalog as TSV and returns the path, or nil and why.
 ---@param path string? Defaults to item_catalog.tsv in the calling mod's folder.
 ---@return string? path

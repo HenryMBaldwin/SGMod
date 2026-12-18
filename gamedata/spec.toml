@@ -10,6 +10,7 @@ weapon_asset = "NG_TreeItemAsset"
 class_asset = "NG_ClassAsset"
 text_block = "TextBlock"
 game_state = "GameStateBase"
+asset_manager = "NG_AssetManager"
 
 [functions]
 setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
@@ -22,6 +23,7 @@ get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
 
 [objects]
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"
+tag_library = "Default__BlueprintGameplayTagLibrary"
 
 [maps]
 startup = "L_Startup"

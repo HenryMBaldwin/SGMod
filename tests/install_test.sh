@@ -150,6 +150,8 @@ check "missing mod is an error" bash -c "! '$install' --game '$game' NoSuchMod 2
 check "unsafe mod name is an error" bash -c "! '$install' --game '$game' '../SGInstallTest' 2>/dev/null"
 check "regex characters in a mod name are an error" bash -c "! '$install' --game '$game' 'SG.*' 2>/dev/null"
 
+check "install creates the gameplay tag folder" test -d "$game/NinjaGarden/Config/Tags"
+
 # The unattended updater can prepare a fresh capture without launching Steam.
 game="$(make_game)"
 ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"

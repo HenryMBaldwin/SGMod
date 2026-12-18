@@ -16,6 +16,7 @@ local Clone = {}
 
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
+---@field local_id string The id passed to sg.register.clone.
 
 local RF_MARK_AS_ROOT_SET = 0x80
 local TRANSIENT_PACKAGE = "/Engine/Transient"
@@ -107,6 +108,7 @@ function Clone.item(source, options)
     end
     local entry = items.describe(result) --[[@as SG.ClonedItem]]
     entry.id = options.id
+    entry.local_id = options.id
     entry.kind = source.kind
     entry.source = source
     return entry
