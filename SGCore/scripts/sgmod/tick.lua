@@ -35,7 +35,9 @@ function Tick.after(delay_ms, fn, owner)
 end
 
 function Tick.cancel(subscription)
-    if subscription then subscription.cancelled = true end
+    if subscription then
+        subscription.cancelled = true
+    end
 end
 
 function Tick.step()
@@ -58,7 +60,9 @@ function Tick.step()
 
     local still_active = {}
     for _, subscription in ipairs(subscriptions) do
-        if not subscription.cancelled then still_active[#still_active + 1] = subscription end
+        if not subscription.cancelled then
+            still_active[#still_active + 1] = subscription
+        end
     end
     subscriptions = still_active
 end
@@ -68,7 +72,9 @@ function Tick.count()
 end
 
 function Tick.start()
-    if started then return true end
+    if started then
+        return true
+    end
     if not EngineTickAvailable then
         log.core:error("EngineTick unavailable; shared tick not started")
         return false
@@ -80,7 +86,9 @@ end
 
 guard.on_release(function(owner)
     for _, subscription in ipairs(subscriptions) do
-        if subscription.owner == owner then subscription.cancelled = true end
+        if subscription.owner == owner then
+            subscription.cancelled = true
+        end
     end
 end)
 

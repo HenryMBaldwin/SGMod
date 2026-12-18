@@ -16,19 +16,31 @@ function Log.new(name)
 end
 
 function Logger:write(level, format, ...)
-    if Log.LEVELS[level] < Log.level then return end
+    if Log.LEVELS[level] < Log.level then
+        return
+    end
     local ok, message = pcall(string.format, format, ...)
-    if not ok then message = tostring(format) end
+    if not ok then
+        message = tostring(format)
+    end
     local prefix = level == "info" and "" or (level:upper() .. ": ")
     local line = string.format("[%s] %s%s", self.name, prefix, message)
     pcall(print, line .. "\n")
     pcall(util.append_file, self.file, os.date("%H:%M:%S ") .. line .. "\n")
 end
 
-function Logger:debug(...) self:write("debug", ...) end
-function Logger:info(...) self:write("info", ...) end
-function Logger:warn(...) self:write("warn", ...) end
-function Logger:error(...) self:write("error", ...) end
+function Logger:debug(...)
+    self:write("debug", ...)
+end
+function Logger:info(...)
+    self:write("info", ...)
+end
+function Logger:warn(...)
+    self:write("warn", ...)
+end
+function Logger:error(...)
+    self:write("error", ...)
+end
 
 Log.core = Log.new("SGCore")
 

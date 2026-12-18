@@ -12,7 +12,9 @@ local real_print = print
 
 local function reset_sdk()
     for module_name in pairs(package.loaded) do
-        if module_name:match("^sgmod") then package.loaded[module_name] = nil end
+        if module_name:match("^sgmod") then
+            package.loaded[module_name] = nil
+        end
     end
     stub.install()
 end
@@ -36,6 +38,8 @@ end
 
 print = real_print
 os.execute("rm -rf '" .. temp_root .. "'")
-for _, failure in ipairs(failures) do print("FAIL " .. failure) end
+for _, failure in ipairs(failures) do
+    print("FAIL " .. failure)
+end
 print(string.format("%d passed, %d failed", passed, #failures))
 os.exit(#failures == 0 and 0 or 1)
