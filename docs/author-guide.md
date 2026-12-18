@@ -1,104 +1,288 @@
-# Writing an SGMod mod
+# Writing mods with SGMod
 
-## A first mod
+This guide shows you how to write a Lua mod for Serpent's Gaze with SGMod. It
+assumes you can read and write a little Lua.
 
-A mod is a folder under `ue4ss/Mods` with `scripts/main.lua`:
+## Getting set up
+
+You need three things:
+
+1. **The game with UE4SS and SGMod installed**, as described in the
+   [README](../README.md#installing). You'll test your mod in it.
+2. **The `sgmod` tool**, which creates mod projects, copies them into the game
+   while you work, and packages them for release. Until release builds are
+   available, install it with [Rust](https://rustup.rs/)'s package manager:
+
+   ```sh
+   cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod
+   ```
+
+3. **An editor with [lua-language-server](https://luals.github.io/)**, such as
+   VS Code with the Lua extension. It's optional, but it gives you completion,
+   documentation and error checking as you type.
+
+`sgmod` looks for the game where Steam installs it. If yours is elsewhere, pass
+`--game <folder>` or set the `SG_GAME_DIR` environment variable to the folder
+that contains `NinjaGarden`.
+
+## Your first mod
+
+Create a project. It can live anywhere, and it's an ordinary folder you can put
+under version control:
+
+```sh
+sgmod new HelloBuild
+cd HelloBuild
+```
+
+That gives you:
+
+```text
+HelloBuild/
+  manifest.json      the mod's name, version and description
+  README.md          shown on the mod's page when you publish it
+  icon.png           a placeholder icon; replace it with your own 256x256 PNG
+  scripts/
+    main.lua         your code
+```
+
+Replace `scripts/main.lua` with this:
 
 ```lua
 local sg = require("sgmod")
-local mod = sg.mod({ config = { key = "F7" } })
+local mod = sg.mod()
 
 local panel = sg.ui.panel({ anchor = "top_right" })
 
 local function show_build()
-    local lines = { "Build" }
+    local lines = { "My build" }
     for _, item in ipairs(sg.player.equipped_items()) do
-        lines[#lines + 1] = item.name
+        table.insert(lines, item.name)
     end
     panel:set_lines(lines)
 end
 
 sg.events.on("catalog_ready", show_build)
 sg.events.on("item_equipped", show_build)
+
+mod.log:info("HelloBuild is running")
+```
+
+Now start the tool in watch mode and leave it running:
+
+```sh
+sgmod dev --watch
+```
+
+It copies your mod into the game's `ue4ss/Mods/HelloBuild` folder and copies it
+again every time you save. It leaves alone the files the game and players create
+there: logs, `config.lua` and `state.lua`. Start the game. Once you reach the
+hub, a panel in the top right corner lists the items you have equipped, and it
+updates whenever you pick up a seed or a blessing.
+
+Here's what each part of the code does:
+
+- `require("sgmod")` loads the library. Every SGMod function hangs off the table
+  it returns, which mods call `sg` by convention.
+- `sg.mod()` gives you your mod's own logger, settings and saved data.
+- `sg.ui.panel` puts a text panel on the HUD.
+- `sg.events.on` runs a function when something happens in the game.
+  `catalog_ready` fires once SGMod has read the game's item list, and
+  `item_equipped` fires whenever the player gets an item.
+- `mod.log:info` writes a line to the UE4SS console and to `HelloBuild.log`,
+  which you'll find in the game's `ue4ss/Mods/HelloBuild` folder.
+
+If something goes wrong, look in that log first. SGMod catches errors in your
+code, logs them with the line they came from, and keeps the game running.
+
+The game loads mods when it starts, so restart it to try a change. If you set
+`EnableHotReloadSystem = 1` in the game's `ue4ss/UE4SS-settings.ini`, pressing
+**Ctrl+R** in game reloads every mod instead, which is much faster.
+
+## Editor support
+
+`sgmod new` and `sgmod dev` write a `.luarc.json` into your project that points
+lua-language-server at the copy of SGMod in your game, so open your project
+folder in your editor and completion for SGMod and UE4SS works straight away.
+The file contains a path on your machine, so the project's `.gitignore` leaves
+it out of version control.
+
+For completion on the game's own classes as well, open the UE4SS console in
+game, go to the **Dumpers** tab and press **Generate Lua Types**. UE4SS writes
+them next to SGMod, where your editor already looks. Generate them again after
+each game update.
+
+## Releasing your mod
+
+When your mod is ready, set its version and description in `manifest.json` and
+build a package:
+
+```sh
+sgmod package
+```
+
+This writes `dist/HelloBuild-<version>.zip` in the format
+[Thunderstore](https://thunderstore.io/) uses, and refuses with a list of
+problems if anything in the manifest, README or icon breaks Thunderstore's
+rules. Mods will be published on Thunderstore and installed with r2modman once
+Serpent's Gaze has a community there. Until then, share the zip directly:
+players copy its `mod` folder into the game's `ue4ss/Mods` folder and rename it
+to the mod's name.
+
+Versions follow [semantic versioning](https://semver.org/): `1.2.3`, where you
+raise the last number for fixes, the middle one for new features, and the first
+for changes that break something players rely on.
+
+## Your mod's settings and saved data
+
+`sg.mod()` returns your mod's context. Pass it default settings and players can
+override them without editing your code:
+
+```lua
+local mod = sg.mod({ config = { key = "F7", show_rarity = true } })
+
 sg.input.bind(mod.config.key, function()
     panel:toggle()
 end)
 ```
 
-Put it in this repo under `examples/` or `mods/` and run `just install <Name>`,
-or copy the folder into `ue4ss/Mods` yourself and add `<Name> : 1` to
-`mods.txt` above the `Keybinds` line.
+A player who wants a different key creates `config.lua` in the mod's folder in
+the game, `ue4ss/Mods/HelloBuild`:
 
-## Editor setup
+```lua
+return { key = "F6" }
+```
 
-Open the repo in an editor with lua-language-server. `just types` launches the
-game once with no window and generates the game's classes into `types/game`;
-run it after setup and after each game update. Mods that only use SGMod's API
-work without it.
+To remember something between sessions, store it in `mod.state` and call
+`mod:save_state()`. SGMod writes it to `state.lua` in the same folder and loads
+it again the next time the game starts:
 
-## The mod context
+```lua
+mod.state.visible = panel.visible
+mod:save_state()
+```
 
-`sg.mod(options)` returns the calling mod's context, found from the script's
-folder:
+The context also has `mod.log` for logging (`debug`, `info`, `warn` and `error`,
+each taking a `string.format` pattern), `mod.paths` with the installed folder
+and its file paths, and `mod:disable(reason)`, which logs the reason and
+switches your mod off. Setting `log_level` in `config.lua` to `"debug"` shows
+debug lines.
 
-- `log`: `debug`, `info`, `warn`, `error` with `string.format` patterns, written
-  to the console and `<Name>.log`. `config.log_level` sets the level.
-- `config`: the defaults passed to the first `sg.mod()` call, overridden by the
-  mod's `config.lua` (a file returning a table).
-- `state` and `save_state()`: a table saved to `state.lua`. Saving writes
-  `state.lua.tmp` and then replaces `state.lua`; if the game stops between the
-  two, the next load reads the `.tmp` file.
-- `paths`: the mod's folder, log and state paths.
-- `disable(reason)`: logs the reason and uninstalls the mod.
+## The game's items
 
-## Game knowledge
+SGMod reads every item in the game into a catalog once the player exists. Each
+item is a plain Lua table:
 
-- `sg.content.items`: every item in the game, built from the game's item list
-  once the local player exists. `get(kind, id)`, `by_tag`, `by_path`,
-  `from_object`, `of_kind`, `all`, `dump`. Kinds: `seed`, `blessing`,
-  `ability_upgrade`, `utility`, `mushroom`, `weed` (attribute items), `weapon`,
-  `class`. An entry has `id`, `kind`, `tag`, `name`, `description`, `deity`,
-  `deity_tag`, `rarity`, `price`, `path` and `object`, the game's asset.
-- `sg.content.deities`: the seven deities with `id`, `name`, `tag`, `symbol` and
-  `blessing_icon`; `blessings(id)` lists a deity's blessings.
-- `sg.player`: `controller()`, `state()`, `is_host()`, `map()`,
-  `equipped_items()`, `equipped_objects()`. Nil or empty before the player
-  exists. The hub has a player; boot and map transitions do not.
-- `sg.game.paths`: the game's classes, functions, objects and map names SGMod
-  uses, regenerated for each game build.
-- `sg.ui.panel(options)`: a text panel on the HUD with `set_lines`,
-  `set_visible`, `toggle` and `remove`. It reattaches when the HUD is recreated.
+```lua
+local seed = sg.content.items.get("seed", "KillHeal")
+print(seed.name)       -- "Blessed Seedling"
+print(seed.rarity)     -- "legendary"
+print(seed.deity)      -- "matriarch"
+```
+
+An item has these fields:
+
+| Field         | Example                | Notes                                      |
+| ------------- | ---------------------- | ------------------------------------------ |
+| `id`          | `"KillHeal"`           | Unique within its kind.                    |
+| `kind`        | `"seed"`               | See the list below.                        |
+| `name`        | `"Blessed Seedling"`   | As shown in the game.                      |
+| `description` |                        | Includes the game's text markup.           |
+| `rarity`      | `"legendary"`          | `common`, `rare` or `legendary`.           |
+| `price`       | `300`                  |                                            |
+| `deity`       | `"matriarch"`          | An id from `sg.content.deities`, or nil.   |
+| `tag`         | `"Item.Seed.KillHeal"` | The game's gameplay tag for the item.      |
+| `object`      |                        | The game's own item object, for UE4SS use. |
+
+The kinds are `seed`, `blessing`, `ability_upgrade`, `utility`, `mushroom`,
+`weapon`, `class`, and `weed`, which is the game's internal name for the items
+that raise a stat such as Dexterity.
+
+To find items:
+
+- `sg.content.items.get(kind, id)` returns one item, or nil.
+- `sg.content.items.of_kind(kind)` and `sg.content.items.all()` return lists.
+- `sg.content.items.by_tag(tag)` and `sg.content.items.by_path(path)` find an
+  item by its tag or its object path.
+- `sg.content.items.from_object(object)` turns one of the game's item objects,
+  for example from a hook, into its catalog entry.
+- `sg.content.items.ready()` tells you whether the catalog exists yet. Before
+  the player exists, every lookup returns nothing; the `catalog_ready` event
+  tells you when it's safe.
+
+`sg.content.items.dump()` writes the whole catalog to a spreadsheet-friendly
+file in the mod's folder in the game, which is the easiest way to browse ids.
+
+## Deities
+
+`sg.content.deities` lists the seven deities. Each has an `id` such as
+`"matriarch"`, a `name` such as `"Weeping Matriarch"`, its gameplay `tag`, and
+the paths of its `symbol` and `blessing_icon` textures. Look one up with `by_id`
+or `by_tag`, and list its blessings with `blessings(id)`.
+
+## The player
+
+`sg.player` answers questions about the local player:
+
+- `sg.player.equipped_items()` lists the items they have, as catalog entries.
+- `sg.player.map()` returns the current map's name, such as `"L_Hub"`.
+- `sg.player.is_host()` tells you whether this machine runs the game, which is
+  always true in single player.
+- `sg.player.controller()` and `sg.player.state()` return the game's own player
+  objects, for use with UE4SS.
+
+All of them return nil or an empty list while the game is loading. The hub has a
+player, so they work there as well as in a run.
 
 ## Events
 
-`sg.events.on(name, fn)` calls `fn(fields)` each time the event fires and
-returns a handle. Events report; they never change outcomes.
+Events let your code react to the game. `sg.events.on(name, fn)` calls `fn`
+every time the event happens and passes it a table of details:
 
-| Event                      | Fires when                                     | Fields                                                  |
-| -------------------------- | ---------------------------------------------- | ------------------------------------------------------- |
-| `map_loaded`               | the local pawn is in a newly loaded map        | `map`, `pawn`                                           |
-| `level_shown`              | a run level was streamed in, player placed     | `game_state`                                            |
-| `hud_ready`                | the HUD appeared or was recreated              | `root`                                                  |
-| `catalog_ready`            | the item catalog was built                     | `items`                                                 |
-| `item_equipped`            | a player was granted an item                   | `player_state`, `object`, `item`, `level`, `is_local`   |
-| `loot_list_generated`      | a seed chest picked its offer (host only)      | `chest`, `objects`, `items`                             |
-| `statue_group_constructed` | a prayer statue pair exists, before setup      | `group`                                                 |
-| `statue_setup`             | one statue received its deity (twice per pair) | `group`, `statue`, `deity_tag`, `deity`                 |
+```lua
+sg.events.on("item_equipped", function(event)
+    if event.item and event.is_local then
+        mod.log:info("picked up %s", event.item.name)
+    end
+end)
+```
 
-- `map_loaded`, `hud_ready` and `catalog_ready` fire at once for handlers that
-  subscribe later.
-- `hud_ready` fires once per session: the game keeps its HUD across maps.
-- A run is one map, `L_MasterLevel`. Each stage (rooms ending in a boss) and the
-  room between stages is a streamed level: `level_shown` fires for each, after
-  the player is placed. Rooms inside a stage are not separate loads.
-  `map_loaded` fires before the game moves the pawn to its start.
-- Events built on Blueprint hooks (`statue_setup`, `loot_list_generated`) need
-  the Blueprint-hook signature; without it `on` returns an inactive handle with
-  the reason.
-- Event names follow the game's function names in snake case, past tense for
-  finished steps: `GenerateLootList` becomes `loot_list_generated`.
+| Event                      | Happens when                                             | Details                                               |
+| -------------------------- | -------------------------------------------------------- | ----------------------------------------------------- |
+| `catalog_ready`            | SGMod has read the game's items                          | `items`                                               |
+| `hud_ready`                | the HUD appears                                          | `root`                                                |
+| `map_loaded`               | a new map has loaded and the player is in it             | `map`, `pawn`                                         |
+| `level_shown`              | a new stage of a run has loaded and the player is placed | `game_state`                                          |
+| `item_equipped`            | a player gets an item                                    | `item`, `object`, `level`, `is_local`, `player_state` |
+| `loot_list_generated`      | a seed chest decides what to offer                       | `items`, `objects`, `chest`                           |
+| `statue_group_constructed` | a pair of prayer statues is created                      | `group`                                               |
+| `statue_setup`             | one prayer statue is given its deity                     | `deity`, `deity_tag`, `statue`, `group`               |
 
-## New items
+A few things worth knowing:
+
+- `catalog_ready`, `hud_ready` and `map_loaded` describe the current state of
+  the game. If you subscribe after they've happened, your function runs straight
+  away.
+- The game keeps one HUD for the whole session, so `hud_ready` normally fires
+  once.
+- A whole run is a single map, `L_MasterLevel`. Each stage, and the room between
+  stages, loads into it as it comes up, and `level_shown` fires for each one.
+  Rooms within a stage don't load separately.
+- When `map_loaded` fires, the game may not have moved the player to their
+  starting spot yet. Use `level_shown` for anything that depends on where the
+  player stands.
+- `loot_list_generated` only fires on the machine that hosts the game.
+- Events tell you what happened; they can't change it. A seed chest's offer has
+  already been decided when `loot_list_generated` fires. To change what the game
+  does, see "Hooks" below.
+
+`sg.events.on` returns a handle. Call `handle:remove()` to stop listening.
+
+## Adding new items
+
+SGMod can add items to the game. A new item starts as a copy of an existing one,
+with a new name and description, and optionally a different rarity, price or
+effect:
 
 ```lua
 sg.events.on("catalog_ready", function()
@@ -109,84 +293,119 @@ sg.events.on("catalog_ready", function()
         rarity = "rare",
         effect_from = sg.content.items.get("weed", "Swiftness"),
     })
-    if seed then
-        local ok, register_error = sg.register.item(seed)
+    if not seed then
+        mod.log:error("%s", err)
+        return
     end
+    sg.register.item(seed)
 end)
 ```
 
-- `sg.register.clone(source, options)` copies an existing item and sets `name`,
-  `description`, `rarity`, `price` and `effect_from` (an item whose gameplay
-  effect the copy applies). New effect values, meshes and abilities are not
-  possible this way.
-- `sg.register.item(clone)` adds it to the game's item pool under the tag
-  `Item.<Family>.<Mod>_<id>`. The game then offers it like its own items, by
-  rarity, deity and what the player owns. Its catalog id is `<Mod>_<id>`; other
-  mods find it with `sg.content.items.get(kind, "<Mod>_<id>")`.
-- The game registers item tags at startup from `NinjaGarden/Config/Tags`. SGMod
-  writes a new tag to `SGMod_<Mod>.ini` there and logs a warning; until the game
-  restarts once, owning the item does not stop the game offering it.
-- Registered items exist while the game runs and leave the pool when the mod
-  unloads. The game has no run saves to carry them.
-- `just uninstall <Name>` removes the tag file. Deleting a mod folder by hand
-  leaves the file; the unused tag is harmless.
+`sg.register.clone` makes the copy. `effect_from` names an item whose effect the
+copy should have instead of its own: here, the Dexterity item's +1 Dexterity.
+The copy keeps everything else from the original, including its icon and deity.
 
-## Hooks and other wrappers
+`sg.register.item` adds the copy to the game's item pool. From then on the game
+treats it like one of its own items: seed chests offer it as often as its rarity
+allows, it belongs to its deity, and the game stops offering it once the player
+has it.
 
-- `sg.hooks.native(path, { before, after, mutates })` and
-  `sg.hooks.blueprint(path, { after, mutates })` hook a function by its full
-  path. A non-nil return from a callback overrides the result. Set
-  `mutates = true` when a callback changes the result or state the function
-  produced: SGMod refuses a second mod's mutating hook on the same function,
-  naming the holder.
-- Blueprint hooks run after the function only, and only for calls through the
-  Blueprint interpreter.
-- A hook on a function that is not loaded yet registers when the first object
-  of its owning class is constructed, before that object's `BeginPlay`.
-- For static functions such as `GetRandomItem`, UE4SS passes the return value
-  second, right after the object.
-- `sg.on_construct(class_path, fn)` runs at construction, before the object is
-  initialized or placed; property writes there survive into its setup.
-- `sg.timer.after(ms, fn)`, `every(ms, fn)`, `after_frames(n, fn)`,
-  `every_frames(n, fn)`. Prefer events, hooks and frames over millisecond
-  polling for game state.
-- `sg.input.bind("F7", fn, { "ctrl" })` runs `fn` on the game thread, up to a
-  frame after the key press.
-- `sg.find.first(class)`, `sg.find.all(class)`, `sg.assets.load(path)`,
-  `sg.assets.find(path)`.
-- `sg.on_unload(fn)` runs cleanup when the mod unloads. Do not assign
-  `ModRef.OnUnload` directly.
-- Every handle has `active`, `reason` and `remove()`. Wrong argument types raise
-  an error at the call; missing capabilities return an inactive handle.
+The new item's id is your mod's name and your id joined by an underscore, such
+as `SGNewSeed_Quickening`. Other mods can find it with
+`sg.content.items.get("seed", "SGNewSeed_Quickening")`.
 
-## Errors
+New items have some limits:
 
-SGMod calls mod code under a guard: an error is logged to the mod's log with a
-traceback, repeats are summarized every 10 seconds, and the game keeps running.
+- The first time a player runs your mod, the game offers the new item even after
+  the player has it. The game learns item names only at startup, so SGMod saves
+  the new name to `NinjaGarden/Config/Tags/SGMod_<your mod>.ini`, logs a
+  warning, and from the next launch the item behaves normally.
+- An item can only borrow an effect that already exists in the game. New
+  effects, models and abilities need Unreal Editor and are outside what SGMod
+  can do today.
+- New items exist only while the game runs. Your mod adds them again each time
+  it starts.
 
-## Working with game objects
+## Hooks
 
-Fields such as `item.object`, `fields.chest` or `sg.player.state()` are the
-game's own objects; read and call them as UE4SS documents. Rules that crash the
-game:
+Events cover common moments. For anything else, a hook runs your code whenever
+one of the game's functions runs:
 
-- Never pass a hook parameter, array element or other userdata to a struct
-  parameter; pass a plain Lua table. `pcall` cannot catch the crash.
-- Never hook `KismetArrayLibrary` functions; SGMod refuses them.
-- `StaticFindObject` only finds loaded assets; use `sg.assets.load`.
+```lua
+sg.hooks.native("/Script/NinjaGarden.NG_PlayerState:EquipItem", {
+    after = function(context, item, level)
+        local entry = sg.content.items.from_object(item:get())
+        mod.log:info("EquipItem gave %s at level %d", entry and entry.name or "?", level:get())
+    end,
+})
+```
 
-Arrays returned by a function call hold parameter wrappers that need `:get()`;
-arrays read from a property hold objects directly.
+Your function receives the object the function was called on, then the
+function's arguments, each wrapped by UE4SS: call `:get()` to read the value.
 
-## Game updates
+`sg.hooks.native` hooks the game's C++ functions; their paths start with
+`/Script/`. `sg.hooks.blueprint` hooks functions written in the game's Blueprint
+scripts, whose paths start with `/Game/`. Blueprint hooks can only run after the
+function. `sg.game.paths` lists the paths SGMod itself uses, and the types from
+"Setting up your editor" show you everything else.
 
-After a game update the installer leaves the Blueprint-hook signature in place
-and warns that it is untested on the new build; Blueprint hooks may fail until
-SGMod ships an updated signature. The installer swaps each folder in whole, but
-not the install as a whole: if it is interrupted, run it again.
+If your function returns a value, it replaces the hooked function's result. When
+a hook changes results like this, pass `mutates = true`. SGMod then makes sure
+only one mod changes a given function: a second mod that tries gets an inactive
+hook, and the log names the mod that already holds it.
 
-## Everything else
+Some things to watch for:
 
-Dumps, console commands, mod management, custom properties and anything else
-not listed here are plain UE4SS: see the
-[UE4SS documentation](https://docs.ue4ss.com/).
+- For functions that belong to no object, such as `GetRandomItem`, UE4SS passes
+  the function's return value as the second argument, right after the object.
+- A hook on a function the game hasn't loaded yet starts working as soon as the
+  game loads it.
+- Blueprint hooks only see calls made from Blueprint code, not calls from C++.
+
+## Other tools
+
+- `sg.timer.after(ms, fn)` and `sg.timer.every(ms, fn)` run code later or
+  repeatedly. `sg.timer.after_frames(n, fn)` and `sg.timer.every_frames(n, fn)`
+  count frames instead. To wait for something in the game, prefer an event or a
+  hook over checking on a timer.
+- `sg.input.bind("F7", fn)` runs `fn` when a key is pressed. Pass `{ "ctrl" }`,
+  `{ "shift" }` or `{ "alt" }` as a third argument for key combinations.
+- `sg.on_construct(class_path, fn)` runs `fn` each time the game creates an
+  object of a class, before the object is set up. Changes you make to it there
+  are still in place when the game sets it up.
+- `sg.find.first(class)` and `sg.find.all(class)` find live objects by class
+  name. `find.all` is slow, so avoid it in code that runs every frame.
+- `sg.assets.load(path)` loads one of the game's assets, such as a texture.
+- `sg.on_unload(fn)` runs `fn` when your mod is reloaded or switched off. Use it
+  to undo changes your mod made to the game.
+
+Everything that returns a handle (events, hooks, timers, key binds) gives you
+`handle.active`, `handle.reason` (why it isn't active, if it isn't) and
+`handle:remove()`. Calling a function with the wrong kind of argument is an
+error straight away, so mistakes show up when you write them.
+
+## Using UE4SS directly
+
+SGMod covers the common ground. For everything else you can use UE4SS's own
+functions alongside it; see the
+[UE4SS Lua documentation](https://docs.ue4ss.com/lua-api.html). The game's
+objects that SGMod hands you, such as `item.object` or `event.chest`, work with
+UE4SS like any other.
+
+Two mistakes crash the game outright, and `pcall` can't catch them:
+
+- Passing an object from a hook or an array to a function that expects a struct.
+  Build a plain Lua table with the struct's fields instead.
+- Hooking functions from `KismetArrayLibrary`. SGMod refuses to, but plain UE4SS
+  doesn't.
+
+Arrays returned by function calls hold wrappers, so call `:get()` on each
+element. Arrays read from an object's properties hold the objects directly.
+
+## When the game updates
+
+A game update can rename or move things SGMod relies on. When that happens,
+parts of SGMod may stop working until a new SGMod release supports the new game
+version. Blueprint hooks are the most likely to break, which would stop events
+such as `loot_list_generated` and `statue_setup` from firing. Your mod's log and
+the UE4SS log show what failed.
