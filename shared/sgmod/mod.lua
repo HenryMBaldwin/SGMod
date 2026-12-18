@@ -33,7 +33,6 @@ local function mod_name_in_path(path)
     return name
 end
 
--- UE4SS gives each mod its own Lua state and appends that mod's scripts folder to package.path.
 local function name_from_package_path()
     for entry in package.path:gmatch("[^;]+") do
         local name = mod_name_in_path(entry)

@@ -43,7 +43,7 @@ function Log.new(name, file)
     return logger
 end
 
---- Makes logger the SDK's own logger, so SDK messages land in the mod's log.
+--- Makes logger the SDK's own logger.
 ---@param logger SG.Logger
 function Log.use_as_core(logger)
     Log.core = logger
@@ -76,7 +76,6 @@ function Logger:write(level, format, ...)
     local prefix = level == "info" and "" or (level:upper() .. ": ")
     local line = string.format("[%s] %s%s", self.name, prefix, message)
     pcall(print, line .. "\n")
-    -- print() is unreliable inside native hook callbacks, so the file is the record.
     if self.file then
         pcall(util.append_file, self.file, os.date("%H:%M:%S ") .. line .. "\n")
     end

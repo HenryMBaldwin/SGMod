@@ -1,7 +1,7 @@
 -- Usage: lua tests/run.lua  (from the repo root)
 local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/run%.lua$") or "."
 
--- The same shared search paths UE4SS gives every mod, so require("sgmod") resolves as it does in-game.
+-- UE4SS's shared search paths.
 package.path = table.concat({
     repo .. "/shared/?.lua",
     repo .. "/shared/?/?.lua",

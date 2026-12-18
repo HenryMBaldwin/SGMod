@@ -43,7 +43,7 @@ local function detect_blueprint_hooks()
 end
 
 --- Whether hooks on /Game/ Blueprint functions can work, and if not, why.
---- Detected once from the settings file and the signature file; UE4SS exposes no runtime flag.
+--- Detected once from UE4SS-settings.ini and the signature file.
 ---@return boolean available
 ---@return string? reason Why Blueprint hooks are unavailable.
 function Capabilities.blueprint_hooks()

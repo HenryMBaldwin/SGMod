@@ -1,4 +1,4 @@
---- Every Serpent's Gaze class, function, object and map name the SDK uses; the one file to fix after a game patch.
+--- Every Serpent's Gaze class, function, object and map name the SDK uses.
 
 local GamePaths = {}
 

@@ -54,7 +54,7 @@ local function resolve_modifiers(modifier_names)
 end
 
 --- Calls fn on the game thread when the key is pressed while the game or the UE4SS console has focus.
---- UE4SS runs key binds on its own thread, so fn runs up to a frame after the press.
+--- fn runs up to a frame after the press.
 ---@param key_name string A name from UE4SS's Key table, such as "F7" or "A". Case does not matter.
 ---@param fn fun()
 ---@param modifier_names string[]? Any of "ctrl", "shift", "alt".

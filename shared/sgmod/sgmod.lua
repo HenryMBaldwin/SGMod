@@ -1,8 +1,8 @@
---- Entry point for SG mods: require("sgmod") resolves here through UE4SS's shared/?/?.lua search path.
+--- Entry point for SG mods: require("sgmod").
 
 local Sgmod = {}
 
---- SDK version. A mod that needs newer features can check it.
+--- SDK version.
 Sgmod.VERSION = 1
 
 Sgmod.log = require("sgmod.log")

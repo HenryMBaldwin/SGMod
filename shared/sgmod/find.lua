@@ -18,7 +18,7 @@ function Find.first(class_name)
 end
 
 --- Every live, non-default instance of the class. An empty list when there are none.
---- Slow: UE4SS walks the whole object array. Avoid calling it every frame.
+--- Slow; avoid calling it every frame.
 ---@param class_name string Short class name, without a path or prefix.
 ---@return any[]
 function Find.all(class_name)

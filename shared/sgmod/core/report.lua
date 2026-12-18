@@ -64,7 +64,7 @@ local function finish(label, ok, ...)
     Report.error(label, (...))
 end
 
---- Wraps fn so that calling the wrapper returns all of fn's results, or nothing if fn raised an error.
+--- Returns a wrapper around fn that returns all of fn's results, or nothing if fn raised an error.
 ---@param fn function
 ---@param label string Where the error happened, used in the log line.
 ---@return function

@@ -11,7 +11,7 @@ local held = {}
 local unload_registered = false
 local own_name
 
--- The calling mod's name, worked out once so that release at unload uses the name the claim was made under.
+-- The calling mod's name, cached on first use.
 local function mod_name()
     own_name = own_name or mod.find_name() or "an unnamed mod"
     return own_name

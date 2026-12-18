@@ -182,7 +182,7 @@ function Util.merge(base, overrides)
 end
 
 --- Loads a Lua file that returns a table, with no access to globals.
---- Falls back to path .. ".tmp", left behind when save_table is interrupted after removing the old file.
+--- Falls back to path .. ".tmp" when path is missing.
 ---@param path string
 ---@return table? value Nil if the file is missing or invalid.
 ---@return string? err Why loading failed, when the file exists.
@@ -243,7 +243,7 @@ local function serialize_value(value, indent)
 end
 
 --- Writes a table of strings, numbers, booleans and nested tables as a Lua file that returns it.
---- Writes path .. ".tmp" first, then replaces path with it, so a failed write leaves the old file intact.
+--- Writes path .. ".tmp", then replaces path with it.
 ---@param path string
 ---@param value table
 ---@return boolean ok
