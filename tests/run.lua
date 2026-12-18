@@ -37,6 +37,7 @@ local test_files = {
     "test_mod",
     "test_hooks",
     "test_wrappers",
+    "test_game_paths",
     "test_constraint_check",
     "test_validation",
     "test_isolation",

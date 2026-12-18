@@ -232,4 +232,35 @@ return {
             assert(status_line(stub, "item_registry"):match("FAIL.*GetItems returned no items"))
         end,
     },
+    {
+        "game_paths passes once every path has resolved, even if not all at the same time",
+        function(stub)
+            load_mod(stub)
+            local game_paths = require("sgmod.game.paths")
+            local entries = {}
+            for _, group in ipairs({ "classes", "functions", "objects" }) do
+                for _, path in pairs(game_paths[group]) do
+                    entries[#entries + 1] = path
+                end
+            end
+            for _, path in ipairs(entries) do
+                if not path:match("BP_Prayer_Statue_Group") then
+                    stub.objects[path] = stub.object(game_paths.short_name(path))
+                end
+            end
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            local waiting = status_line(stub, "game_paths")
+            assert(waiting:match("WAITING.*waiting for classes%.statue_group, functions%.setup_statue"), waiting)
+
+            for _, path in ipairs(entries) do
+                stub.objects[path] = path:match("BP_Prayer_Statue_Group") and stub.object(game_paths.short_name(path))
+                    or nil
+            end
+            stub.advance_ms(2000)
+            stub.press(Key.F8)
+            local line = status_line(stub, "game_paths")
+            assert(line:match("PASS.*all " .. #entries .. " paths resolved"), line)
+        end,
+    },
 }

@@ -16,16 +16,22 @@ local mod = sg.mod({
 })
 local config = mod.config
 
-local GET_RANDOM_ITEM = "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary:GetRandomItem"
-local GENERATE_LOOT_LIST = "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList"
-local STATUE_GROUP_CLASS = "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue_Group.BP_Prayer_Statue_Group_C"
-local SETUP_STATUE = STATUE_GROUP_CLASS .. ":SetupStatue"
+local game_paths = sg.game.paths
+local GET_RANDOM_ITEM = game_paths.functions.get_random_item
+local GENERATE_LOOT_LIST = game_paths.functions.generate_loot_list
+local STATUE_GROUP_CLASS = game_paths.classes.statue_group
+local SETUP_STATUE = game_paths.functions.setup_statue
 local UNLOADED_ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
 local PRINT_MARKER = "[SGConstraintCheck] print() from inside the GetRandomItem hook"
-local EQUIP_ITEM = "/Script/NinjaGarden.NG_PlayerState:EquipItem"
-local ITEM_LIBRARY = "/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"
-local HUB_MAP = "L_Hub"
-local NON_RUN_MAPS = { [HUB_MAP] = true, L_Startup = true, L_Transition = true, L_Tutorial = true }
+local EQUIP_ITEM = game_paths.functions.equip_item
+local ITEM_LIBRARY = game_paths.objects.item_library
+local HUB_MAP = game_paths.maps.hub
+local NON_RUN_MAPS = {
+    [game_paths.maps.hub] = true,
+    [game_paths.maps.startup] = true,
+    [game_paths.maps.transition] = true,
+    [game_paths.maps.tutorial] = true,
+}
 local PLAYER_POLL_MS = 2000
 
 local ORDER = {
@@ -45,6 +51,7 @@ local ORDER = {
     "local_player",
     "loot_list",
     "item_equipped",
+    "game_paths",
 }
 
 local checks = {
@@ -64,6 +71,7 @@ local checks = {
     local_player = { status = "WAITING", hint = "be in the hub, then start a run" },
     loot_list = { status = "WAITING", hint = "open or reroll a seed chest" },
     item_equipped = { status = "WAITING", hint = "pick a seed or blessing" },
+    game_paths = { status = "WAITING", hint = "Blueprint classes resolve once their level loads" },
 }
 
 local check_loot_list
@@ -457,6 +465,48 @@ sg.hooks.native(EQUIP_ITEM, {
 })
 
 sg.timer.every(PLAYER_POLL_MS, poll_local_player)
+
+-- Every path in game/paths.lua must resolve at least once; Blueprint ones only once their level is loaded.
+local path_entries = {}
+for _, group in ipairs({ "classes", "functions", "objects" }) do
+    for key, path in pairs(game_paths[group]) do
+        path_entries[#path_entries + 1] = { name = group .. "." .. key, path = path }
+    end
+end
+table.sort(path_entries, function(a, b)
+    return a.name < b.name
+end)
+local resolved_paths = {}
+
+local function check_game_paths()
+    local waiting = {}
+    for _, entry in ipairs(path_entries) do
+        if not resolved_paths[entry.name] then
+            if util.valid(StaticFindObject(entry.path)) then
+                resolved_paths[entry.name] = true
+            else
+                waiting[#waiting + 1] = entry.name
+            end
+        end
+    end
+    local resolved_count = #path_entries - #waiting
+    if #waiting == 0 then
+        set("game_paths", "PASS", string.format("all %d paths resolved", #path_entries))
+    else
+        set(
+            "game_paths",
+            "WAITING",
+            string.format(
+                "%d of %d resolved; waiting for %s",
+                resolved_count,
+                #path_entries,
+                table.concat(waiting, ", ")
+            )
+        )
+    end
+end
+
+sg.timer.every(PLAYER_POLL_MS, check_game_paths)
 
 local function report(reason)
     mod.log:info(
