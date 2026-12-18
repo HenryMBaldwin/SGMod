@@ -1,5 +1,5 @@
 -- Fake UE4SS globals for running the SDK under plain Lua 5.4.
-local Stub = { printed = {}, actions = {} }
+local Stub = { printed = {}, actions = {}, shared_variables = {} }
 
 local next_handle = 0
 
@@ -47,6 +47,84 @@ function Stub.install()
     UninstallCurrentMod = function()
         Stub.uninstalled = true
     end
+    Stub.hooks = {}
+    Stub.loaded_functions = {}
+    Stub.key_binds = {}
+    Stub.instances = {}
+    Stub.objects = {}
+    Stub.loadable = {}
+    Stub.load_calls = 0
+    Stub.construct_listeners = {}
+    Stub.shared_variables = {}
+    local next_hook_id = 0
+    RegisterHook = function(path, first, second)
+        if not Stub.loaded_functions[path] then
+            error(
+                "Tried to register a hook with Lua function '" .. path .. "' but no UFunction with that name was found."
+            )
+        end
+        next_hook_id = next_hook_id + 1
+        local pre_id, post_id = next_hook_id, next_hook_id + 1000
+        local is_native = path:sub(1, 8) == "/Script/"
+        Stub.hooks[#Stub.hooks + 1] = {
+            path = path,
+            pre_id = pre_id,
+            post_id = post_id,
+            before = is_native and first or nil,
+            after = is_native and second or first,
+            active = true,
+        }
+        return pre_id, post_id
+    end
+    UnregisterHook = function(path, pre_id, post_id)
+        for _, hook in ipairs(Stub.hooks) do
+            if hook.path == path and hook.pre_id == pre_id and hook.post_id == post_id then
+                hook.active = false
+            end
+        end
+    end
+    Key = { F5 = 0x74, F6 = 0x75, F7 = 0x76, F8 = 0x77, A = 0x41 }
+    ModifierKey = { SHIFT = 0x10, CONTROL = 0x11, ALT = 0x12 }
+    RegisterKeyBind = function(key, modifiers_or_fn, fn)
+        local modifiers = {}
+        if type(modifiers_or_fn) == "function" then
+            fn = modifiers_or_fn
+        else
+            modifiers = modifiers_or_fn
+        end
+        Stub.key_binds[#Stub.key_binds + 1] = { key = key, modifiers = modifiers, fn = fn }
+    end
+    FindFirstOf = function(class_name)
+        local found = Stub.instances[class_name]
+        return found and found[1] or Stub.invalid_object()
+    end
+    FindAllOf = function(class_name)
+        local found = Stub.instances[class_name]
+        if not found or #found == 0 then
+            return nil
+        end
+        return found
+    end
+    StaticFindObject = function(path)
+        return Stub.objects[path] or Stub.invalid_object()
+    end
+    LoadAsset = function(path)
+        Stub.load_calls = Stub.load_calls + 1
+        if Stub.loadable[path] then
+            Stub.objects[path] = Stub.loadable[path]
+        end
+    end
+    NotifyOnNewObject = function(class_path, fn)
+        Stub.construct_listeners[#Stub.construct_listeners + 1] = { class_path = class_path, fn = fn, active = true }
+    end
+    ModRef = {
+        SetSharedVariable = function(_, name, value)
+            Stub.shared_variables[name] = value
+        end,
+        GetSharedVariable = function(_, name)
+            return Stub.shared_variables[name]
+        end,
+    }
     CancelDelayedAction = function(handle)
         local action = Stub.actions[handle]
         if action and action.active then
@@ -97,6 +175,78 @@ function Stub.active_actions()
         end
     end
     return count
+end
+
+-- Calls a hooked function: before callbacks, then the original result, then after callbacks.
+-- Returns the result after any overrides, as UE4SS would hand it back to the game.
+function Stub.call_hook(path, original_result, ...)
+    local result = original_result
+    for _, hook in ipairs(Stub.hooks) do
+        if hook.active and hook.path == path and hook.before then
+            local override = hook.before(...)
+            if override ~= nil then
+                result = override
+            end
+        end
+    end
+    for _, hook in ipairs(Stub.hooks) do
+        if hook.active and hook.path == path and hook.after then
+            local override = hook.after(...)
+            if override ~= nil then
+                result = override
+            end
+        end
+    end
+    return result
+end
+
+function Stub.active_hooks(path)
+    local count = 0
+    for _, hook in ipairs(Stub.hooks) do
+        if hook.active and (path == nil or hook.path == path) then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+function Stub.press(key, modifiers)
+    modifiers = modifiers or {}
+    for _, bind in ipairs(Stub.key_binds) do
+        if bind.key == key and #bind.modifiers == #modifiers then
+            local matches = true
+            for i, modifier in ipairs(modifiers) do
+                matches = matches and bind.modifiers[i] == modifier
+            end
+            if matches then
+                bind.fn()
+            end
+        end
+    end
+end
+
+function Stub.construct(class_path, object)
+    for _, listener in ipairs(Stub.construct_listeners) do
+        if listener.active and listener.class_path == class_path then
+            if listener.fn(object) == true then
+                listener.active = false
+            end
+        end
+    end
+end
+
+function Stub.unload()
+    if type(ModRef.OnUnload) == "function" then
+        ModRef.OnUnload()
+    end
+end
+
+function Stub.invalid_object()
+    return {
+        IsValid = function()
+            return false
+        end,
+    }
 end
 
 local next_address = 0x1000

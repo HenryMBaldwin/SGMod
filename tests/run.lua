@@ -25,7 +25,17 @@ local function reset_sdk()
     stub.install()
 end
 
-local test_files = { "test_sgmod", "test_paths", "test_util", "test_log", "test_report", "test_timer", "test_mod" }
+local test_files = {
+    "test_sgmod",
+    "test_paths",
+    "test_util",
+    "test_log",
+    "test_report",
+    "test_timer",
+    "test_mod",
+    "test_hooks",
+    "test_wrappers",
+}
 local passed, failures = 0, {}
 
 for _, file in ipairs(test_files) do

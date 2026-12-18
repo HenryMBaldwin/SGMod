@@ -12,6 +12,17 @@
     "LoopInGameThreadAfterFrames",
     "CancelDelayedAction",
     "UninstallCurrentMod",
+    "RegisterHook",
+    "UnregisterHook",
+    "RegisterKeyBind",
+    "Key",
+    "ModifierKey",
+    "FindFirstOf",
+    "FindAllOf",
+    "StaticFindObject",
+    "LoadAsset",
+    "NotifyOnNewObject",
+    "ModRef",
     "SGMOD_ROOT"
   ]
 }

@@ -6,6 +6,9 @@ local Paths = {}
 --- The UE4SS Mods folder.
 Paths.mods_directory = rawget(_G, "SGMOD_ROOT") or "ue4ss/Mods"
 
+--- The ue4ss folder that holds Mods, UE4SS-settings.ini and UE4SS_Signatures.
+Paths.ue4ss_directory = Paths.mods_directory:match("^(.*)/[^/]+$") or "ue4ss"
+
 ---@class SG.ModPaths
 ---@field root string The mod's folder.
 ---@field log string The mod's log file.

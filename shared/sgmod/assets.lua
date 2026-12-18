@@ -1,0 +1,49 @@
+--- Loads assets and other objects by full path, caching the result.
+
+local log = require("sgmod.log")
+local util = require("sgmod.util")
+
+local Assets = {}
+
+local cache = {}
+local reported_missing = {}
+
+--- The object at path if it is already in memory, or nil. Never loads.
+---@param path string Full object path, such as "/Game/UI/T_Icon.T_Icon".
+---@return any?
+function Assets.find(path)
+    local cached = cache[path]
+    if cached and util.valid(cached) then
+        return cached
+    end
+    local object = StaticFindObject(path)
+    if util.valid(object) then
+        cache[path] = object
+        return object
+    end
+    cache[path] = nil
+    return nil
+end
+
+--- The object at path, loading it first if needed, or nil if it does not exist.
+--- Call from the game thread: a hook, a timer or a key bind.
+---@param path string Full object path, such as "/Game/UI/T_Icon.T_Icon".
+---@return any?
+function Assets.load(path)
+    local object = Assets.find(path)
+    if object then
+        return object
+    end
+    local ok, err = pcall(LoadAsset, path)
+    if not ok then
+        log.core:warn("could not load %s: %s", path, tostring(err))
+    end
+    object = Assets.find(path)
+    if not object and not reported_missing[path] then
+        reported_missing[path] = true
+        log.core:warn("asset not found: %s", path)
+    end
+    return object
+end
+
+return Assets
