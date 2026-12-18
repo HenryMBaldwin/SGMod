@@ -1,0 +1,120 @@
+---@meta
+
+---@class UBP_FluidSimulation_C : UActorComponent
+---@field UberGraphFrame FPointerToUberGraphFrame
+---@field TraceMeshPos FVector
+---@field TraceMeshDeltaPos FVector
+---@field TraceMeshLastPos FVector
+---@field TraceWorldScale FVector
+---@field TraceWorldSize FVector
+---@field WorldTickDelta FVector
+---@field RenderTargetsMap TMap<FString, UTextureRenderTarget2D>
+---@field KernelMult_Cycle1 float
+---@field KernelMult_Cycle2 float
+---@field NiagaraBasedPainter UNiagaraComponent
+---@field TexelSizeMult float
+---@field MI_CollisionPainterLine UMaterialInstanceDynamic
+---@field MI_CollisionPainterDot UMaterialInstanceDynamic
+---@field ResolutionX int32
+---@field ResolutionY int32
+---@field BrushDensityNoiseScale double
+---@field BrushDensityNoiseFreq double
+---@field BrushVelocityNoiseScale double
+---@field BrushVelocityNoiseFreq double
+---@field DampenBrushBelowThisVelocity double
+---@field DampenBrushFactor double
+---@field BrushVelocityPow double
+---@field BrushNoiseInWorldSpace boolean
+---@field BrushEdgeMaskValue double
+---@field MI_Null UMaterialInstanceDynamic
+---@field MI_CollisionPainterOffset UMaterialInstanceDynamic
+---@field AdjustPainter_V2_EdgeMask float
+---@field MI_CompositeAndGradient UMaterialInstanceDynamic
+---@field RGB_InputMaterial boolean
+---@field CollisionMask UTexture
+---@field UseRenderTargetAsInput boolean
+---@field EnablePainterDoubleBuffering boolean
+---@field VelocityInput UTexture2D
+---@field MI_Advection UMaterialInstanceDynamic
+---@field MI_Divergence UMaterialInstanceDynamic
+---@field MI_PressureCycle1 UMaterialInstanceDynamic
+---@field MI_PressureCycle2 UMaterialInstanceDynamic
+---@field KernelIndexOffset float
+---@field Experimental_PressureFeedback double
+---@field PressureEdgeMasking double
+---@field Exp_PressureFeedbackComponent double
+---@field Exp_DivergenceFeedbackComponent double
+---@field Player ANG_Player_Character
+---@field Painter_V2_BrushVeloNoiseTexture UTexture
+---@field AdjustPainter_V2_BrushStrength float
+---@field AdjustPainter_V2_BrushVeloNoise float
+---@field MaxSamplingFPS int32
+---@field QuantizerStepSize int32
+---@field PV2_StopLineDrawingAboveThisVelocity float
+---@field MI_Output UMaterialInstanceDynamic
+---@field MI_SecondaryOutput UMaterialInstanceDynamic
+---@field RandomizeNoiseOffsets boolean
+---@field SamplingFPS int32
+---@field DefaultPreset UDataTable
+---@field Speed double
+---@field FlowFeedback double
+---@field Divergence double
+---@field VeloStrength double
+---@field VeloOffsetX double
+---@field VeloOffsetY double
+---@field VeloRotate double
+---@field VeloAmpNoise double
+---@field VeloDirNoise double
+---@field InputFeedback double
+---@field VeloFromSimAreaMotion double
+---@field OffsetFromSimAreaMotion double
+---@field VeloFromBrushMotion double
+---@field SimEdgeBouncyness double
+---@field FadeDensityAtSimEdge double
+---@field EdgeMaskWidth double
+---@field VeloDirNoiseSize double
+---@field VeloDirNoiseSpeed double
+---@field DensityTxtScale double
+---@field DensityTxtOffsetX double
+---@field DensityTxtOffsetY double
+---@field VeloInputTile double
+---@field VeloInputOffsetSpeed double
+---@field DensityTxtMult double
+---@field DensityInputNoiseAmp double
+---@field DensityInputNoiseOffset double
+---@field DensityInputNoiseTile double
+---@field BrushNoise double
+---@field BrushSize double
+---@field BrushStrength double
+---@field BrushHardness double
+---@field BrushPuncture double
+---@field BrushRnd double
+---@field EraserMode boolean
+---@field Enabled boolean
+local UBP_FluidSimulation_C = {}
+
+function UBP_FluidSimulation_C:InitNiagaraPainter() end
+---@param Preset UDataTable
+---@param LoadedDataTable UDataTable
+---@param LoadedDataTablePath FString
+---@param PresetMap TMap<FString, double>
+function UBP_FluidSimulation_C:LoadPreset(Preset, LoadedDataTable, LoadedDataTablePath, PresetMap) end
+function UBP_FluidSimulation_C:AdjustSpeedAndWorldOffset() end
+---@param PresetMap TMap<FString, double>
+function UBP_FluidSimulation_C:ParsePresetMapAndSetVariables(PresetMap) end
+function UBP_FluidSimulation_C:ClearRenderTargets() end
+function UBP_FluidSimulation_C:InitDynamicMaterials() end
+function UBP_FluidSimulation_C:SetAdditionalFluidsimParams() end
+function UBP_FluidSimulation_C:SetTrackingData() end
+function UBP_FluidSimulation_C:CoreFluidsimOPs() end
+---@param DeltaSeconds float
+function UBP_FluidSimulation_C:ReceiveTick(DeltaSeconds) end
+function UBP_FluidSimulation_C:ReceiveBeginPlay() end
+---@param Preset UDataTable
+function UBP_FluidSimulation_C:SetPreset(Preset) end
+---@param Enabled boolean
+function UBP_FluidSimulation_C:SetIsEnabled(Enabled) end
+---@param EntryPoint int32
+function UBP_FluidSimulation_C:ExecuteUbergraph_BP_FluidSimulation(EntryPoint) end
+
+

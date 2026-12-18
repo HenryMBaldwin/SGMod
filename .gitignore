@@ -3,7 +3,6 @@ plan.md
 __pycache__/
 mods/SGGameUpdate/capture/*
 !mods/SGGameUpdate/capture/.keep
-/types/game/
 mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
 mods/SGCheckRegistration/capture/*

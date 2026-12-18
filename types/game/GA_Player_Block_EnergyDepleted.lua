@@ -1,0 +1,17 @@
+---@meta
+
+---@class UGA_Player_Block_EnergyDepleted_C : UBP_PassiveGameplayAbility_C
+---@field UberGraphFrame FPointerToUberGraphFrame
+local UGA_Player_Block_EnergyDepleted_C = {}
+
+function UGA_Player_Block_EnergyDepleted_C:OnCancelled_6EBEDA8145520BC5131378BA07388C02() end
+function UGA_Player_Block_EnergyDepleted_C:OnInterrupted_6EBEDA8145520BC5131378BA07388C02() end
+function UGA_Player_Block_EnergyDepleted_C:OnBlendOut_6EBEDA8145520BC5131378BA07388C02() end
+function UGA_Player_Block_EnergyDepleted_C:OnBlendedIn_6EBEDA8145520BC5131378BA07388C02() end
+function UGA_Player_Block_EnergyDepleted_C:OnCompleted_6EBEDA8145520BC5131378BA07388C02() end
+---@param EventData FGameplayEventData
+function UGA_Player_Block_EnergyDepleted_C:K2_ActivateAbilityFromEvent(EventData) end
+---@param EntryPoint int32
+function UGA_Player_Block_EnergyDepleted_C:ExecuteUbergraph_GA_Player_Block_EnergyDepleted(EntryPoint) end
+
+

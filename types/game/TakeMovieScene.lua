@@ -1,0 +1,50 @@
+---@meta
+
+---@class FTakeMovieSceneHitchTimecodeCurves
+---@field HoursCurve FMovieSceneIntegerChannel
+---@field MinutesCurve FMovieSceneIntegerChannel
+---@field SecondsCurve FMovieSceneIntegerChannel
+---@field FramesCurve FMovieSceneIntegerChannel
+local FTakeMovieSceneHitchTimecodeCurves = {}
+
+
+
+---@class UFrameHitchSceneDecoration : UObject
+---@field TargetTimecode FTakeMovieSceneHitchTimecodeCurves
+---@field ActualTimecode FTakeMovieSceneHitchTimecodeCurves
+---@field TimecodeProviderFrameRate FFrameRate
+---@field RecordFrameRate FFrameRate
+local UFrameHitchSceneDecoration = {}
+
+
+
+---@class UMovieSceneTakeSection : UMovieSceneSection
+---@field HoursCurve FMovieSceneIntegerChannel
+---@field MinutesCurve FMovieSceneIntegerChannel
+---@field SecondsCurve FMovieSceneIntegerChannel
+---@field FramesCurve FMovieSceneIntegerChannel
+---@field SubFramesCurve FMovieSceneFloatChannel
+---@field RateCurve FMovieSceneFloatChannel
+---@field Slate FMovieSceneStringChannel
+local UMovieSceneTakeSection = {}
+
+
+
+---@class UMovieSceneTakeSettings : UObject
+---@field HoursName FString
+---@field MinutesName FString
+---@field SecondsName FString
+---@field FramesName FString
+---@field SubFramesName FString
+---@field RateName FString
+---@field SlateName FString
+local UMovieSceneTakeSettings = {}
+
+
+
+---@class UMovieSceneTakeTrack : UMovieSceneNameableTrack
+---@field Sections TArray<UMovieSceneSection>
+local UMovieSceneTakeTrack = {}
+
+
+

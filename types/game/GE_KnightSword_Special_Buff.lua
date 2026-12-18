@@ -1,0 +1,6 @@
+---@meta
+
+---@class UGE_KnightSword_Special_Buff_C : UGameplayEffect
+local UGE_KnightSword_Special_Buff_C = {}
+
+
