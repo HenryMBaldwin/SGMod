@@ -8,6 +8,8 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({
     config = {
         quit_when_complete = true,
+        -- Spawns a statue group and a seed chest in the hub and checks the events they fire.
+        fixtures = true,
     },
 })
 
@@ -20,6 +22,43 @@ local blessings_path = capture_directory .. "/available_blessings.tsv"
 local settings_path = "/Script/NinjaGarden.Default__NG_GameplaySettings"
 
 local finished = false
+
+-- Frames the spawned fixtures have to fire every expected event.
+local FIXTURE_WAIT_FRAMES = 300
+local FIXTURE_EVENTS = { "statue_group_constructed", "statue_setup", "loot_list_generated" }
+local FIXTURE_CLASSES = { "statue_group", "seed_chest" }
+
+local fired = {}
+local function count_event(name)
+    return function(fields)
+        local entry = fired[name] or { count = 0 }
+        entry.count = entry.count + 1
+        if fields.deity_tag then
+            entry.detail = fields.deity_tag
+        elseif fields.items then
+            entry.detail = #fields.items .. " catalog items of " .. #fields.objects
+        end
+        fired[name] = entry
+    end
+end
+for _, name in ipairs(FIXTURE_EVENTS) do
+    sg.events.on(name, count_event(name))
+end
+
+local panel = mod.config.fixtures and sg.ui.panel({ anchor = "top_right" }) or nil
+if panel then
+    panel:set_lines({ "SGGameUpdate", "fixture panel" })
+end
+
+local function check_panel()
+    if not panel then
+        return nil
+    end
+    local text = util.safe(function()
+        return panel.widget:GetText():ToString()
+    end)
+    return panel.attached and text == "SGGameUpdate\nfixture panel" or (text or "not attached")
+end
 
 local function write_marker(path, text)
     local ok, err = util.write_file(path, text .. "\n")
@@ -133,6 +172,106 @@ local function quit_game()
     return ok, err and tostring(err) or nil
 end
 
+local function finish(report)
+    local saved, save_error = util.save_table(report_path, report)
+    if not saved then
+        mod.log:error("could not write capture report: %s", tostring(save_error))
+        return
+    end
+    write_marker(complete_path, report.status)
+    mod.log:info("capture %s, fixtures %s", report.status, tostring(report.fixture_status))
+
+    if mod.config.quit_when_complete then
+        sg.timer.after_frames(1, function()
+            local quit_ok, quit_error = quit_game()
+            if not quit_ok then
+                mod.log:error("QuitGame probe failed: %s", tostring(quit_error))
+            end
+        end)
+    end
+end
+
+local function missing_events()
+    local missing = {}
+    for _, name in ipairs(FIXTURE_EVENTS) do
+        if not fired[name] then
+            missing[#missing + 1] = name
+        end
+    end
+    return missing
+end
+
+local function spawn_fixtures(report)
+    local controller = sg.player.controller()
+    local pawn = util.safe(function()
+        return controller.Pawn
+    end)
+    local world = util.safe(function()
+        return controller:GetWorld()
+    end)
+    local origin = util.safe(function()
+        local location = pawn:K2_GetActorLocation()
+        return { X = location.X, Y = location.Y, Z = location.Z }
+    end)
+    if not util.valid(world) or not origin then
+        report.fixtures = { error = "no world or pawn location" }
+        return {}
+    end
+    local spawned, actors = {}, {}
+    local chest
+    for index, key in ipairs(FIXTURE_CLASSES) do
+        local class = sg.assets.load(sg.game.paths.classes[key])
+        local location = { X = origin.X + 400 * index, Y = origin.Y, Z = origin.Z }
+        local ok, actor = pcall(function()
+            return world:SpawnActor(class, location, { Pitch = 0, Yaw = 0, Roll = 0 })
+        end)
+        spawned[key] = ok and util.valid(actor) or (ok and "invalid actor" or tostring(actor))
+        if ok and util.valid(actor) then
+            actors[#actors + 1] = actor
+            if key == "seed_chest" then
+                chest = actor
+            end
+        end
+    end
+    report.fixtures = { spawned = spawned }
+    -- The chest builds its offer on interaction; this calls the same function directly.
+    if chest then
+        local ok, err = pcall(function()
+            chest:GenerateLootList()
+        end)
+        report.fixtures.generate_loot_list_call = ok or tostring(err)
+    end
+    return actors
+end
+
+local function run_fixtures(report)
+    report.fixture_status = "spawning"
+    util.save_table(report_path, report)
+    local actors = spawn_fixtures(report)
+    local waited = 0
+    local wait
+    wait = sg.timer.every_frames(1, function()
+        waited = waited + 1
+        local missing = missing_events()
+        if #missing > 0 and waited < FIXTURE_WAIT_FRAMES then
+            return
+        end
+        wait:remove()
+        for _, actor in ipairs(actors) do
+            pcall(function()
+                actor:K2_DestroyActor()
+            end)
+        end
+        report.fixtures = report.fixtures or {}
+        report.fixtures.events = fired
+        report.fixtures.missing = missing
+        report.fixtures.frames = waited
+        report.fixtures.panel = check_panel()
+        report.fixture_status = #missing == 0 and report.fixtures.panel == true and "pass" or "fail"
+        finish(report)
+    end)
+end
+
 local function capture()
     if finished or sg.player.map() ~= sg.game.paths.maps.hub or not sg.ui.root() or not sg.content.items.ready() then
         return
@@ -160,21 +299,10 @@ local function capture()
     report.lua_types_error = types_error and tostring(types_error) or nil
     report.status = report.catalog and report.blessing_entries and dump_ok and types_ok and "complete" or "partial"
 
-    local saved, save_error = util.save_table(report_path, report)
-    if not saved then
-        mod.log:error("could not write capture report: %s", tostring(save_error))
-        return
-    end
-    write_marker(complete_path, report.status)
-    mod.log:info("capture %s", report.status)
-
-    if mod.config.quit_when_complete then
-        sg.timer.after_frames(1, function()
-            local quit_ok, quit_error = quit_game()
-            if not quit_ok then
-                mod.log:error("QuitGame probe failed: %s", tostring(quit_error))
-            end
-        end)
+    if mod.config.fixtures then
+        run_fixtures(report)
+    else
+        finish(report)
     end
 end
 

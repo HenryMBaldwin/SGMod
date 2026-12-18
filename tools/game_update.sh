@@ -73,6 +73,15 @@ if [[ $launch -eq 1 ]] && pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/nul
     exit 1
 fi
 
+saves="$game/../../compatdata/$app_id/pfx/drive_c/users/steamuser/AppData/Local/SerpentsGaze/Saved/SaveGames"
+save_backup=""
+if [[ $launch -eq 1 && -d "$saves" ]]; then
+    save_backup="${XDG_STATE_HOME:-$HOME/.local/state}/sgmod/save-backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$save_backup"
+    cp -a "$saves/." "$save_backup/"
+    echo "backed up saves to $save_backup"
+fi
+
 snapshot="$(mktemp -d "$ue4ss/.sgmod-game-update.XXXXXX")"
 had_update_mod=0
 if [[ -e "$update_mod" ]]; then
@@ -157,3 +166,16 @@ python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
 
 echo "capture report: $destination/report.lua"
 git -C "$repo" diff --stat -- gamedata shared/sgmod/game/generated
+
+if [[ -n "$save_backup" ]]; then
+    if diff -rq "$save_backup" "$saves" >/dev/null; then
+        echo "saves unchanged"
+    else
+        echo "warning: the game changed its saves during the run; the previous saves are in $save_backup" >&2
+    fi
+fi
+
+if grep -q 'fixture_status = "fail"' "$destination/report.lua"; then
+    echo "error: fixture checks failed; see $destination/report.lua" >&2
+    exit 1
+fi
