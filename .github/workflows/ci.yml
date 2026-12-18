@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Tests and formatting
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install Lua and formatting tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4 unzip
+          curl -fsSL -o /tmp/stylua.zip https://github.com/JohnnyMorganz/StyLua/releases/download/v2.4.0/stylua-linux-x86_64.zip
+          unzip -q /tmp/stylua.zip -d /tmp/stylua
+          sudo install /tmp/stylua/stylua /usr/local/bin/stylua
+          mkdir -p /tmp/lua-language-server
+          curl -fsSL https://github.com/LuaLS/lua-language-server/releases/download/3.17.1/lua-language-server-3.17.1-linux-x64.tar.gz | tar -xz -C /tmp/lua-language-server
+      - name: Run Lua and installer tests
+        run: |
+          lua5.4 tests/run.lua
+          tests/install_test.sh
+      - name: Run generator tests
+        run: |
+          python3 tests/test_gen_paths.py
+          python3 tests/test_gen_deities.py
+          python3 tests/test_gen_types.py
+          python3 -c 'from tools.gen_paths import check; raise SystemExit(check())'
+      - name: Check Lua formatting
+        run: stylua --check shared tests mods compat
+      - name: Check Lua diagnostics
+        run: /tmp/lua-language-server/bin/lua-language-server --check="$GITHUB_WORKSPACE" --checklevel=Hint --logpath=/tmp/sgmod-luals
