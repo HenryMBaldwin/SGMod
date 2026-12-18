@@ -7,7 +7,6 @@ local STATUE_GROUP_CLASS = "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue_Grou
 local SETUP_STATUE = STATUE_GROUP_CLASS .. ":SetupStatue"
 local ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
 local EQUIP_ITEM = "/Script/NinjaGarden.NG_PlayerState:EquipItem"
-local SEED_PATH = "/Game/GameplayAbilitySystem/Seeds/KillHeal/Seed_KillHeal.Seed_KillHeal"
 
 local function enable_blueprint_hooks()
     local util = require("sgmod.util")
@@ -49,21 +48,13 @@ local function seed_item(stub)
     })
 end
 
-local function expose_item_catalog(stub, item_paths)
-    local library = stub.object("Default__KismetSystemLibrary", "KismetSystemLibrary")
-    function library:GetPrimaryAssetIdList(asset_type, out_ids)
-        assert(asset_type.Name:ToString() == "Item")
-        for i, path in ipairs(item_paths) do
-            out_ids[i] = { PrimaryAssetName = FName(path) }
-        end
+local function expose_item_catalog(stub, items)
+    local library = stub.object("Default__NG_ItemBlueprintFunctionLibrary", "NG_ItemBlueprintFunctionLibrary")
+    function library:GetItems(instigator, _, _, can_drop_only, ignore_requirements)
+        assert(instigator:IsValid() and ignore_requirements == true and can_drop_only == false)
+        return items
     end
-    function library:GetSoftObjectReferenceFromPrimaryAssetId(id)
-        return id
-    end
-    function library:Conv_SoftObjectReferenceToString(soft)
-        return text(soft.PrimaryAssetName:ToString())
-    end
-    stub.objects["/Script/Engine.Default__KismetSystemLibrary"] = library
+    stub.objects["/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"] = library
 end
 
 local function enter_map(stub, map_name, with_state)
@@ -182,11 +173,10 @@ return {
         "step 5 probes pass when items, the player, the loot list and EquipItem are readable",
         function(stub)
             local item = seed_item(stub)
-            stub.loadable[SEED_PATH] = item
-            expose_item_catalog(stub, { SEED_PATH })
+            expose_item_catalog(stub, { item })
             load_mod(stub)
 
-            local state = enter_map(stub, "Hub_Garden", true)
+            local state = enter_map(stub, "L_Hub", true)
             stub.advance_ms(2000)
             enter_map(stub, "L_Forest_01", true)
             stub.advance_ms(3000)
@@ -215,10 +205,10 @@ return {
         "local_player waits until both the hub and a run map have a player state",
         function(stub)
             load_mod(stub)
-            enter_map(stub, "Hub_Garden", true)
+            enter_map(stub, "L_Hub", true)
             stub.advance_ms(2000)
             stub.press(Key.F8)
-            assert(status_line(stub, "local_player"):match("WAITING.*Hub_Garden: controller 1/1, state 1/1"))
+            assert(status_line(stub, "local_player"):match("WAITING.*L_Hub: controller 1/1, state 1/1"))
             stub.instances.PlayerController = nil
             stub.advance_ms(2000)
             stub.press(Key.F8)
@@ -227,13 +217,14 @@ return {
     },
 
     {
-        "item_registry fails with the reason when the asset manager lists no items",
+        "item_registry fails with the reason when GetItems returns nothing",
         function(stub)
             expose_item_catalog(stub, {})
             load_mod(stub)
-            stub.advance_ms(5000)
+            enter_map(stub, "L_Hub", true)
+            stub.advance_ms(2000)
             stub.press(Key.F8)
-            assert(status_line(stub, "item_registry"):match("FAIL.*returned no Item ids"))
+            assert(status_line(stub, "item_registry"):match("FAIL.*GetItems returned no items"))
         end,
     },
 }

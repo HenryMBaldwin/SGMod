@@ -12,8 +12,6 @@ local mod = sg.mod({
         -- Writes OverrideTag_Statue1 at construction, pinning one statue per pair to this deity.
         construct_write = true,
         construct_write_tag = "Gameplay.Prayer.Matriarch",
-        -- Loads every listed item asset and writes the catalog to item_catalog_probe.tsv.
-        item_registry_load_all = true,
     },
 })
 local config = mod.config
@@ -25,10 +23,8 @@ local SETUP_STATUE = STATUE_GROUP_CLASS .. ":SetupStatue"
 local UNLOADED_ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
 local PRINT_MARKER = "[SGConstraintCheck] print() from inside the GetRandomItem hook"
 local EQUIP_ITEM = "/Script/NinjaGarden.NG_PlayerState:EquipItem"
-local KISMET_SYSTEM_LIBRARY = "/Script/Engine.Default__KismetSystemLibrary"
-local ASSET_REGISTRY_HELPERS = "/Script/AssetRegistry.Default__AssetRegistryHelpers"
-local ITEM_ROOT_PATH = "/Game/GameplayAbilitySystem"
-local HUB_MAP = "Hub_Garden"
+local ITEM_LIBRARY = "/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"
+local HUB_MAP = "L_Hub"
 local NON_RUN_MAPS = { [HUB_MAP] = true, L_Startup = true, L_Transition = true, L_Tutorial = true }
 local PLAYER_POLL_MS = 2000
 
@@ -63,8 +59,8 @@ local checks = {
     input_bind_thread = { status = "WAITING", hint = "press " .. config.report_key },
     timer_thread = { status = "WAITING", hint = "runs a few seconds after loading" },
     cursor = { status = "MANUAL", hint = "mid-run, confirm the mouse cursor is hidden" },
-    item_registry = { status = "WAITING", hint = "runs a few seconds after loading" },
-    item_fields = { status = "WAITING", hint = "runs a few seconds after loading" },
+    item_registry = { status = "WAITING", hint = "runs once the local player exists" },
+    item_fields = { status = "WAITING", hint = "runs once the local player exists" },
     local_player = { status = "WAITING", hint = "be in the hub, then start a run" },
     loot_list = { status = "WAITING", hint = "open or reroll a seed chest" },
     item_equipped = { status = "WAITING", hint = "pick a seed or blessing" },
@@ -193,15 +189,6 @@ end)
 
 -- Step 5 probes: item catalog, local player, loot list, EquipItem.
 
-local function text_of(value)
-    if type(value) == "string" then
-        return value
-    end
-    return util.safe(function()
-        return value:ToString()
-    end)
-end
-
 local function read_item(item)
     return {
         name = util.safe(function()
@@ -266,109 +253,61 @@ local function summarize_counts(counts_by_key)
     return table.concat(parts, ", ")
 end
 
--- Route A: the asset manager's "Item" primary asset type, resolved to paths and loaded.
-local function probe_asset_manager()
-    local library = StaticFindObject(KISMET_SYSTEM_LIBRARY)
+-- Lists every item through the game's own GetItems, ignoring drop and progression requirements.
+local function check_item_registry(player_state)
+    local library = StaticFindObject(ITEM_LIBRARY)
     if not util.valid(library) then
-        return nil, "KismetSystemLibrary default object not found"
+        set("item_registry", "FAIL", "NG_ItemBlueprintFunctionLibrary default object not found")
+        return
     end
-    local ids = {}
-    local ok, err = pcall(function()
-        library:GetPrimaryAssetIdList({ Name = FName("Item") }, ids)
+    mod.log:info("calling GetItems")
+    local started = os.clock()
+    local ok, result = pcall(function()
+        return library:GetItems(player_state, {}, {}, false, true)
     end)
+    local elapsed = os.clock() - started
     if not ok then
-        return nil, "GetPrimaryAssetIdList raised: " .. tostring(err)
+        set("item_registry", "FAIL", "GetItems raised: " .. tostring(result))
+        return
     end
-    ids = util.list(ids)
-    if #ids == 0 then
-        return nil, "GetPrimaryAssetIdList returned no Item ids"
+    local items = util.list(result)
+    if #items == 0 then
+        set("item_registry", "FAIL", "GetItems returned no items")
+        return
     end
 
     local rows, kinds, classes = {}, {}, {}
-    local unresolved, unloaded, first_error = 0, 0, nil
-    local limit = config.item_registry_load_all and #ids or math.min(#ids, 5)
-    local started = os.clock()
-    for i = 1, limit do
-        local path_ok, path = pcall(function()
-            local soft = library:GetSoftObjectReferenceFromPrimaryAssetId(ids[i])
-            return text_of(library:Conv_SoftObjectReferenceToString(soft))
-        end)
-        if not path_ok or not path or path == "" then
-            unresolved = unresolved + 1
-            first_error = first_error or ("path for id " .. i .. ": " .. tostring(path))
-        else
-            local item = sg.assets.load(path)
-            if not item then
-                unloaded = unloaded + 1
-            else
-                note_item_fields(item, "asset manager")
-                local fields = read_item(item)
-                local kind = kind_of(fields.tag)
-                local class_name = util.class_name(item) or "?"
-                kinds[kind] = (kinds[kind] or 0) + 1
-                classes[class_name] = (classes[class_name] or 0) + 1
-                rows[#rows + 1] = table.concat({
-                    path,
-                    class_name,
-                    tostring(fields.tag),
-                    tostring(fields.name),
-                    tostring(fields.deity),
-                    tostring(fields.rarity),
-                    tostring(fields.price),
-                }, "\t")
-            end
-        end
+    for _, item in ipairs(items) do
+        note_item_fields(item, "GetItems")
+        local fields = read_item(item)
+        local kind = kind_of(fields.tag)
+        local class_name = util.class_name(item) or "?"
+        kinds[kind] = (kinds[kind] or 0) + 1
+        classes[class_name] = (classes[class_name] or 0) + 1
+        rows[#rows + 1] = table.concat({
+            util.safe(function()
+                return item:GetFullName()
+            end) or tostring(util.name(item)),
+            class_name,
+            tostring(fields.tag),
+            tostring(fields.name),
+            tostring(fields.deity),
+            tostring(fields.rarity),
+            tostring(fields.price),
+        }, "\t")
     end
-    local elapsed = os.clock() - started
-
     local catalog_path = mod.paths.root .. "/item_catalog_probe.tsv"
-    util.write_file(catalog_path, "path\tclass\ttag\tname\tdeity\trarity\tprice\n" .. table.concat(rows, "\n") .. "\n")
+    util.write_file(
+        catalog_path,
+        "object\tclass\ttag\tname\tdeity\trarity\tprice\n" .. table.concat(rows, "\n") .. "\n"
+    )
     mod.log:info("item kinds: %s", summarize_counts(kinds))
     mod.log:info("item classes: %s", summarize_counts(classes))
-    if first_error then
-        mod.log:warn("first unresolved item: %s", first_error)
-    end
-    return string.format(
-        "%d ids; loaded %d of %d tried in %.2f s cpu (%d unresolved, %d failed to load); wrote %s",
-        #ids,
-        #rows,
-        limit,
-        elapsed,
-        unresolved,
-        unloaded,
-        catalog_path
-    ),
-        nil,
-        #rows
-end
-
--- Route B: the asset registry interface, counting assets under the item folder.
-local function probe_asset_registry()
-    local helpers = StaticFindObject(ASSET_REGISTRY_HELPERS)
-    if not util.valid(helpers) then
-        return "AssetRegistryHelpers default object not found"
-    end
-    local ok, result = pcall(function()
-        local registry = helpers:GetAssetRegistry()
-        local assets = {}
-        registry:GetAssetsByPath(FName(ITEM_ROOT_PATH), assets, true, false)
-        local first = assets[1] and text_of(assets[1].AssetName) or "none"
-        return string.format("%d assets under %s, first %s", #assets, ITEM_ROOT_PATH, tostring(first))
-    end)
-    return ok and result or ("raised: " .. tostring(result))
-end
-
-local function check_item_registry()
-    local summary, err, loaded = probe_asset_manager()
-    local registry_summary = probe_asset_registry()
-    mod.log:info("asset registry route: %s", registry_summary)
-    if not summary then
-        set("item_registry", "FAIL", err .. "; asset registry route: " .. registry_summary)
-    elseif loaded == 0 then
-        set("item_registry", "FAIL", summary)
-    else
-        set("item_registry", "PASS", summary)
-    end
+    set(
+        "item_registry",
+        "PASS",
+        string.format("GetItems returned %d items in %.3f s cpu; wrote %s", #items, elapsed, catalog_path)
+    )
 end
 
 local function find_local_controller()
@@ -456,6 +395,10 @@ local function poll_local_player()
         )
     end
 
+    if has_state and checks.item_registry.status == "WAITING" then
+        check_item_registry(state)
+    end
+
     local hub = player_maps[HUB_MAP]
     local hub_ok = hub and hub.with_state > 0
     local run_ok = false
@@ -515,7 +458,6 @@ sg.hooks.native(EQUIP_ITEM, {
     end,
 })
 
-sg.timer.after(5000, check_item_registry)
 sg.timer.every(PLAYER_POLL_MS, poll_local_player)
 
 local function report(reason)
