@@ -46,6 +46,7 @@ def build_library(out):
         add_tree(archive, REPO / "shared/sgmod", f"{UE4SS}/Mods/shared/sgmod")
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS.lua", (REPO / "types/UE4SS/Types.lua").read_bytes())
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS-LICENSE", (REPO / "types/UE4SS/LICENSE").read_bytes())
+        add_tree(archive, REPO / "types/game", f"{UE4SS}/Mods/shared/types")
         signature = REPO / "compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
         add_file(archive, f"{UE4SS}/UE4SS_Signatures/ProcessLocalScriptFunction.lua", signature.read_bytes())
         add_directory(archive, TAGS)

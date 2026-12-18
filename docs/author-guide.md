@@ -107,10 +107,9 @@ folder in your editor and completion for SGMod and UE4SS works straight away.
 The file contains a path on your machine, so the project's `.gitignore` leaves
 it out of version control.
 
-For completion on the game's own classes as well, open the UE4SS console in
-game, go to the **Dumpers** tab and press **Generate Lua Types**. UE4SS writes
-them next to SGMod, where your editor already looks. Generate them again after
-each game update.
+SGMod also installs types for the game's own classes, such as `ANG_PlayerState`,
+so the editor knows the fields and functions of the game objects SGMod hands
+you.
 
 ## Releasing your mod
 
@@ -199,7 +198,7 @@ Each kind matches a category the game shows, though not always by the same name:
 | `seed`            | Seeds            | `KillHeal`, "Blessed Seedling"                |
 | `blessing`        | Blessings        | `AttackSpeed`, from a deity's statue          |
 | `minor_blessing`  | Minor Blessings  | none in the current version of the game       |
-| `mushroom`        | Mushrooms        | `Hubris`, `SpeedFreak` ("Galesworn")          |
+| `mushroom`        | Callings         | `Hubris`, `SpeedFreak` ("Galesworn")          |
 | `ability_upgrade` | Weapon Masteries | `Mace.Special.Channel`                        |
 | `utility`         | Relics           | `Windform`, "Bottled Djinn"                   |
 | `weed`            | Attributes       | `Swiftness`, which the game calls "Dexterity" |
@@ -347,7 +346,7 @@ Events cover common moments. For anything else, a hook runs your code whenever
 one of the game's functions runs:
 
 ```lua
-sg.hooks.native("/Script/NinjaGarden.NG_PlayerState:EquipItem", {
+sg.hooks.native(sg.game.paths.functions.equip_item, {
     after = function(context, item, level)
         local entry = sg.content.items.from_object(item:get())
         mod.log:info("EquipItem gave %s at level %d", entry and entry.name or "?", level:get())
@@ -358,11 +357,17 @@ sg.hooks.native("/Script/NinjaGarden.NG_PlayerState:EquipItem", {
 Your function receives the object the function was called on, then the
 function's arguments, each wrapped by UE4SS: call `:get()` to read the value.
 
-`sg.hooks.native` hooks the game's C++ functions; their paths start with
-`/Script/`. `sg.hooks.blueprint` hooks functions written in the game's Blueprint
-scripts, whose paths start with `/Game/`. Blueprint hooks can only run after the
-function. `sg.game.paths` lists the paths SGMod itself uses, and the game's
-types from "Editor support" show you everything else.
+`sg.hooks.native` hooks the game's C++ functions and `sg.hooks.blueprint` hooks
+functions written in the game's Blueprint scripts. Blueprint hooks can only run
+after the function.
+
+`sg.game.paths.functions` names the functions SGMod knows about, such as
+`equip_item`, `get_random_item` and `generate_loot_list`, and SGMod keeps those
+paths up to date when the game changes. To hook any other function, pass its
+full path: `/Script/NinjaGarden.<Class>:<Function>` for C++ functions, or the
+Blueprint's asset path for Blueprint ones, such as
+`/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList`.
+The game's types list every class and its functions.
 
 If your function returns a value, it replaces the hooked function's result. When
 a hook changes results like this, pass `mutates = true`. SGMod then makes sure
