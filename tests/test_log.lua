@@ -10,7 +10,7 @@ return {
             logger:warn("careful")
             assert(stub.printed[#stub.printed - 1] == "[T] hello 1\n")
             assert(stub.printed[#stub.printed] == "[T] WARN: careful\n")
-            local contents = assert(util.read_file(SGCORE_ROOT .. "/logs/T.log"))
+            local contents = assert(util.read_file(SGMOD_ROOT .. "/logs/T.log"))
             assert(contents:match("%[T%] hello 1") and contents:match("WARN: careful"))
         end,
     },
@@ -21,7 +21,7 @@ return {
             local log = require("sgmod.log")
             log.new("T2"):info("one")
             log.new("T2"):info("two")
-            local contents = assert(util.read_file(SGCORE_ROOT .. "/logs/T2.log"))
+            local contents = assert(util.read_file(SGMOD_ROOT .. "/logs/T2.log"))
             assert(not contents:match("one") and contents:match("two"))
         end,
     },

@@ -33,7 +33,7 @@ local function logger_for(owner)
 end
 
 --- Calls fn and returns its result. On error, logs it, counts it against the owner and returns nil.
----@param owner SG.Owner? The mod to charge errors to. Nil logs to SGCore.
+---@param owner SG.Owner? The mod to charge errors to. Nil logs to SGMod.
 ---@param label string Context for the error message, such as "tick".
 ---@param fn function
 ---@param ... any Arguments passed to fn.

@@ -100,7 +100,7 @@ function Logger:error(format, ...)
     self:write("error", format, ...)
 end
 
---- The SDK's own logger, writing to logs/SGCore.log.
-Log.core = Log.new("SGCore")
+--- The SDK's own logger, writing to logs/SGMod.log.
+Log.core = Log.new("SGMod")
 
 return Log

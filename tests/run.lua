@@ -1,11 +1,11 @@
 -- Usage: lua tests/run.lua  (from the repo root)
 local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/run%.lua$") or "."
-package.path = repo .. "/SGCore/scripts/?.lua;" .. repo .. "/tests/?.lua;" .. package.path
+package.path = repo .. "/SGMod/scripts/?.lua;" .. repo .. "/tests/?.lua;" .. package.path
 
 local temp_root = os.tmpname()
 os.remove(temp_root)
 os.execute("mkdir -p '" .. temp_root .. "/logs' '" .. temp_root .. "/mods'")
-SGCORE_ROOT = temp_root
+SGMOD_ROOT = temp_root
 
 local stub = require("ue4ss_stub")
 local real_print = print

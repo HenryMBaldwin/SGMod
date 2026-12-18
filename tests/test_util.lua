@@ -75,11 +75,11 @@ return {
         "file helpers round-trip",
         function()
             local util = require("sgmod.util")
-            local path = SGCORE_ROOT .. "/file.txt"
+            local path = SGMOD_ROOT .. "/file.txt"
             assert(util.write_file(path, "a"))
             assert(util.append_file(path, "b"))
             assert(util.read_file(path) == "ab")
-            assert(util.read_file(SGCORE_ROOT .. "/missing") == nil)
+            assert(util.read_file(SGMOD_ROOT .. "/missing") == nil)
             assert(util.trim("  x y \n") == "x y")
         end,
     },

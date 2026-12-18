@@ -1,10 +1,10 @@
---- File locations used by SGCore, relative to Binaries/Win64, which is UE4SS's working directory.
+--- File locations used by SGMod, relative to Binaries/Win64, which is UE4SS's working directory.
 
--- Tests set SGCORE_ROOT to a temporary directory.
-local root = rawget(_G, "SGCORE_ROOT") or "ue4ss/Mods/SGCore"
+-- Tests set SGMOD_ROOT to a temporary directory.
+local root = rawget(_G, "SGMOD_ROOT") or "ue4ss/Mods/SGMod"
 
 local Paths = {
-    --- The SGCore mod folder.
+    --- The SGMod folder.
     root = root,
     --- Folder holding one subfolder per SG mod.
     mods = root .. "/mods",
