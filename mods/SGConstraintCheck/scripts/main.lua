@@ -73,11 +73,9 @@ local written_groups = {}
 
 local function set(check_name, status, detail)
     local check = checks[check_name]
-    if check.status == status and check.detail == detail then
-        return
-    end
+    local status_changed = check.status ~= status
     check.status, check.detail = status, detail
-    if status == "PASS" or status == "FAIL" then
+    if status_changed and (status == "PASS" or status == "FAIL") then
         mod.log:info("%s: %s%s", status, check_name, detail and (" (" .. detail .. ")") or "")
     end
 end

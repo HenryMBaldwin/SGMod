@@ -62,6 +62,17 @@ return {
     },
 
     {
+        "list unwraps parameter wrappers from function return values",
+        function(stub)
+            local util = require("sgmod.util")
+            local item = stub.object("Seed_KillHeal", "NG_ItemAsset")
+            local items = util.list({ stub.param(item), item })
+            assert(#items == 2 and items[1] == item and items[2] == item)
+            assert(util.unwrap(5) == 5 and util.unwrap(item) == item)
+        end,
+    },
+
+    {
         "merge overrides nested keys",
         function()
             local util = require("sgmod.util")

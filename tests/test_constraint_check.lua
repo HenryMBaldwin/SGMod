@@ -52,7 +52,11 @@ local function expose_item_catalog(stub, items)
     local library = stub.object("Default__NG_ItemBlueprintFunctionLibrary", "NG_ItemBlueprintFunctionLibrary")
     function library:GetItems(instigator, _, _, can_drop_only, ignore_requirements)
         assert(instigator:IsValid() and ignore_requirements == true and can_drop_only == false)
-        return items
+        local wrapped = {}
+        for i, item in ipairs(items) do
+            wrapped[i] = stub.param(item)
+        end
+        return wrapped
     end
     stub.objects["/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"] = library
 end

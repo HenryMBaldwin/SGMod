@@ -74,7 +74,23 @@ function Util.length(array)
     end) or 0
 end
 
---- Copies a TArray into a plain Lua list, skipping elements that cannot be read.
+--- Returns the value inside a UE4SS parameter wrapper, or the value itself if it is not wrapped.
+---@param value any
+---@return any
+function Util.unwrap(value)
+    if type(value) ~= "userdata" and type(value) ~= "table" then
+        return value
+    end
+    local inner = Util.safe(function()
+        return value:get()
+    end)
+    if inner ~= nil then
+        return inner
+    end
+    return value
+end
+
+--- Copies a TArray into a plain Lua list, unwrapping elements and skipping any that cannot be read.
 ---@param array any
 ---@return any[]
 function Util.list(array)
@@ -83,6 +99,7 @@ function Util.list(array)
         local item = Util.safe(function()
             return array[i]
         end)
+        item = Util.unwrap(item)
         if item ~= nil then
             items[#items + 1] = item
         end
