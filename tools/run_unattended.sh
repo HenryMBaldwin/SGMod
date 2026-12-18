@@ -12,12 +12,14 @@ capture folder is copied to --out (default: a new folder under $TMPDIR). The
 previous mods.txt and any installed copy of MOD are restored on exit. Exits 1
 if MOD times out or reports a status other than "complete". --no-launch
 prepares and restores without launching Steam. --restore-saves waits for the
-game to exit and puts the backed-up saves back.
+game to exit and puts the backed-up saves back. The game runs in a small window
+(SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
   SG_STEAM_BIN      Steam executable (default: steam).
   SG_STEAM_APP_ID   Steam application id (default: 3069050).
+  SG_LAUNCH_ARGS    Arguments passed to the game (default: -windowed -ResX=640 -ResY=360).
 EOF2
 }
 
@@ -81,6 +83,7 @@ installed_mod="$mods_directory/$mod_name"
 capture="$installed_mod/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
+read -r -a launch_args <<<"${SG_LAUNCH_ARGS:--windowed -ResX=640 -ResY=360}"
 
 [[ -f "$exe" ]] || { echo "error: game not found at $game" >&2; exit 1; }
 [[ "$app_id" =~ ^[0-9]+$ ]] || { echo "error: SG_STEAM_APP_ID must be numeric" >&2; exit 2; }
@@ -93,11 +96,17 @@ fi
 
 saves="$game/../../compatdata/$app_id/pfx/drive_c/users/steamuser/AppData/Local/SerpentsGaze/Saved/SaveGames"
 save_backup=""
+user_settings="$saves/../Config/Windows/GameUserSettings.ini"
+settings_backup=""
 if [[ $launch -eq 1 && -d "$saves" ]]; then
     save_backup="${XDG_STATE_HOME:-$HOME/.local/state}/sgmod/save-backups/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$save_backup"
     cp -a "$saves/." "$save_backup/"
     echo "backed up saves to $save_backup"
+fi
+if [[ $launch -eq 1 && -f "$user_settings" ]]; then
+    settings_backup="$(mktemp "${TMPDIR:-/tmp}/sgmod-settings.XXXXXX")"
+    cp -a "$user_settings" "$settings_backup"
 fi
 
 snapshot="$(mktemp -d "$ue4ss/.sgmod-unattended.XXXXXX")"
@@ -117,11 +126,20 @@ restore() {
         mv "$snapshot/$mod_name" "$installed_mod"
     fi
     rm -rf "$snapshot"
-    [[ -n "$save_backup" ]] || return 0
+    [[ $launch -eq 1 ]] || return 0
     local exit_deadline=$((SECONDS + 60))
     while pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null && [[ $SECONDS -lt $exit_deadline ]]; do
         sleep 1
     done
+    if [[ -n "$settings_backup" ]]; then
+        if pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
+            echo "warning: the game is still running; GameUserSettings.ini not restored; the previous copy is $settings_backup" >&2
+        else
+            cp -a "$settings_backup" "$user_settings"
+            rm -f "$settings_backup"
+        fi
+    fi
+    [[ -n "$save_backup" ]] || return 0
     if diff -rq "$save_backup" "$saves" >/dev/null; then
         echo "saves unchanged"
     elif [[ $restore_saves -eq 1 ]]; then
@@ -161,7 +179,7 @@ if [[ $launch -eq 0 ]]; then
 fi
 
 echo "launching Steam app $app_id"
-"$steam_bin" -applaunch "$app_id"
+"$steam_bin" -applaunch "$app_id" "${launch_args[@]}"
 
 deadline=$((SECONDS + timeout_seconds))
 while [[ ! -f "$capture/complete" && $SECONDS -lt $deadline ]]; do

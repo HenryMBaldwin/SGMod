@@ -222,6 +222,13 @@ function Items.by_path(path)
     return built and built.by_path[path]
 end
 
+--- An entry read from any item asset, whether or not the catalog lists it.
+---@param object any An item asset or a UE4SS parameter wrapper around one.
+---@return SG.Item
+function Items.describe(object)
+    return new_entry(util.unwrap(object))
+end
+
 --- The entry for a game item asset, such as one from a hook or sg.player.equipped_objects(), or nil.
 ---@param object any An item asset or a UE4SS parameter wrapper around one.
 ---@return SG.Item?

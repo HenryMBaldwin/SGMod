@@ -1,0 +1,115 @@
+--- New items made at runtime from existing ones.
+
+local arguments = require("sgmod.core.arguments")
+local items = require("sgmod.content.items")
+local util = require("sgmod.core.util")
+
+local Clone = {}
+
+---@class SG.CloneOptions
+---@field id string Unique among the calling mod's clones: letters, digits and underscores.
+---@field name string?
+---@field description string? Supports the game's markup, such as <Math>1</>.
+---@field rarity "common"|"rare"|"legendary"?
+---@field price integer?
+---@field effect_from SG.Item? An item whose gameplay effect the clone applies instead of its source's.
+
+---@class SG.ClonedItem : SG.Item
+---@field source SG.Item The item it was made from.
+
+local RF_MARK_AS_ROOT_SET = 0x80
+local TRANSIENT_PACKAGE = "/Engine/Transient"
+local RARITY_VALUES = { common = 0, rare = 1, legendary = 2 }
+
+local function object_name(mod_name, id)
+    return "SGMod_" .. mod_name:gsub("[^%w_]", "_") .. "_" .. id
+end
+
+local function find_existing(name, class)
+    local existing = StaticFindObject(TRANSIENT_PACKAGE .. "." .. name)
+    if util.valid(existing) and util.class_name(existing) == util.name(class) then
+        return existing
+    end
+    return nil
+end
+
+local function apply(object, options)
+    if options.name then
+        object.ItemName = FText(options.name)
+    end
+    if options.description then
+        object.ItemDescription = FText(options.description)
+    end
+    if options.rarity then
+        object.ItemRarity = RARITY_VALUES[options.rarity]
+    end
+    if options.price then
+        object.Price = options.price
+    end
+    if options.effect_from then
+        object.GameplayEffect = options.effect_from.object.GameplayEffect
+    end
+end
+
+local function check_options(source, options)
+    local name = "sg.register.clone"
+    if type(source) ~= "table" or source.object == nil then
+        error(name .. ": source must be an item from sg.content.items", 4)
+    end
+    arguments.check(name, "options", options, "table")
+    if type(options.id) ~= "string" or not options.id:match("^[%w_]+$") then
+        error(name .. ": options.id must be letters, digits and underscores", 4)
+    end
+    arguments.check(name, "options.name", options.name, "string", true)
+    arguments.check(name, "options.description", options.description, "string", true)
+    if options.rarity ~= nil and RARITY_VALUES[options.rarity] == nil then
+        error(name .. ': options.rarity must be "common", "rare" or "legendary"', 4)
+    end
+    if options.price ~= nil and math.type(options.price) ~= "integer" then
+        error(name .. ": options.price must be an integer", 4)
+    end
+    if options.effect_from ~= nil and (type(options.effect_from) ~= "table" or options.effect_from.object == nil) then
+        error(name .. ": options.effect_from must be an item from sg.content.items", 4)
+    end
+end
+
+--- Makes a new item from an existing one, with the changes in options, and keeps it alive until the game exits.
+--- Calling it again with the same id, as on hot reload, reuses the existing object and reapplies the options.
+---@param source SG.Item
+---@param options SG.CloneOptions
+---@return SG.ClonedItem? item
+---@return string? err
+function Clone.item(source, options)
+    check_options(source, options)
+    local mod_name = require("sgmod.mod").find_name() or "unknown"
+    local name = object_name(mod_name, options.id)
+    local ok, result = pcall(function()
+        local class = source.object:GetClass()
+        local object = find_existing(name, class)
+            or StaticConstructObject(
+                class,
+                StaticFindObject(TRANSIENT_PACKAGE),
+                FName(name),
+                RF_MARK_AS_ROOT_SET,
+                0,
+                false,
+                false,
+                source.object
+            )
+        if not util.valid(object) then
+            error("StaticConstructObject returned no object")
+        end
+        apply(object, options)
+        return object
+    end)
+    if not ok then
+        return nil, string.format("could not clone %s as %s: %s", tostring(source.id), options.id, tostring(result))
+    end
+    local entry = items.describe(result) --[[@as SG.ClonedItem]]
+    entry.id = options.id
+    entry.kind = source.kind
+    entry.source = source
+    return entry
+end
+
+return Clone

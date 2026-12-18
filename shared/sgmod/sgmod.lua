@@ -22,6 +22,9 @@ Sgmod.content = {
     items = require("sgmod.content.items"),
     deities = require("sgmod.content.deities"),
 }
+Sgmod.register = {
+    clone = require("sgmod.register.clone").item,
+}
 
 --- Returns the calling mod's logger, config and saved state, creating them on first use.
 ---@param options (SG.ModOptions|string)? A table of options, or the mod's folder name.

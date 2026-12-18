@@ -255,19 +255,30 @@ local function run()
             end
             report.donor = donor.id
             report.donor_fields = read_fields(donor.object)
-            local clone, clone_error = clone_of(source.object, 1)
+            local cloned, clone_error = sg.register.clone(source, {
+                id = "ProbeSwiftRelief",
+                name = "SGMod Test Seed",
+                rarity = "legendary",
+                price = 999,
+                effect_from = donor,
+            })
             report.effect_only_error = clone_error
-            if not clone then
+            if not cloned then
                 finish("clone failed")
                 return
             end
+            local clone = cloned.object
             effect_only = clone
-            report.effect_only_set = select(
-                2,
-                pcall(function()
-                    clone.GameplayEffect = donor.object.GameplayEffect
-                end)
-            ) or true
+            report.library_entry = {
+                id = cloned.id,
+                kind = cloned.kind,
+                name = cloned.name,
+                rarity = cloned.rarity,
+                price = cloned.price,
+                rooted = util.safe(function()
+                    return clone:HasAnyInternalFlags(0x40000000)
+                end),
+            }
             report.effect_only_fields = read_fields(clone)
             measure(state, clone, function(result)
                 report.effect_only = result
