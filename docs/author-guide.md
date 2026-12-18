@@ -370,7 +370,7 @@ Events cover common moments. For anything else, a hook runs your code whenever
 one of the game's functions runs:
 
 ```lua
-sg.hooks.native(sg.game.paths.functions.equip_item, {
+sg.hooks.native("NG_PlayerState:EquipItem", {
     after = function(context, item, level)
         local entry = sg.content.items.from_object(item:get())
         mod.log:info("EquipItem gave %s at level %d", entry and entry.name or "?", level:get())
@@ -385,13 +385,12 @@ function's arguments, each wrapped by UE4SS: call `:get()` to read the value.
 functions written in the game's Blueprint scripts. Blueprint hooks can only run
 after the function.
 
-`sg.game.paths.functions` names the functions SGMod knows about, such as
-`equip_item`, `get_random_item` and `generate_loot_list`, and SGMod keeps those
-paths up to date when the game changes. To hook any other function, pass its
-full path: `/Script/NinjaGarden.<Class>:<Function>` for C++ functions, or the
-Blueprint's asset path for Blueprint ones, such as
-`/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList`.
-The game's types list every class and its functions.
+Name a function by its class and its own name, such as
+`"NG_PlayerState:EquipItem"` or `"BP_SeedChoice_Base_C:GenerateLootList"`. Your
+editor suggests every one of the game's functions as you type, and the game's
+types show what each class has. A name the game doesn't have is an error at the
+call. Functions outside the game's own code, such as the engine's, take a full
+path: `"/Script/Engine.Actor:K2_DestroyActor"`.
 
 If your function returns a value, it replaces the hooked function's result. When
 a hook changes results like this, pass `mutates = true`. SGMod then makes sure
@@ -414,9 +413,9 @@ Some things to watch for:
   hook over checking on a timer.
 - `sg.input.bind("F7", fn)` runs `fn` when a key is pressed. Pass `{ "ctrl" }`,
   `{ "shift" }` or `{ "alt" }` as a third argument for key combinations.
-- `sg.on_construct(class_path, fn)` runs `fn` each time the game creates an
-  object of a class, before the object is set up. Changes you make to it there
-  are still in place when the game sets it up.
+- `sg.on_construct(class, fn)` runs `fn` each time the game creates an object of
+  a class, such as `"NG_PlayerState"`, before the object is set up. Changes you
+  make to it there are still in place when the game sets it up.
 - `sg.find.first(class)` and `sg.find.all(class)` find live objects by class
   name. `find.all` is slow, so avoid it in code that runs every frame.
 - `sg.assets.load(path)` loads one of the game's assets, such as a texture.

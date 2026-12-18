@@ -106,16 +106,22 @@ local function guard_callback(hook, fn, label)
     end
 end
 
+-- The full path for a short or full function name, or an error at the caller's call.
 local function check_path(path, function_name)
     if type(path) ~= "string" or not path:find(":", 1, true) then
         error(
             string.format(
-                "sg.hooks.%s: path must be a full UFunction path, such as /Script/Module.Class:Function",
+                'sg.hooks.%s: path must be a function such as "NG_PlayerState:EquipItem", or a full path',
                 function_name
             ),
             3
         )
     end
+    local full_path, err = require("sgmod.game.paths").function_path(path)
+    if not full_path then
+        error(string.format("sg.hooks.%s: %s", function_name, err), 3)
+    end
+    path = full_path
     for _, pattern in ipairs(DENIED_PATTERNS) do
         if path:find(pattern, 1, true) then
             error(
@@ -129,6 +135,7 @@ local function check_path(path, function_name)
             )
         end
     end
+    return path
 end
 
 -- Claims the function when the hook mutates. Returns a refused handle if another mod holds the claim.
@@ -151,11 +158,11 @@ local function start(hook, register_arguments)
 end
 
 --- Hooks a native /Script/ function. Runs before, after, or both around each call.
----@param path string Full UFunction path, such as "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary:GetRandomItem".
+---@param path SG.FunctionName|string Such as "NG_PlayerState:EquipItem", or a full path for any other function.
 ---@param options SG.NativeHookOptions
 ---@return SG.HookHandle
 function Hooks.native(path, options)
-    check_path(path, "native")
+    path = check_path(path, "native")
     if path:sub(1, 8) ~= "/Script/" then
         error("sg.hooks.native: " .. path .. " is not a native /Script/ function; use sg.hooks.blueprint", 2)
     end
@@ -178,11 +185,11 @@ end
 
 --- Hooks a Blueprint /Game/ function. Runs after each call that goes through the Blueprint interpreter.
 --- Refused, with the reason logged, when this install cannot hook Blueprint functions.
----@param path string Full UFunction path, such as "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList".
+---@param path SG.FunctionName|string Such as "BP_SeedChoice_Base_C:GenerateLootList", or a full path.
 ---@param options SG.BlueprintHookOptions
 ---@return SG.HookHandle
 function Hooks.blueprint(path, options)
-    check_path(path, "blueprint")
+    path = check_path(path, "blueprint")
     if path:sub(1, 8) == "/Script/" then
         error("sg.hooks.blueprint: " .. path .. " is a native function; use sg.hooks.native", 2)
     end

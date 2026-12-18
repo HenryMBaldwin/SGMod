@@ -19,13 +19,18 @@ end
 
 --- Calls fn with each new object of the class or a subclass, right after StaticConstructObject creates it.
 --- This is construction, not spawning: the object may not be initialized, placed in the world or set up yet.
----@param class_path string Full class path, such as "/Script/Engine.Actor" or "/Game/Path/BP_Thing.BP_Thing_C".
+---@param class_path SG.ClassName|string One of the game's classes, such as "NG_PlayerState", or a full path such as "/Script/Engine.Actor".
 ---@param fn fun(object: any)
 ---@return SG.ConstructHandle
 function Construct.on_construct(class_path, fn)
-    if type(class_path) ~= "string" or class_path:sub(1, 1) ~= "/" then
-        error("sg.on_construct: class_path must be a full class path, such as /Script/Engine.Actor", 2)
+    if type(class_path) ~= "string" then
+        error('sg.on_construct: class_path must be a class such as "NG_PlayerState", or a full path', 2)
     end
+    local full_path, err = require("sgmod.game.paths").class_path(class_path)
+    if not full_path then
+        error("sg.on_construct: " .. err, 2)
+    end
+    class_path = full_path
     arguments.check("sg.on_construct", "fn", fn, "function")
     local handle = setmetatable({ class_path = class_path, active = true }, ConstructHandle)
     local protected = report.protect(fn, report.label("on_construct " .. class_path:match("[^./]+$"), 2))

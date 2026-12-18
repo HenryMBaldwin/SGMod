@@ -96,5 +96,5 @@ engine checks that need a person at the keyboard.
 - [ ] Mods made of data files alone, such as new items described in JSON, with
       no Lua needed.
 - [ ] New items that work fully on their first launch, without a restart.
-- [ ] Names for every game function and class, so hooks never need a raw path.
+- [x] Names for every game function and class, so hooks never need a raw path.
 - [ ] Support for more of the game: enemies, rooms and new deities.

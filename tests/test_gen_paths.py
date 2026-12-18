@@ -55,6 +55,44 @@ class GenPathsTest(unittest.TestCase):
         self.assertIn('weapon = "Tree",', gen_paths.render(resolved, self.dump.name))
         self.assertEqual(gen_paths.render_families(resolved), '{\n  "seed": "Seed",\n  "weapon": "Tree"\n}\n')
 
+    def test_game_names_index_the_games_own_classes_and_functions(self):
+        dump = Path(self.directory.name) / "names_dump.txt"
+        dump.write_text(
+            "[01] Class /Script/NinjaGarden.NG_PlayerState [n: 1]\n"
+            "[02] Function /Script/NinjaGarden.NG_PlayerState:EquipItem [n: 2]\n"
+            "[03] Function /Script/NinjaGarden.NG_PlayerState:OnColor__DelegateSignature [n: 3]\n"
+            "[04] BlueprintGeneratedClass /Game/Prayer/BP_Group.BP_Group_C [n: 4]\n"
+            "[05] Function /Game/Prayer/BP_Group.BP_Group_C:SetupStatue [n: 5]\n"
+            "[06] Function /Game/Prayer/BP_Group.BP_Group_C:ExecuteUbergraph_BP_Group [n: 6]\n"
+            "[07] Class /Script/Engine.Actor [n: 7]\n"
+            "[08] Function /Script/Engine.Actor:K2_DestroyActor [n: 8]\n"
+            "[09] BlueprintGeneratedClass /Game/A/BP_Twin.BP_Twin_C [n: 9]\n"
+            "[10] BlueprintGeneratedClass /Game/B/BP_Twin.BP_Twin_C [n: 10]\n"
+        )
+        names, ambiguous = gen_paths.game_names(gen_paths.index_dump(dump))
+        self.assertEqual(
+            names["classes"],
+            {"NG_PlayerState": "/Script/NinjaGarden.NG_PlayerState", "BP_Group_C": "/Game/Prayer/BP_Group.BP_Group_C"},
+        )
+        self.assertEqual(names["functions"], {"NG_PlayerState": ["EquipItem"], "BP_Group_C": ["SetupStatue"]})
+        self.assertEqual(ambiguous, 1)
+        text = gen_paths.render_names(names, dump.name)
+        self.assertIn('["BP_Group_C"] = { "SetupStatue" },', text)
+        types = gen_paths.render_name_types(names)
+        self.assertIn('---| "NG_PlayerState:EquipItem"', types)
+        self.assertIn('---| "BP_Group_C"', types)
+
+    def test_removed_names_lists_classes_and_functions_the_game_dropped(self):
+        old = {"classes": {"A": "/Script/NinjaGarden.A", "B": "/Script/NinjaGarden.B"}, "functions": {"A": ["Keep", "Gone"]}}
+        new = {"classes": {"A": "/Script/NinjaGarden.A"}, "functions": {"A": ["Keep"]}}
+        original = gen_paths.NAMES_OUT
+        gen_paths.NAMES_OUT = Path(self.directory.name) / "names.lua"
+        try:
+            gen_paths.NAMES_OUT.write_text(gen_paths.render_names(old, "dump"))
+            self.assertEqual(gen_paths.removed_names(new), ["A:Gone", "B"])
+        finally:
+            gen_paths.NAMES_OUT = original
+
     def test_maps_require_exact_packaged_filenames(self):
         directory = b"\x0b\0\0\0L_Hub.umap\0\x0f\0\0\0Old_L_Run.umap\0"
         errors = gen_paths.validate_maps({"hub": "L_Hub", "run": "L_Run", "intro": "L_Start"}, directory)
