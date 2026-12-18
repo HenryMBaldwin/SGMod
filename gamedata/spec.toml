@@ -16,6 +16,7 @@ setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
 generate_loot_list = "BP_SeedChoice_Base_C:GenerateLootList"
 equip_item = "NG_PlayerState:EquipItem"
 get_equipped_items = "NG_PlayerState:GetEquippedItems"
+level_shown = "NG_Run_GameState:OnLevelShown"
 get_random_item = "NG_ItemBlueprintFunctionLibrary:GetRandomItem"
 get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
 

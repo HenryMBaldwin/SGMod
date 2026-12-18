@@ -162,6 +162,17 @@ local DEFINITIONS = {
         end,
     },
 
+    level_shown = {
+        start = function(fire)
+            local hook = require("sgmod.hooks").native(game_paths.functions.level_shown, {
+                after = function(context)
+                    fire({ game_state = context:get() })
+                end,
+            })
+            return hook.reason
+        end,
+    },
+
     hud_ready = {
         sticky = true,
         current = function(fields)

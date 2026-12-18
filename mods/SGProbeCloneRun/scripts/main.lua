@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- F10 spawns a seed chest in front of the player.
+-- Spawns a seed chest in front of the player in each run's first room; F10 spawns another.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -249,6 +249,19 @@ for _, path in ipairs(MOVE_FUNCTIONS) do
         end,
     })
 end
+
+local chest_pending = false
+
+sg.events.on("map_loaded", function(fields)
+    chest_pending = fields.map ~= sg.game.paths.maps.hub
+end)
+
+sg.events.on("level_shown", function()
+    if chest_pending then
+        chest_pending = false
+        spawn_chest()
+    end
+end)
 
 sg.input.bind(mod.config.chest_key, spawn_chest)
 

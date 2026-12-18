@@ -63,7 +63,7 @@ return {
             local names = table.concat(events.names(), ",")
             assert(
                 names
-                    == "catalog_ready,hud_ready,item_equipped,loot_list_generated,map_loaded,statue_group_constructed,statue_setup"
+                    == "catalog_ready,hud_ready,item_equipped,level_shown,loot_list_generated,map_loaded,statue_group_constructed,statue_setup"
             )
             local ok, err = pcall(events.on, "statue_spawned", function() end)
             assert(not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'), err)
@@ -144,6 +144,20 @@ return {
             stub.call_hook(paths.functions.equip_item, nil, stub.param(other_state), stub.param(item), stub.param(1))
             assert(#calls == 2 and calls[1].object == item and calls[1].item.id == "KillHeal")
             assert(calls[1].level == 2 and calls[1].is_local == true and calls[2].is_local == false)
+        end,
+    },
+
+    {
+        "level_shown fires with the run game state each time a room is shown",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local events = require("sgmod").events
+            local calls, handler = recorder()
+            events.on("level_shown", handler)
+            local game_state = stub.object("BP_Run_GameState_C_0", "BP_Run_GameState_C")
+            stub.call_hook(paths.functions.level_shown, nil, stub.param(game_state))
+            stub.call_hook(paths.functions.level_shown, nil, stub.param(game_state))
+            assert(#calls == 2 and calls[1].game_state == game_state)
         end,
     },
 
