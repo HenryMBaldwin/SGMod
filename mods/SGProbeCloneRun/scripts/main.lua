@@ -1,0 +1,154 @@
+-- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
+
+---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
+
+local sg = require("sgmod")
+local util = require("sgmod.core.util")
+
+local mod = sg.mod({
+    config = {
+        report_key = "F9",
+    },
+})
+
+local CLONE_NAME = "SGMod Test Seed"
+local SOURCE_ID = "TemporaryHeals"
+local DONOR_KIND, DONOR_ID = "weed", "Swiftness"
+
+local clone
+local clone_address
+local clone_count = 0
+local offered_this_batch = false
+
+local function make_clone()
+    local source = sg.content.items.get("seed", SOURCE_ID)
+    local donor = sg.content.items.get(DONOR_KIND, DONOR_ID)
+    if not source or not donor then
+        mod.log:error("source or donor item not in the catalog")
+        return nil
+    end
+    clone_count = clone_count + 1
+    local ok, made = pcall(function()
+        return StaticConstructObject(
+            source.object:GetClass(),
+            StaticFindObject("/Engine/Transient"),
+            FName("SGModCloneRun" .. clone_count),
+            0,
+            0,
+            false,
+            false,
+            source.object
+        )
+    end)
+    if not ok or not util.valid(made) then
+        mod.log:error("clone failed: %s", tostring(made))
+        return nil
+    end
+    made.GameplayEffect = donor.object.GameplayEffect
+    made.ItemName = FText(CLONE_NAME)
+    made.ItemRarity = 2
+    made.Price = 999
+    mod.log:info("made clone %d at %s", clone_count, tostring(util.address(made)))
+    return made
+end
+
+local function current_clone()
+    if not (clone and util.valid(clone)) then
+        if clone then
+            mod.log:warn("the previous clone is no longer valid")
+        end
+        clone = make_clone()
+        clone_address = clone and util.address(clone)
+    end
+    return clone
+end
+
+local function attribute(state, set_name, name)
+    return util.safe(function()
+        return state[set_name][name].CurrentValue
+    end)
+end
+
+local function item_name(item)
+    return util.safe(function()
+        return item.ItemName:ToString()
+    end)
+end
+
+local function report(reason)
+    local state = sg.player.state()
+    local entries = util.safe(function()
+        return util.list(state.FastArray_EquippedItems.Items)
+    end) or {}
+    local names = {}
+    local holds_clone, holds_named = false, false
+    for _, entry in ipairs(entries) do
+        local asset = util.safe(function()
+            return entry.ItemAsset
+        end)
+        local name = asset and item_name(asset) or "?"
+        names[#names + 1] = name
+        holds_clone = holds_clone or (asset ~= nil and util.address(asset) == clone_address)
+        holds_named = holds_named or name == CLONE_NAME
+    end
+    mod.log:info(
+        "%s: map %s; clone %s, valid %s; equipped holds clone %s, holds an item named %q %s; Swiftness %s, HealingExtraCharges %s",
+        reason,
+        tostring(sg.player.map()),
+        tostring(clone_address),
+        tostring(clone ~= nil and util.valid(clone)),
+        tostring(holds_clone),
+        CLONE_NAME,
+        tostring(holds_named),
+        tostring(attribute(state, "PlayerAttributeSet", "Swiftness")),
+        tostring(attribute(state, "PlayerAttributeSet", "HealingExtraCharges"))
+    )
+    mod.log:info("%s: equipped items: %s", reason, table.concat(names, ", "))
+end
+
+sg.hooks.native(sg.game.paths.functions.get_random_item, {
+    after = function(_, return_param)
+        if offered_this_batch then
+            return
+        end
+        local rolled = util.unwrap(return_param)
+        local entry = sg.content.items.from_object(rolled)
+        if not entry or entry.kind ~= "seed" then
+            return
+        end
+        local item = current_clone()
+        if item then
+            return_param:set(item)
+            offered_this_batch = true
+            mod.log:info("offered the clone in place of %s", entry.name or entry.id)
+        end
+    end,
+})
+
+sg.events.on("loot_list_generated", function(fields)
+    offered_this_batch = false
+    local names = {}
+    for _, object in ipairs(fields.objects) do
+        names[#names + 1] = item_name(object) or "?"
+    end
+    mod.log:info("seed chest offer: %s", table.concat(names, ", "))
+end)
+
+sg.events.on("item_equipped", function(fields)
+    if fields.object and util.address(fields.object) == clone_address then
+        sg.timer.after_frames(2, function()
+            report("picked the clone")
+        end)
+    end
+end)
+
+sg.events.on("hud_ready", function()
+    offered_this_batch = false
+    sg.timer.after_frames(2, function()
+        report("map loaded")
+    end)
+end)
+
+sg.input.bind(mod.config.report_key, function()
+    report("F9")
+end)
