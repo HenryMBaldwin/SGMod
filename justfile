@@ -27,12 +27,24 @@ test-install:
 # Test the game data generators and check generated files match gamedata/spec.toml
 test-gen:
     python3 tests/test_gen_paths.py
+    python3 tests/test_gen_deities.py
     python3 tests/test_gen_types.py
     python3 tools/gen_paths.py --check
+    python3 tools/gen_deities.py --check
+
+# Regenerate every checked-in game-data artifact from the latest capture.
+gen-game-data:
+    python3 tools/gen_paths.py
+    python3 tools/gen_deities.py
+    python3 tools/gen_types.py
 
 # Generate LuaLS item-id aliases from SGGameUpdate's catalog capture.
 gen-types *catalog:
     python3 tools/gen_types.py {{ if catalog == "" { "" } else { "--catalog " + catalog } }}
+
+# Regenerate deity presentation data from the game's gameplay tags.
+gen-deities *tags:
+    python3 tools/gen_deities.py {{ if tags == "" { "" } else { "--tags " + tags } }}
 
 # Install SGGameUpdate, launch through Steam, and regenerate captured game data.
 game-update *args:

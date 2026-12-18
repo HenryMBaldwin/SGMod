@@ -7,8 +7,10 @@ usage() {
 Usage: tools/game_update.sh [--game DIR] [--timeout SECONDS] [--no-launch]
 
 Installs SGGameUpdate, launches Serpent's Gaze through Steam, waits for its
-capture marker, then regenerates paths and LuaLS item aliases. --no-launch only
-installs and clears the next capture's markers.
+capture marker, then regenerates paths, deity data, and LuaLS item aliases. The
+update mod runs in isolation; the previous mods.txt and any existing update mod
+are restored when this command exits. --no-launch verifies that installation and
+restoration path without launching Steam.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
@@ -55,19 +57,55 @@ win64="$game/NinjaGarden/Binaries/Win64"
 [[ -d "$win64" ]] || win64="$game"
 ue4ss="$win64/ue4ss"
 exe="$win64/NinjaGarden-Win64-Shipping.exe"
-capture="$ue4ss/Mods/SGGameUpdate/capture"
+mods_directory="$ue4ss/Mods"
+mods_txt="$mods_directory/mods.txt"
+update_mod="$mods_directory/SGGameUpdate"
+capture="$update_mod/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
 
 [[ -f "$exe" ]] || { echo "error: game not found at $game" >&2; exit 1; }
 [[ "$app_id" =~ ^[0-9]+$ ]] || { echo "error: SG_STEAM_APP_ID must be numeric" >&2; exit 2; }
+[[ -f "$mods_txt" ]] || { echo "error: UE4SS mods.txt not found at $mods_txt" >&2; exit 1; }
 
 if [[ $launch -eq 1 ]] && pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
     echo "error: Serpent's Gaze is already running; close it before game-update" >&2
     exit 1
 fi
 
+snapshot="$(mktemp -d "$ue4ss/.sgmod-game-update.XXXXXX")"
+had_update_mod=0
+if [[ -e "$update_mod" ]]; then
+    had_update_mod=1
+    cp -a "$update_mod" "$snapshot/SGGameUpdate"
+fi
+cp -a "$mods_txt" "$snapshot/mods.txt"
+
+restore() {
+    local restored_mods="$mods_txt.sgmod-restore"
+    cp -a "$snapshot/mods.txt" "$restored_mods"
+    mv "$restored_mods" "$mods_txt"
+    rm -rf "$update_mod"
+    if [[ $had_update_mod -eq 1 ]]; then
+        mv "$snapshot/SGGameUpdate" "$update_mod"
+    fi
+    rm -rf "$snapshot"
+}
+trap restore EXIT
+
 "$repo/tools/install.sh" --game "$game" SGGameUpdate
+awk '
+    /^[[:space:]]*SGGameUpdate[[:space:]]*:/ {
+        sub(/:[[:space:]]*[01][[:space:]]*$/, ": 1")
+        print
+        next
+    }
+    /^[[:space:]]*[^;[:space:]][^:]*[[:space:]]*:[[:space:]]*[01][[:space:]]*$/ {
+        sub(/[01][[:space:]]*$/, "0")
+    }
+    { print }
+' "$mods_txt" >"$mods_txt.sgmod-update"
+mv "$mods_txt.sgmod-update" "$mods_txt"
 mkdir -p "$capture"
 rm -f "$capture/started" "$capture/complete" "$capture/report.lua" "$capture/item_catalog.tsv" "$capture/available_blessings.tsv"
 
@@ -112,7 +150,8 @@ cp "$capture/report.lua" "$destination/report.lua"
 dump="$ue4ss/UE4SS_ObjectDump.txt"
 [[ -f "$dump" ]] || { echo "error: UE4SS did not write $dump" >&2; exit 1; }
 python3 "$repo/tools/gen_paths.py" --dump "$dump"
+python3 "$repo/tools/gen_deities.py"
 python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
 
-echo "capture report: $capture/report.lua"
+echo "capture report: $destination/report.lua"
 git -C "$repo" diff --stat -- gamedata shared/sgmod/game/generated

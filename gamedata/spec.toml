@@ -33,3 +33,13 @@ hub = "L_Hub"
 tutorial = "L_Tutorial"
 transition = "L_Transition"
 run = "L_MasterLevel"
+
+# Display names and UI assets for the prayer tags in DefaultGameplayTags.ini.
+[deities]
+matriarch = { tag = "Matriarch", name = "Weeping Matriarch", symbol = "UI_HousesSymbol_Matriarch_01", blessing_icon = "UI_Blessings_Icon_Matriarch_02" }
+tree = { tag = "Tree", name = "Magnolia", symbol = "UI_HousesSymbol_Tree_01", blessing_icon = "UI_Blessings_Icon_Tree_02" }
+dream = { tag = "Dream", name = "Dream Thing", symbol = "UI_HousesSymbol_Dream_01", blessing_icon = "UI_Blessings_Icon_Dream_02" }
+heretic = { tag = "Heretic", name = "Heretic", symbol = "UI_HousesSymbol_Heretic_01", blessing_icon = "UI_Blessings_Icon_Heretic_02" }
+reflection = { tag = "Reflection", name = "Reflection", symbol = "UI_HousesSymbol_Reflection_01", blessing_icon = "UI_Blessings_Icon_Mirror_02" }
+keeper = { tag = "Keeper", name = "Keeper of Eyes", symbol = "UI_HousesSymbol_Keeper_01" }
+sael = { tag = "Sael", name = "Sael", symbol = "saelicon" }

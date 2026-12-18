@@ -153,9 +153,13 @@ check "regex characters in a mod name are an error" bash -c "! '$install' --game
 # The unattended updater can prepare a fresh capture without launching Steam.
 game="$(make_game)"
 ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+mkdir -p "$ue4ss/Mods/SGGameUpdate/scripts"
+echo "-- user version" >"$ue4ss/Mods/SGGameUpdate/scripts/main.lua"
+sed -i '/^BPModLoaderMod/a SomeOtherMod : 1' "$ue4ss/Mods/mods.txt"
+cp "$ue4ss/Mods/mods.txt" "$work/mods-before.txt"
 "$repo/tools/game_update.sh" --game "$game" --no-launch >"$out"
-check "game-update installs its capture mod" [ -f "$ue4ss/Mods/SGGameUpdate/scripts/main.lua" ]
-check "game-update creates the capture directory" [ -d "$ue4ss/Mods/SGGameUpdate/capture" ]
+check "game-update restores its prior mod folder" contains "$ue4ss/Mods/SGGameUpdate/scripts/main.lua" "user version"
+check "game-update restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
 check "game-update no-launch reports preparation" contains "$out" "prepared capture"
 
 echo "$passed passed, $failed failed"
