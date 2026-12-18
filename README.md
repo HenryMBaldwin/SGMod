@@ -12,9 +12,12 @@ it.
 
 ## Installing
 
-You need Serpent's Gaze build 1.0.16307 and UE4SS v4.0.0-40-g69732ea2.
+You need Serpent's Gaze build 1.0.16307 and a build of UE4SS newer than its
+v4.0.0 release, which lacks a fix SGMod relies on to add items. Download
+`UE4SS_v4.0.0-<number>-<commit>.zip` from UE4SS's
+[experimental-latest release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest).
 
-1. Install UE4SS into the game by following its
+1. Install that UE4SS build into the game by following UE4SS's
    [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
 2. Download `SGMod-<version>.zip` from the
    [releases page](https://github.com/HenryMBaldwin/sgmod/releases) and extract

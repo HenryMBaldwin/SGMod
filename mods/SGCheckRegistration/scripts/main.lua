@@ -50,10 +50,20 @@ local function spawn_chest()
         { X = location.X, Y = location.Y, Z = location.Z - 5000 },
         { Pitch = 0, Yaw = 0, Roll = 0 }
     )
-    if not util.valid(util.safe(function()
-        return chest.PlayerStateRef
-    end)) then
+    local function chest_player_state()
+        return util.safe(function()
+            return chest.PlayerStateRef
+        end)
+    end
+    if util.valid(chest_player_state()) then
+        report.chest_player_state = "set by the game"
+    else
         chest.PlayerStateRef = sg.player.state()
+        local assigned = chest_player_state()
+        report.chest_player_state = util.valid(assigned)
+                and util.address(assigned) == util.address(sg.player.state())
+                and "assigned"
+            or "assignment failed"
     end
     return chest
 end
