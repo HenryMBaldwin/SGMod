@@ -21,3 +21,5 @@ mods/SGProbeOwned/capture/*
 !mods/SGProbeOwned/capture/.keep
 mods/SGProbeRegister/capture/*
 !mods/SGProbeRegister/capture/.keep
+mods/SGVerifyNewSeed/capture/*
+!mods/SGVerifyNewSeed/capture/.keep

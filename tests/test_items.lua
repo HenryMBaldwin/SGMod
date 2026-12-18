@@ -114,6 +114,30 @@ return {
     },
 
     {
+        "a lookup miss rescans the game's items at most once per frame and finds items added since",
+        function(stub)
+            local items = require("sgmod").content.items
+            local objects = list_of(sample_items(stub))
+            local library = expose(stub, objects)
+            add_player(stub)
+            assert(items.ready() and library.calls == 1)
+            stub.advance_frames(1)
+            assert(items.get("seed", "Late") == nil and library.calls == 2)
+            assert(items.get("seed", "Late") == nil and library.calls == 2)
+            local late = stub.object("Seed_Late", "NG_ItemAsset", {
+                ItemTag = { TagName = FName("Item.Seed.Late") },
+                ItemName = FText("Late Seed"),
+            })
+            objects[#objects + 1] = late
+            assert(items.get("seed", "Late") == nil)
+            stub.advance_frames(1)
+            local entry = items.get("seed", "Late")
+            assert(entry and entry.name == "Late Seed" and items.from_object(late) == entry)
+            assert(#items.all() == 6 and library.calls == 3)
+        end,
+    },
+
+    {
         "entries carry kind, id, names, rarity and path, with None read as nil",
         function(stub)
             local items = require("sgmod").content.items

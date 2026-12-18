@@ -102,7 +102,7 @@ local function new_entry(object)
     }
 end
 
-local function build(player_state)
+local function game_items(player_state)
     local library = StaticFindObject(game_paths.objects.item_library)
     if not util.valid(library) then
         return nil, "NG_ItemBlueprintFunctionLibrary default object not found"
@@ -118,24 +118,48 @@ local function build(player_state)
     if #objects == 0 then
         return nil, "GetItems returned no items"
     end
+    return objects
+end
 
+local function index(built, entry)
+    built.entries[#built.entries + 1] = entry
+    built.by_kind[entry.kind] = built.by_kind[entry.kind] or {}
+    table.insert(built.by_kind[entry.kind], entry)
+    built.by_kind_id[entry.kind .. ":" .. entry.id] = entry
+    if entry.tag then
+        built.by_tag[entry.tag] = entry
+    end
+    built.by_path[entry.path] = entry
+    local address = util.address(entry.object)
+    if address then
+        built.by_address[address] = entry
+    end
+end
+
+local function build(player_state)
+    local objects, err = game_items(player_state)
+    if not objects then
+        return nil, err
+    end
     local built = { entries = {}, by_kind = {}, by_tag = {}, by_path = {}, by_address = {}, by_kind_id = {} }
     for _, object in ipairs(objects) do
-        local entry = new_entry(object)
-        built.entries[#built.entries + 1] = entry
-        built.by_kind[entry.kind] = built.by_kind[entry.kind] or {}
-        table.insert(built.by_kind[entry.kind], entry)
-        built.by_kind_id[entry.kind .. ":" .. entry.id] = entry
-        if entry.tag then
-            built.by_tag[entry.tag] = entry
-        end
-        built.by_path[entry.path] = entry
-        local address = util.address(object)
-        if address then
-            built.by_address[address] = entry
-        end
+        index(built, new_entry(object))
     end
     return built
+end
+
+local scanned_this_frame = false
+
+-- Whether this frame may call GetItems; the first call each frame claims it.
+local function claim_scan()
+    if scanned_this_frame then
+        return false
+    end
+    scanned_this_frame = true
+    require("sgmod.core.frames").next(function()
+        scanned_this_frame = false
+    end)
+    return true
 end
 
 local function ensure_catalog()
@@ -155,7 +179,38 @@ local function ensure_catalog()
         return nil
     end
     catalog = built
+    claim_scan()
     return catalog
+end
+
+-- Adds items other mods registered since the catalog was built. Runs at most once per frame.
+local function refresh(built)
+    if not claim_scan() then
+        return false
+    end
+    local objects = game_items(require("sgmod.player").state())
+    local added = false
+    for _, object in ipairs(objects or {}) do
+        local address = util.address(object)
+        if address and not built.by_address[address] then
+            index(built, new_entry(object))
+            added = true
+        end
+    end
+    return added
+end
+
+-- Looks a key up in one of the catalog's indexes, rescanning the game's items once on a miss.
+local function lookup(index_name, key)
+    local built = ensure_catalog()
+    if not built or key == nil then
+        return nil
+    end
+    local found = built[index_name][key]
+    if found == nil and refresh(built) then
+        found = built[index_name][key]
+    end
+    return found
 end
 
 local function cell(value)
@@ -177,10 +232,13 @@ function Items.ready()
     return ensure_catalog() ~= nil
 end
 
---- Every item. Empty before the local player exists.
+--- Every item, including items other mods registered. Empty before the local player exists.
 ---@return SG.Item[]
 function Items.all()
     local built = ensure_catalog()
+    if built then
+        refresh(built)
+    end
     return copy(built and built.entries)
 end
 
@@ -190,6 +248,9 @@ end
 function Items.of_kind(kind)
     arguments.check("sg.content.items.of_kind", "kind", kind, "string")
     local built = ensure_catalog()
+    if built then
+        refresh(built)
+    end
     return copy(built and built.by_kind[kind])
 end
 
@@ -200,8 +261,7 @@ end
 function Items.get(kind, id)
     arguments.check("sg.content.items.get", "kind", kind, "string")
     arguments.check("sg.content.items.get", "id", id, "string")
-    local built = ensure_catalog()
-    return built and built.by_kind_id[kind .. ":" .. id]
+    return lookup("by_kind_id", kind .. ":" .. id)
 end
 
 --- One item by its gameplay tag, such as "Item.Seed.KillHeal", or nil.
@@ -209,8 +269,7 @@ end
 ---@return SG.Item?
 function Items.by_tag(tag)
     arguments.check("sg.content.items.by_tag", "tag", tag, "string")
-    local built = ensure_catalog()
-    return built and built.by_tag[tag]
+    return lookup("by_tag", tag)
 end
 
 --- One item by its full object path, or nil.
@@ -218,8 +277,7 @@ end
 ---@return SG.Item?
 function Items.by_path(path)
     arguments.check("sg.content.items.by_path", "path", path, "string")
-    local built = ensure_catalog()
-    return built and built.by_path[path]
+    return lookup("by_path", path)
 end
 
 --- An entry read from any item asset, whether or not the catalog lists it.
@@ -233,29 +291,15 @@ end
 ---@param object any An item asset or a UE4SS parameter wrapper around one.
 ---@return SG.Item?
 function Items.from_object(object)
-    local built = ensure_catalog()
-    local address = util.address(util.unwrap(object))
-    return built and address and built.by_address[address] or nil
+    return lookup("by_address", util.address(util.unwrap(object)))
 end
 
 --- Adds an item registered at runtime to this mod's catalog, if the catalog is built. Used by sg.register.item.
 ---@param entry SG.Item
 function Items.add(entry)
     local built = catalog
-    if not built or built.by_kind_id[entry.kind .. ":" .. entry.id] then
-        return
-    end
-    built.entries[#built.entries + 1] = entry
-    built.by_kind[entry.kind] = built.by_kind[entry.kind] or {}
-    table.insert(built.by_kind[entry.kind], entry)
-    built.by_kind_id[entry.kind .. ":" .. entry.id] = entry
-    if entry.tag then
-        built.by_tag[entry.tag] = entry
-    end
-    built.by_path[entry.path] = entry
-    local address = util.address(entry.object)
-    if address then
-        built.by_address[address] = entry
+    if built and not built.by_kind_id[entry.kind .. ":" .. entry.id] then
+        index(built, entry)
     end
 end
 
