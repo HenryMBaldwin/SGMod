@@ -33,6 +33,7 @@ test-gen:
     python3 tests/test_gen_paths.py
     python3 tests/test_gen_deities.py
     python3 tests/test_gen_types.py
+    python3 tests/test_package.py
     python3 tools/gen_paths.py --check
     python3 tools/gen_deities.py --check
 
@@ -65,6 +66,10 @@ probe mod *args:
 # Regenerate game paths from a UE4SS object dump (default: the game's ue4ss folder)
 gen-paths *dump:
     python3 tools/gen_paths.py {{ if dump == "" { "" } else { "--dump " + dump } }}
+
+# Build release zips of the library and the examples into dist/
+package:
+    python3 tools/package.py
 
 # Format Lua and Markdown
 fmt:

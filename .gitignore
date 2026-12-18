@@ -8,3 +8,4 @@ mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
 mods/SGCheckRegistration/capture/*
 !mods/SGCheckRegistration/capture/.keep
+/dist/

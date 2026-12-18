@@ -2,8 +2,8 @@
 
 local Sgmod = {}
 
---- SDK version.
-Sgmod.VERSION = 1
+--- SGMod version, pre-1.0 semver: a minor version may change the API.
+Sgmod.VERSION = "0.1.0"
 
 Sgmod.log = require("sgmod.log")
 Sgmod.timer = require("sgmod.timer")
