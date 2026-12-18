@@ -50,6 +50,10 @@ gen-deities *tags:
 game-update *args:
     tools/game_update.sh {{ args }}
 
+# Generate the game's LuaLS types into types/game (launches the game unattended)
+types *args:
+    tools/gen_game_types.sh {{ args }}
+
 # Run a research probe mod unattended and print where its capture was copied
 probe mod *args:
     tools/run_unattended.sh {{ args }} {{ mod }}
