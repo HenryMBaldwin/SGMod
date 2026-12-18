@@ -3,9 +3,12 @@
 local paths = require("sgmod.paths")
 local util = require("sgmod.util")
 
+---@alias LogLevel "debug"|"info"|"warn"|"error"
+
 ---@class Logger
 ---@field name string
 ---@field file string
+---@field level LogLevel? Overrides the default level when set.
 local Logger = {}
 Logger.__index = Logger
 
@@ -14,8 +17,20 @@ local Log = {}
 --- Severity order used for filtering.
 Log.LEVELS = { debug = 1, info = 2, warn = 3, error = 4 }
 
---- Lines below this level are dropped.
-Log.level = Log.LEVELS.info
+--- Level used by loggers that have not set their own. Lines below it are dropped.
+---@type LogLevel
+Log.default_level = "info"
+
+--- Sets the level used by loggers that have not set their own.
+---@param level LogLevel
+---@return boolean ok False if the level name is unknown.
+function Log.set_default_level(level)
+    if not Log.LEVELS[level] then
+        return false
+    end
+    Log.default_level = level
+    return true
+end
 
 --- Creates a logger and truncates its log file.
 ---@param name string Shown in each line and used as the file name.
@@ -26,12 +41,24 @@ function Log.new(name)
     return logger
 end
 
+--- Sets this logger's level. Pass nil to follow the default level again.
+---@param level LogLevel?
+---@return boolean ok False if the level name is unknown.
+function Logger:set_level(level)
+    if level ~= nil and not Log.LEVELS[level] then
+        return false
+    end
+    self.level = level
+    return true
+end
+
 --- Formats and writes one line. Prefer the level methods below.
----@param level "debug"|"info"|"warn"|"error"
+---@param level LogLevel
 ---@param format string A string.format pattern.
 ---@param ... any
 function Logger:write(level, format, ...)
-    if Log.LEVELS[level] < Log.level then
+    local threshold = Log.LEVELS[self.level or Log.default_level]
+    if Log.LEVELS[level] < threshold then
         return
     end
     local ok, message = pcall(string.format, format, ...)

@@ -38,4 +38,57 @@ return {
             assert(#stub.printed == printed_before + 1)
         end,
     },
+
+    {
+        "logger level overrides the default for that logger only",
+        function(stub)
+            local log = require("sgmod.log")
+            local verbose = log.new("Verbose")
+            local quiet = log.new("Quiet")
+            assert(verbose:set_level("debug"))
+            local printed_before = #stub.printed
+            verbose:debug("shown")
+            quiet:debug("hidden")
+            assert(#stub.printed == printed_before + 1)
+            assert(stub.printed[#stub.printed] == "[Verbose] DEBUG: shown\n")
+        end,
+    },
+
+    {
+        "set_level nil follows the default again",
+        function(stub)
+            local log = require("sgmod.log")
+            local logger = log.new("Reset")
+            logger:set_level("error")
+            logger:set_level(nil)
+            local printed_before = #stub.printed
+            logger:info("shown")
+            assert(#stub.printed == printed_before + 1)
+        end,
+    },
+
+    {
+        "default level applies to loggers without their own",
+        function(stub)
+            local log = require("sgmod.log")
+            local logger = log.new("Default")
+            assert(log.set_default_level("warn"))
+            local printed_before = #stub.printed
+            logger:info("hidden")
+            logger:warn("shown")
+            assert(#stub.printed == printed_before + 1)
+        end,
+    },
+
+    {
+        "unknown level names are rejected",
+        function()
+            local log = require("sgmod.log")
+            local logger = log.new("Bad")
+            assert(not logger:set_level("verbose"))
+            assert(logger.level == nil)
+            assert(not log.set_default_level("loud"))
+            assert(log.default_level == "info")
+        end,
+    },
 }
