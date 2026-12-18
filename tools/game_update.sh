@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Captures game data through SGGameUpdate, then regenerates the checked-in data.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: tools/game_update.sh [--game DIR] [--timeout SECONDS] [--no-launch]
+
+Installs SGGameUpdate, launches Serpent's Gaze through Steam, waits for its
+capture marker, then regenerates paths and LuaLS item aliases. --no-launch only
+installs and clears the next capture's markers.
+
+Environment:
+  SG_GAME_DIR       Game folder, used when --game is omitted.
+  SG_STEAM_BIN      Steam executable (default: steam).
+  SG_STEAM_APP_ID   Steam application id (default: 3069050).
+EOF
+}
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+steam_game="$HOME/.steam/steam/steamapps/common/Serpent's Gaze"
+game="${SG_GAME_DIR:-$steam_game}"
+timeout_seconds=180
+launch=1
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --game)
+            [[ $# -ge 2 ]] || { echo "error: --game needs a directory" >&2; exit 2; }
+            game="$2"
+            shift
+            ;;
+        --timeout)
+            [[ $# -ge 2 ]] || { echo "error: --timeout needs seconds" >&2; exit 2; }
+            timeout_seconds="$2"
+            shift
+            ;;
+        --no-launch) launch=0 ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "error: unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
+
+[[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || { echo "error: timeout must be a positive integer" >&2; exit 2; }
+
+win64="$game/NinjaGarden/Binaries/Win64"
+[[ -d "$win64" ]] || win64="$game"
+ue4ss="$win64/ue4ss"
+exe="$win64/NinjaGarden-Win64-Shipping.exe"
+capture="$ue4ss/Mods/SGGameUpdate/capture"
+steam_bin="${SG_STEAM_BIN:-steam}"
+app_id="${SG_STEAM_APP_ID:-3069050}"
+
+[[ -f "$exe" ]] || { echo "error: game not found at $game" >&2; exit 1; }
+[[ "$app_id" =~ ^[0-9]+$ ]] || { echo "error: SG_STEAM_APP_ID must be numeric" >&2; exit 2; }
+
+if [[ $launch -eq 1 ]] && pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
+    echo "error: Serpent's Gaze is already running; close it before game-update" >&2
+    exit 1
+fi
+
+"$repo/tools/install.sh" --game "$game" SGGameUpdate
+mkdir -p "$capture"
+rm -f "$capture/started" "$capture/complete" "$capture/report.lua" "$capture/item_catalog.tsv" "$capture/available_blessings.tsv"
+
+if [[ $launch -eq 0 ]]; then
+    echo "prepared capture: $capture"
+    exit 0
+fi
+
+echo "launching Steam app $app_id"
+"$steam_bin" -applaunch "$app_id"
+
+deadline=$((SECONDS + timeout_seconds))
+while [[ ! -f "$capture/complete" && $SECONDS -lt $deadline ]]; do
+    sleep 1
+done
+
+if [[ ! -f "$capture/complete" ]]; then
+    echo "error: SGGameUpdate did not finish within ${timeout_seconds}s" >&2
+    pids="$(pgrep -f '[N]injaGarden-Win64-Shipping\.exe' || true)"
+    if [[ -n "$pids" ]]; then
+        echo "terminating timed-out game process(es): $pids" >&2
+        kill $pids || true
+    fi
+    exit 1
+fi
+
+status="$(tr -d '\r\n' <"$capture/complete")"
+if [[ "$status" != "complete" ]]; then
+    echo "error: SGGameUpdate reported $status; see $capture/report.lua" >&2
+    exit 1
+fi
+
+[[ -f "$capture/item_catalog.tsv" ]] || { echo "error: capture did not write item_catalog.tsv" >&2; exit 1; }
+[[ -f "$capture/available_blessings.tsv" ]] || { echo "error: capture did not write available_blessings.tsv" >&2; exit 1; }
+
+destination="$repo/gamedata/capture"
+mkdir -p "$destination"
+cp "$capture/item_catalog.tsv" "$destination/item_catalog.tsv"
+cp "$capture/available_blessings.tsv" "$destination/available_blessings.tsv"
+cp "$capture/report.lua" "$destination/report.lua"
+
+dump="$ue4ss/UE4SS_ObjectDump.txt"
+[[ -f "$dump" ]] || { echo "error: UE4SS did not write $dump" >&2; exit 1; }
+python3 "$repo/tools/gen_paths.py" --dump "$dump"
+python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
+
+echo "capture report: $capture/report.lua"
+git -C "$repo" diff --stat -- gamedata shared/sgmod/game/generated

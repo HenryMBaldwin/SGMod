@@ -27,7 +27,16 @@ test-install:
 # Test the game data generators and check generated files match gamedata/spec.toml
 test-gen:
     python3 tests/test_gen_paths.py
+    python3 tests/test_gen_types.py
     python3 tools/gen_paths.py --check
+
+# Generate LuaLS item-id aliases from SGGameUpdate's catalog capture.
+gen-types *catalog:
+    python3 tools/gen_types.py {{ if catalog == "" { "" } else { "--catalog " + catalog } }}
+
+# Install SGGameUpdate, launch through Steam, and regenerate captured game data.
+game-update *args:
+    tools/game_update.sh {{ args }}
 
 # Regenerate game paths from a UE4SS object dump (default: the game's ue4ss folder)
 gen-paths *dump:

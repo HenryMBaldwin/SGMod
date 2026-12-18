@@ -109,7 +109,7 @@ rewrite_file() {
 # Copies a folder through a staging copy that is swapped in at the end, keeping the player's config, state and logs.
 sync_folder() {
     local source="$1" target="$2"
-    local excludes=(--exclude config.lua --exclude state.lua --exclude '*.log' --exclude .keep)
+    local excludes=(--exclude config.lua --exclude state.lua --exclude capture --exclude '*.log' --exclude .keep)
     local itemized
     itemized="$(rsync -a --delete --itemize-changes --dry-run "${excludes[@]}" "$source/" "$target/")"
     if [[ -z "$itemized" ]]; then
