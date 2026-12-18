@@ -41,6 +41,8 @@ local test_files = {
     "test_player",
     "test_items",
     "test_deities",
+    "test_events",
+    "test_ui",
     "test_constraint_check",
     "test_validation",
     "test_isolation",

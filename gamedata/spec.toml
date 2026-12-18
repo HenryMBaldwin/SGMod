@@ -11,6 +11,7 @@ base_item_asset = "NG_BaseItemAsset"
 item_asset = "NG_ItemAsset"
 weapon_asset = "NG_TreeItemAsset"
 class_asset = "NG_ClassAsset"
+text_block = "TextBlock"
 
 # Owning class and function name.
 [functions]

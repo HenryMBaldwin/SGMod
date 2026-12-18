@@ -146,6 +146,22 @@ function Stub.install()
             end,
         }
     end
+    FText = function(text)
+        return {
+            ToString = function()
+                return text
+            end,
+        }
+    end
+    -- Native UMG classes are present in a running game without an explicit LoadAsset call.
+    Stub.objects["/Script/UMG.TextBlock"] = Stub.object("TextBlock", "Class")
+    Stub.constructed_widgets = {}
+    StaticConstructObject = function(class, outer, name)
+        assert(class and class:IsValid(), "StaticConstructObject needs a valid class")
+        local widget = Stub.widget(name:ToString(), outer)
+        Stub.constructed_widgets[#Stub.constructed_widgets + 1] = widget
+        return widget
+    end
     Stub.register_returns_nil = false
     ModRef = Stub.new_mod_ref()
     CancelDelayedAction = function(handle)
@@ -333,6 +349,50 @@ function Stub.object(name, class_name, fields)
         alive = false
     end
     return object
+end
+
+-- A TextBlock that records what the SDK sets on it.
+function Stub.widget(name, outer)
+    local widget = Stub.object(name, "TextBlock", { outer = outer, removed = false })
+    function widget:SetText(text)
+        self.text = text:ToString()
+    end
+    function widget:SetColorAndOpacity(color)
+        assert(type(color) == "table", "struct parameters must be plain tables")
+        self.color = color
+    end
+    function widget:SetVisibility(visibility)
+        self.visibility = visibility
+    end
+    function widget:RemoveFromParent()
+        self.removed = true
+    end
+    return widget
+end
+
+-- A W_PrimaryUILayout_C in the viewport whose overlay records added children and slot settings.
+function Stub.hud()
+    local overlay = Stub.object("RootOverlay", "Overlay", { children = {} })
+    function overlay:AddChildToOverlay(child)
+        local slot = { child = child }
+        function slot:SetHorizontalAlignment(value)
+            self.horizontal = value
+        end
+        function slot:SetVerticalAlignment(value)
+            self.vertical = value
+        end
+        function slot:SetPadding(margin)
+            assert(type(margin) == "table", "struct parameters must be plain tables")
+            self.padding = margin
+        end
+        self.children[#self.children + 1] = slot
+        return slot
+    end
+    local root = Stub.object("W_PrimaryUILayout_C_0", "W_PrimaryUILayout_C", { WidgetTree = { RootWidget = overlay } })
+    function root:IsInViewport()
+        return true
+    end
+    return root, overlay
 end
 
 return Stub

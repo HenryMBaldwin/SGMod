@@ -16,6 +16,8 @@ Sgmod.claims = require("sgmod.claims")
 Sgmod.selfcheck = require("sgmod.selfcheck")
 Sgmod.game = { paths = require("sgmod.game.paths") }
 Sgmod.player = require("sgmod.player")
+Sgmod.events = require("sgmod.events")
+Sgmod.ui = require("sgmod.ui")
 Sgmod.content = {
     items = require("sgmod.content.items"),
     deities = require("sgmod.content.deities"),
