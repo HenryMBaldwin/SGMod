@@ -15,7 +15,7 @@ it.
 You need Serpent's Gaze build 1.0.16307 and UE4SS v4.0.0-40-g69732ea2.
 
 1. Install UE4SS into the game by following its
-   [installation guide](https://docs.ue4ss.com/installation-guide.html).
+   [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
 2. Download `SGMod-<version>.zip` from the
    [releases page](https://github.com/HenryMBaldwin/sgmod/releases) and extract
    it into the game's folder, the one that contains `NinjaGarden`. On Steam,
@@ -26,6 +26,12 @@ You need Serpent's Gaze build 1.0.16307 and UE4SS v4.0.0-40-g69732ea2.
 
 That's all. Each mod switches itself on, and UE4SS's default settings already
 enable everything SGMod needs. To remove a mod, delete its folder from `Mods`.
+
+SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
+functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it
+UE4SS crashes the game at startup when a mod hooks Blueprint code. The fix was
+merged into UE4SS in [#1522](https://github.com/UE4SS-RE/RE-UE4SS/pull/1522) but
+isn't in a UE4SS release yet.
 
 ## Writing a mod
 
