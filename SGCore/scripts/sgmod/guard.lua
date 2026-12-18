@@ -1,15 +1,27 @@
+--- Per-mod error isolation. A mod that keeps failing is disabled without affecting the others.
+
 local log = require("sgmod.log")
 
+---@class Owner
+---@field log Logger?
+---@field errors integer?
+---@field disabled boolean?
+
 local Guard = {}
+
+--- Errors an owner may raise before it is disabled.
 Guard.MAX_ERRORS = 10
 
 local release_handlers = {}
 
--- fn(owner) drops every subscription the owner holds in a module.
+--- Registers a handler that drops every subscription an owner holds in a module.
+---@param fn fun(owner: Owner)
 function Guard.on_release(fn)
     release_handlers[#release_handlers + 1] = fn
 end
 
+--- Drops every subscription the owner holds, in every module.
+---@param owner Owner
 function Guard.release(owner)
     for _, handler in ipairs(release_handlers) do
         pcall(handler, owner)
@@ -20,6 +32,12 @@ local function logger_for(owner)
     return (owner and owner.log) or log.core
 end
 
+--- Calls fn and returns its result. On error, logs it, counts it against the owner and returns nil.
+---@param owner Owner? The mod to charge errors to. Nil logs to SGCore.
+---@param label string Context for the error message, such as "tick".
+---@param fn function
+---@param ... any Arguments passed to fn.
+---@return any
 function Guard.call(owner, label, fn, ...)
     if owner and owner.disabled then
         return nil
@@ -38,6 +56,9 @@ function Guard.call(owner, label, fn, ...)
     return nil
 end
 
+--- Disables an owner and releases all of its subscriptions.
+---@param owner Owner
+---@param reason string Written to the owner's log.
 function Guard.disable(owner, reason)
     if owner.disabled then
         return

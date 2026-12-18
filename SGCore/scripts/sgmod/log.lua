@@ -1,20 +1,35 @@
+--- Named loggers that write each line to the UE4SS console and to logs/<name>.log.
+
 local paths = require("sgmod.paths")
 local util = require("sgmod.util")
 
-local Log = {}
-Log.LEVELS = { debug = 1, info = 2, warn = 3, error = 4 }
-Log.level = Log.LEVELS.info
-
+---@class Logger
+---@field name string
+---@field file string
 local Logger = {}
 Logger.__index = Logger
 
--- Truncates logs/<name>.log; every line goes to the console and the file.
+local Log = {}
+
+--- Severity order used for filtering.
+Log.LEVELS = { debug = 1, info = 2, warn = 3, error = 4 }
+
+--- Lines below this level are dropped.
+Log.level = Log.LEVELS.info
+
+--- Creates a logger and truncates its log file.
+---@param name string Shown in each line and used as the file name.
+---@return Logger
 function Log.new(name)
     local logger = setmetatable({ name = name, file = paths.logs .. "/" .. name .. ".log" }, Logger)
     util.write_file(logger.file, "")
     return logger
 end
 
+--- Formats and writes one line. Prefer the level methods below.
+---@param level "debug"|"info"|"warn"|"error"
+---@param format string A string.format pattern.
+---@param ... any
 function Logger:write(level, format, ...)
     if Log.LEVELS[level] < Log.level then
         return
@@ -26,22 +41,39 @@ function Logger:write(level, format, ...)
     local prefix = level == "info" and "" or (level:upper() .. ": ")
     local line = string.format("[%s] %s%s", self.name, prefix, message)
     pcall(print, line .. "\n")
+    -- print() is unreliable inside native hook callbacks, so the file is the record.
     pcall(util.append_file, self.file, os.date("%H:%M:%S ") .. line .. "\n")
 end
 
-function Logger:debug(...)
-    self:write("debug", ...)
-end
-function Logger:info(...)
-    self:write("info", ...)
-end
-function Logger:warn(...)
-    self:write("warn", ...)
-end
-function Logger:error(...)
-    self:write("error", ...)
+--- Writes a debug line. Hidden at the default level.
+---@param format string
+---@param ... any
+function Logger:debug(format, ...)
+    self:write("debug", format, ...)
 end
 
+--- Writes an info line.
+---@param format string
+---@param ... any
+function Logger:info(format, ...)
+    self:write("info", format, ...)
+end
+
+--- Writes a warning line.
+---@param format string
+---@param ... any
+function Logger:warn(format, ...)
+    self:write("warn", format, ...)
+end
+
+--- Writes an error line.
+---@param format string
+---@param ... any
+function Logger:error(format, ...)
+    self:write("error", format, ...)
+end
+
+--- The SDK's own logger, writing to logs/SGCore.log.
 Log.core = Log.new("SGCore")
 
 return Log
