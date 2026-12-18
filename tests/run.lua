@@ -39,6 +39,7 @@ local test_files = {
     "test_wrappers",
     "test_game_paths",
     "test_player",
+    "test_items",
     "test_constraint_check",
     "test_validation",
     "test_isolation",

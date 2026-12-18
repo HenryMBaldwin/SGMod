@@ -83,4 +83,18 @@ function Player.equipped_objects()
     end))
 end
 
+--- The local player's equipped items as catalog entries. Items missing from the catalog are skipped.
+---@return SG.Item[]
+function Player.equipped_items()
+    local items = require("sgmod.content.items")
+    local entries = {}
+    for _, object in ipairs(Player.equipped_objects()) do
+        local entry = items.from_object(object)
+        if entry then
+            entries[#entries + 1] = entry
+        end
+    end
+    return entries
+end
+
 return Player

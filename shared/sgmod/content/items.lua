@@ -1,0 +1,259 @@
+--- The game's items as plain tables, read from the game at runtime and cached.
+
+local arguments = require("sgmod.core.arguments")
+local game_paths = require("sgmod.game.paths")
+local log = require("sgmod.log")
+local util = require("sgmod.core.util")
+
+local Items = {}
+
+---@alias SG.ItemKind "seed"|"blessing"|"minor_blessing"|"ability_upgrade"|"utility"|"mushroom"|"weed"|"weapon"|"class"|string
+
+---@class SG.Item
+---@field id string The tag without its Item.<Kind>. prefix, or the asset name when there is no tag.
+---@field kind SG.ItemKind
+---@field tag string?
+---@field name string?
+---@field description string? Raw text, including the game's markup such as <Math>17+3*{l}</>.
+---@field deity_tag string? Such as "Gameplay.Prayer.Matriarch".
+---@field rarity "common"|"rare"|"legendary"|string|nil Nil for weapons and classes.
+---@field price number?
+---@field path string Full object path.
+---@field object any The game's item asset.
+
+local KIND_BY_TAG_FAMILY = {
+    Seed = "seed",
+    Blessing = "blessing",
+    blessing = "blessing",
+    MinorBlessing = "minor_blessing",
+    AbilityUpgrade = "ability_upgrade",
+    Utility = "utility",
+    Mushroom = "mushroom",
+    Weed = "weed",
+    Tree = "weapon",
+    Class = "class",
+}
+
+local KIND_BY_CLASS = {
+    [game_paths.short_name(game_paths.classes.weapon_asset)] = "weapon",
+    [game_paths.short_name(game_paths.classes.class_asset)] = "class",
+}
+
+local RARITY_NAMES = { [0] = "common", [1] = "rare", [2] = "legendary" }
+
+local catalog
+local reported_failure = false
+
+local function text_of(read)
+    local value = util.safe(read)
+    if value == nil or value == "" or value == "None" then
+        return nil
+    end
+    return value
+end
+
+local function snake_case(name)
+    return (name:gsub("(%l)(%u)", "%1_%2"):lower())
+end
+
+local function object_path(object)
+    local full_name = util.safe(function()
+        return object:GetFullName()
+    end)
+    return full_name and full_name:match("^%S+ (.+)$") or full_name or util.name(object) or "?"
+end
+
+local function new_entry(object)
+    local tag = text_of(function()
+        return object.ItemTag.TagName:ToString()
+    end)
+    local family, rest = nil, nil
+    if tag then
+        family, rest = tag:match("^Item%.([^.]+)%.(.+)$")
+    end
+    local rarity_value = util.safe(function()
+        return object.ItemRarity
+    end)
+    return {
+        id = rest or tag or util.name(object) or "?",
+        kind = KIND_BY_CLASS[util.class_name(object) or ""] or (family and (KIND_BY_TAG_FAMILY[family] or snake_case(
+            family
+        ))) or "unknown",
+        tag = tag,
+        name = text_of(function()
+            return object.ItemName:ToString()
+        end),
+        description = text_of(function()
+            return object.ItemDescription:ToString()
+        end),
+        deity_tag = text_of(function()
+            return object.PrayerTag.TagName:ToString()
+        end),
+        rarity = rarity_value ~= nil and (RARITY_NAMES[rarity_value] or tostring(rarity_value)) or nil,
+        price = util.safe(function()
+            return object.Price
+        end),
+        path = object_path(object),
+        object = object,
+    }
+end
+
+local function build(player_state)
+    local library = StaticFindObject(game_paths.objects.item_library)
+    if not util.valid(library) then
+        return nil, "NG_ItemBlueprintFunctionLibrary default object not found"
+    end
+    local ok, result = pcall(function()
+        return library:GetItems(player_state, {}, {}, false, true)
+    end)
+    if not ok then
+        return nil, "GetItems raised: " .. tostring(result)
+    end
+    local objects = util.list(result)
+    if #objects == 0 then
+        return nil, "GetItems returned no items"
+    end
+
+    local built = { entries = {}, by_kind = {}, by_tag = {}, by_path = {}, by_address = {}, by_kind_id = {} }
+    for _, object in ipairs(objects) do
+        local entry = new_entry(object)
+        built.entries[#built.entries + 1] = entry
+        built.by_kind[entry.kind] = built.by_kind[entry.kind] or {}
+        table.insert(built.by_kind[entry.kind], entry)
+        built.by_kind_id[entry.kind .. ":" .. entry.id] = entry
+        if entry.tag then
+            built.by_tag[entry.tag] = entry
+        end
+        built.by_path[entry.path] = entry
+        local address = util.address(object)
+        if address then
+            built.by_address[address] = entry
+        end
+    end
+    return built
+end
+
+local function ensure_catalog()
+    if catalog then
+        return catalog
+    end
+    local player_state = require("sgmod.player").state()
+    if not player_state then
+        return nil
+    end
+    local built, err = build(player_state)
+    if not built then
+        if not reported_failure then
+            reported_failure = true
+            log.core:warn("item catalog: %s", err)
+        end
+        return nil
+    end
+    catalog = built
+    return catalog
+end
+
+local function cell(value)
+    return (tostring(value or ""):gsub("[\t\r\n]", " "))
+end
+
+local function copy(list)
+    local result = {}
+    for i, value in ipairs(list or {}) do
+        result[i] = value
+    end
+    return result
+end
+
+--- Whether the catalog has been built. Building needs the local player.
+---@return boolean
+function Items.ready()
+    return ensure_catalog() ~= nil
+end
+
+--- Every item. Empty before the local player exists.
+---@return SG.Item[]
+function Items.all()
+    local built = ensure_catalog()
+    return copy(built and built.entries)
+end
+
+--- Every item of one kind, such as "seed".
+---@param kind SG.ItemKind
+---@return SG.Item[]
+function Items.of_kind(kind)
+    arguments.check("sg.content.items.of_kind", "kind", kind, "string")
+    local built = ensure_catalog()
+    return copy(built and built.by_kind[kind])
+end
+
+--- One item by kind and id, such as get("seed", "KillHeal"), or nil.
+---@param kind SG.ItemKind
+---@param id string
+---@return SG.Item?
+function Items.get(kind, id)
+    arguments.check("sg.content.items.get", "kind", kind, "string")
+    arguments.check("sg.content.items.get", "id", id, "string")
+    local built = ensure_catalog()
+    return built and built.by_kind_id[kind .. ":" .. id]
+end
+
+--- One item by its gameplay tag, such as "Item.Seed.KillHeal", or nil.
+---@param tag string
+---@return SG.Item?
+function Items.by_tag(tag)
+    arguments.check("sg.content.items.by_tag", "tag", tag, "string")
+    local built = ensure_catalog()
+    return built and built.by_tag[tag]
+end
+
+--- One item by its full object path, or nil.
+---@param path string
+---@return SG.Item?
+function Items.by_path(path)
+    arguments.check("sg.content.items.by_path", "path", path, "string")
+    local built = ensure_catalog()
+    return built and built.by_path[path]
+end
+
+--- The entry for a game item asset, such as one from a hook or sg.player.equipped_objects(), or nil.
+---@param object any An item asset or a UE4SS parameter wrapper around one.
+---@return SG.Item?
+function Items.from_object(object)
+    local built = ensure_catalog()
+    local address = util.address(util.unwrap(object))
+    return built and address and built.by_address[address] or nil
+end
+
+--- Writes the catalog as TSV and returns the path, or nil and why.
+---@param path string? Defaults to item_catalog.tsv in the calling mod's folder.
+---@return string? path
+---@return string? err
+function Items.dump(path)
+    arguments.check("sg.content.items.dump", "path", path, "string", true)
+    local built = ensure_catalog()
+    if not built then
+        return nil, "the item catalog is not built yet"
+    end
+    path = path or (require("sgmod.mod").get().paths.root .. "/item_catalog.tsv")
+    local lines = { "kind\tid\ttag\tname\tdeity_tag\trarity\tprice\tpath" }
+    for _, entry in ipairs(built.entries) do
+        lines[#lines + 1] = table.concat({
+            cell(entry.kind),
+            cell(entry.id),
+            cell(entry.tag),
+            cell(entry.name),
+            cell(entry.deity_tag),
+            cell(entry.rarity),
+            cell(entry.price),
+            cell(entry.path),
+        }, "\t")
+    end
+    local ok, err = util.write_file(path, table.concat(lines, "\n") .. "\n")
+    if not ok then
+        return nil, err
+    end
+    return path
+end
+
+return Items

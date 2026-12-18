@@ -237,7 +237,7 @@ return {
             enter_map(stub, "L_Hub", true)
             stub.advance_ms(2000)
             stub.press(Key.F8)
-            assert(status_line(stub, "item_registry"):match("FAIL.*GetItems returned no items"))
+            assert(status_line(stub, "item_registry"):match("FAIL.*returned no items"))
         end,
     },
     {

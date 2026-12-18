@@ -24,7 +24,6 @@ local SETUP_STATUE = game_paths.functions.setup_statue
 local UNLOADED_ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
 local PRINT_MARKER = "[SGConstraintCheck] print() from inside the GetRandomItem hook"
 local EQUIP_ITEM = game_paths.functions.equip_item
-local ITEM_LIBRARY = game_paths.objects.item_library
 local HUB_MAP = game_paths.maps.hub
 local NON_RUN_MAPS = {
     [game_paths.maps.hub] = true,
@@ -240,10 +239,6 @@ local function note_item_fields(item, source)
     end
 end
 
-local function kind_of(tag)
-    return tag and tag:match("^Item%.([^.]+)") or "(no tag)"
-end
-
 local function summarize_counts(counts_by_key)
     local keys = {}
     for key in pairs(counts_by_key) do
@@ -259,60 +254,39 @@ local function summarize_counts(counts_by_key)
     return table.concat(parts, ", ")
 end
 
--- Lists every item through the game's own GetItems, ignoring drop and progression requirements.
-local function check_item_registry(player_state)
-    local library = StaticFindObject(ITEM_LIBRARY)
-    if not util.valid(library) then
-        set("item_registry", "FAIL", "NG_ItemBlueprintFunctionLibrary default object not found")
-        return
-    end
-    mod.log:info("calling GetItems")
+-- Builds the catalog through sg.content.items and checks its entries.
+local function check_item_registry()
     local started = os.clock()
-    local ok, result = pcall(function()
-        return library:GetItems(player_state, {}, {}, false, true)
-    end)
+    local items = sg.content.items.all()
     local elapsed = os.clock() - started
-    if not ok then
-        set("item_registry", "FAIL", "GetItems raised: " .. tostring(result))
-        return
-    end
-    local items = util.list(result)
     if #items == 0 then
-        set("item_registry", "FAIL", "GetItems returned no items")
+        set("item_registry", "FAIL", "sg.content.items returned no items; the log says why")
         return
     end
-
-    local rows, kinds, classes = {}, {}, {}
+    local kinds, complete = {}, 0
     for _, item in ipairs(items) do
-        note_item_fields(item, "GetItems")
-        local fields = read_item(item)
-        local kind = kind_of(fields.tag)
-        local class_name = util.class_name(item) or "?"
-        kinds[kind] = (kinds[kind] or 0) + 1
-        classes[class_name] = (classes[class_name] or 0) + 1
-        rows[#rows + 1] = table.concat({
-            util.safe(function()
-                return item:GetFullName()
-            end) or tostring(util.name(item)),
-            class_name,
-            tostring(fields.tag),
-            tostring(fields.name),
-            tostring(fields.deity),
-            tostring(fields.rarity),
-            tostring(fields.price),
-        }, "\t")
+        kinds[item.kind] = (kinds[item.kind] or 0) + 1
+        if item.name and item.tag then
+            complete = complete + 1
+        end
     end
-    local catalog_path = mod.paths.root .. "/item_catalog_probe.tsv"
-    util.write_file(
-        catalog_path,
-        "object\tclass\ttag\tname\tdeity\trarity\tprice\n" .. table.concat(rows, "\n") .. "\n"
-    )
+    note_item_fields(items[1].object, "sg.content.items")
+    local catalog_path, err = sg.content.items.dump(mod.paths.root .. "/item_catalog_probe.tsv")
+    local equipped = #sg.player.equipped_objects()
+    local equipped_found = #sg.player.equipped_items()
     mod.log:info("item kinds: %s", summarize_counts(kinds))
-    mod.log:info("item classes: %s", summarize_counts(classes))
     set(
         "item_registry",
-        "PASS",
-        string.format("GetItems returned %d items in %.3f s cpu; wrote %s", #items, elapsed, catalog_path)
+        equipped_found == equipped and "PASS" or "FAIL",
+        string.format(
+            "%d items, %d with name and tag, in %.3f s; %d of %d equipped items found in the catalog; wrote %s",
+            #items,
+            complete,
+            elapsed,
+            equipped_found,
+            equipped,
+            tostring(catalog_path or err)
+        )
     )
 end
 
@@ -379,7 +353,7 @@ local function poll_local_player()
     end
 
     if has_state and checks.item_registry.status == "WAITING" then
-        check_item_registry(state)
+        check_item_registry()
     end
 
     local hub = player_maps[HUB_MAP]

@@ -16,6 +16,7 @@ Sgmod.claims = require("sgmod.claims")
 Sgmod.selfcheck = require("sgmod.selfcheck")
 Sgmod.game = { paths = require("sgmod.game.paths") }
 Sgmod.player = require("sgmod.player")
+Sgmod.content = { items = require("sgmod.content.items") }
 
 --- Returns the calling mod's logger, config and saved state, creating them on first use.
 ---@param options (SG.ModOptions|string)? A table of options, or the mod's folder name.
