@@ -185,6 +185,60 @@ return {
     },
 
     {
+        "a failed state write keeps the previous state and reports false",
+        function(stub)
+            mod_folder("WriteFails")
+            local mod = require("sgmod").mod("WriteFails")
+            mod.state.round = 1
+            assert(mod:save_state())
+            os.execute("mkdir -p '" .. mod.paths.state .. ".tmp'")
+            mod.state.round = 2
+            assert(not mod:save_state())
+            assert(stub.printed[#stub.printed]:match("could not save state"))
+            assert(util.read_file(mod.paths.state):match("round = 1"))
+            os.execute("rm -rf '" .. mod.paths.state .. ".tmp'")
+        end,
+    },
+
+    {
+        "state left in the temporary file by an interrupted save is loaded",
+        function()
+            write(SGMOD_ROOT .. "/Interrupted/state.lua.tmp", "return { round = 3 }")
+            local mod = require("sgmod").mod("Interrupted")
+            assert(mod.state.round == 3)
+        end,
+    },
+
+    {
+        "an invalid state file is reported and replaced with empty state",
+        function(stub)
+            write(SGMOD_ROOT .. "/BadStateFile/state.lua", "return 5")
+            local mod = require("sgmod").mod("BadStateFile")
+            assert(next(mod.state) == nil)
+            local reported = false
+            for _, line in ipairs(stub.printed) do
+                reported = reported or line:match("state%.lua ignored") ~= nil
+            end
+            assert(reported)
+        end,
+    },
+
+    {
+        "config defaults apply on the first call only",
+        function(stub)
+            mod_folder("ConfigOnce")
+            local defaults = { key = "F7" }
+            local sgmod = require("sgmod")
+            local mod = sgmod.mod({ name = "ConfigOnce", config = defaults })
+            assert(sgmod.mod({ name = "ConfigOnce", config = defaults }) == mod)
+            local printed = #stub.printed
+            sgmod.mod({ name = "ConfigOnce", config = { key = "F9" } })
+            assert(mod.config.key == "F7")
+            assert(#stub.printed == printed + 1 and stub.printed[#stub.printed]:match("first sg%.mod%(%) call only"))
+        end,
+    },
+
+    {
         "saving unsupported state values fails with a report",
         function()
             mod_folder("BadState")

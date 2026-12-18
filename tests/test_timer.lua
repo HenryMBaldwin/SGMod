@@ -20,15 +20,15 @@ return {
             local handle = timer.after(100, function()
                 runs = runs + 1
             end)
-            assert(handle:is_active())
+            assert(handle.active)
             stub.advance_ms(500)
             assert(runs == 1)
-            assert(not handle:is_active())
+            assert(not handle.active)
         end,
     },
 
     {
-        "cancel stops a timer and is safe to repeat",
+        "remove stops a timer and is safe to repeat",
         function(stub)
             local timer = require("sgmod.timer")
             local runs = 0
@@ -36,8 +36,8 @@ return {
                 runs = runs + 1
             end)
             stub.advance_ms(100)
-            handle:cancel()
-            handle:cancel()
+            handle:remove()
+            handle:remove()
             stub.advance_ms(500)
             assert(runs == 1)
             assert(stub.active_actions() == 0)
@@ -45,7 +45,7 @@ return {
     },
 
     {
-        "a timer can cancel itself from its callback",
+        "a timer can remove itself from its callback",
         function(stub)
             local timer = require("sgmod.timer")
             local runs = 0
@@ -53,7 +53,7 @@ return {
             handle = timer.every(100, function()
                 runs = runs + 1
                 if runs == 2 then
-                    handle:cancel()
+                    handle:remove()
                 end
             end)
             stub.advance_ms(1000)
@@ -100,7 +100,7 @@ return {
             EngineTickAvailable = false
             local timer = require("sgmod.timer")
             local handle = timer.every_frames(1, function() end)
-            assert(not handle:is_active())
+            assert(not handle.active)
             assert(stub.active_actions() == 0)
             assert(stub.printed[#stub.printed]:match("EngineTick"))
         end,

@@ -23,6 +23,8 @@ local function reset_sdk()
         end
     end
     stub.install()
+    os.remove(temp_root .. "/UE4SS-settings.ini")
+    os.remove(temp_root .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua")
 end
 
 local test_files = {
@@ -36,6 +38,8 @@ local test_files = {
     "test_hooks",
     "test_wrappers",
     "test_constraint_check",
+    "test_validation",
+    "test_isolation",
 }
 local passed, failures = 0, {}
 

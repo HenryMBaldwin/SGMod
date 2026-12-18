@@ -92,6 +92,36 @@ return {
     },
 
     {
+        "a RegisterHook that returns nil without raising is retried",
+        function(stub)
+            stub.loaded_functions[NATIVE] = true
+            stub.register_returns_nil = true
+            local hook = require("sgmod.hooks").native(NATIVE, { after = function() end })
+            assert(hook.active and not hook.registered)
+            stub.register_returns_nil = false
+            stub.advance_ms(1000)
+            assert(hook.registered)
+        end,
+    },
+
+    {
+        "the Blueprint setting is read only from the [Hooks] section",
+        function(stub)
+            local util = require("sgmod.util")
+            local paths = require("sgmod.paths")
+            os.execute("mkdir -p '" .. paths.ue4ss_directory .. "/UE4SS_Signatures'")
+            util.write_file(paths.ue4ss_directory .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua", "-- signature")
+            util.write_file(
+                paths.ue4ss_directory .. "/UE4SS-settings.ini",
+                "[Other]\nHookProcessLocalScriptFunction = 1\n\n[Hooks]\n; comment\nHookProcessLocalScriptFunction = 0\n"
+            )
+            stub.loaded_functions[BLUEPRINT] = true
+            local hook = require("sgmod.hooks").blueprint(BLUEPRINT, { after = function() end })
+            assert(not hook.active and hook.reason:match("%[Hooks%]"))
+        end,
+    },
+
+    {
         "remove unregisters and stops callbacks",
         function(stub)
             stub.loaded_functions[NATIVE] = true

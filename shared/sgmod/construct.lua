@@ -1,5 +1,6 @@
 --- Callbacks for newly constructed objects of a class, on UE4SS's NotifyOnNewObject.
 
+local arguments = require("sgmod.arguments")
 local report = require("sgmod.report")
 
 local Construct = {}
@@ -7,6 +8,7 @@ local Construct = {}
 ---@class SG.ConstructHandle
 ---@field class_path string
 ---@field active boolean
+---@field reason string? Always nil: construction callbacks are never refused.
 local ConstructHandle = {}
 ConstructHandle.__index = ConstructHandle
 
@@ -24,6 +26,7 @@ function Construct.on_construct(class_path, fn)
     if type(class_path) ~= "string" or class_path:sub(1, 1) ~= "/" then
         error("sg.on_construct: class_path must be a full class path, such as /Script/Engine.Actor", 2)
     end
+    arguments.check("sg.on_construct", "fn", fn, "function")
     local handle = setmetatable({ class_path = class_path, active = true }, ConstructHandle)
     local protected = report.protect(fn, report.label("on_construct " .. class_path:match("[^./]+$"), 2))
     NotifyOnNewObject(class_path, function(object)

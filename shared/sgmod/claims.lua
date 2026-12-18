@@ -9,9 +9,12 @@ local KEY_PREFIX = "sgmod.claim:"
 
 local held = {}
 local unload_registered = false
+local own_name
 
+-- The calling mod's name, worked out once so that release at unload uses the name the claim was made under.
 local function mod_name()
-    return mod.find_name() or "an unnamed mod"
+    own_name = own_name or mod.find_name() or "an unnamed mod"
+    return own_name
 end
 
 local function release_all()
@@ -36,12 +39,12 @@ end
 ---@return boolean ok
 ---@return string? holder The mod holding the claim, when it is not the caller.
 function Claims.claim(path)
-    local own_name = mod_name()
+    local name = mod_name()
     local holder = Claims.holder(path)
-    if holder and holder ~= own_name then
+    if holder and holder ~= name then
         return false, holder
     end
-    ModRef:SetSharedVariable(KEY_PREFIX .. path, own_name)
+    ModRef:SetSharedVariable(KEY_PREFIX .. path, name)
     held[path] = (held[path] or 0) + 1
     if not unload_registered then
         unload_registered = true

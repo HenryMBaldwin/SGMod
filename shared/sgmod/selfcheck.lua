@@ -1,5 +1,6 @@
 --- Checks that classes and functions a mod depends on exist in this game build.
 
+local arguments = require("sgmod.arguments")
 local log = require("sgmod.log")
 local util = require("sgmod.util")
 
@@ -10,6 +11,7 @@ local Selfcheck = {}
 ---@param object_paths string[] Full object paths, such as "/Script/NinjaGarden.NG_PlayerController".
 ---@return string[] missing
 function Selfcheck.require(object_paths)
+    arguments.check("sg.selfcheck.require", "object_paths", object_paths, "table")
     local missing = {}
     for _, path in ipairs(object_paths) do
         if not util.valid(StaticFindObject(path)) then

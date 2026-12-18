@@ -1,5 +1,6 @@
 --- Per-mod logger, config and saved state, found from the folder of the mod that calls in.
 
+local arguments = require("sgmod.arguments")
 local log = require("sgmod.log")
 local paths = require("sgmod.paths")
 local util = require("sgmod.util")
@@ -10,12 +11,13 @@ local util = require("sgmod.util")
 ---@field log SG.Logger
 ---@field config table Defaults merged with the mod's config.lua.
 ---@field state table Saved with save_state, loaded from state.lua.
+---@field config_defaults table? The defaults passed to the first sg.mod() call.
 local ModContext = {}
 ModContext.__index = ModContext
 
 ---@class SG.ModOptions
 ---@field name string? The mod's folder name. Found automatically when omitted.
----@field config table? Default config values; the mod's config.lua overrides them.
+---@field config table? Default config values; the mod's config.lua overrides them. Used on the first call only.
 
 local Mod = {}
 
@@ -95,13 +97,14 @@ local function create(name)
 end
 
 --- Returns the calling mod's context, creating it on first use.
---- Later calls return the same object; passing config defaults again re-merges them.
+--- Later calls return the same object; config defaults passed to them are ignored with a warning.
 ---@param options (SG.ModOptions|string)? A table of options, or the mod's folder name.
 ---@return SG.ModContext
 function Mod.get(options)
     if type(options) == "string" then
         options = { name = options }
     end
+    arguments.check("sg.mod", "options", options, "table", true)
     options = options or {}
     local name = options.name or Mod.find_name()
     if not name then
@@ -111,9 +114,10 @@ function Mod.get(options)
     if not mod then
         mod = create(name)
         cache[name] = mod
+        mod.config_defaults = options.config
         load_config(mod, options.config)
-    elseif options.config then
-        load_config(mod, options.config)
+    elseif options.config and options.config ~= mod.config_defaults then
+        mod.log:warn("sg.mod: config defaults are applied on the first sg.mod() call only; these were ignored")
     end
     return mod
 end

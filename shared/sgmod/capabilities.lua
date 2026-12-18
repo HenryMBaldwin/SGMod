@@ -10,14 +10,31 @@ local SETTINGS_FILE = "/UE4SS-settings.ini"
 
 local blueprint_result
 
+-- The value of key in the [Hooks] section of an INI file's text, or nil.
+local function hooks_setting(settings, key)
+    local in_hooks = false
+    for line in (settings .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+        local section = line:match("^%s*%[([^%]]+)%]%s*$")
+        if section then
+            in_hooks = section == "Hooks"
+        elseif in_hooks then
+            local name, value = line:match("^%s*([%w_]+)%s*=%s*(%d+)")
+            if name == key then
+                return value
+            end
+        end
+    end
+    return nil
+end
+
 local function detect_blueprint_hooks()
     local settings = util.read_file(paths.ue4ss_directory .. SETTINGS_FILE)
     if not settings then
         return false, "could not read UE4SS-settings.ini"
     end
-    local setting = ("\n" .. settings):match("\n%s*HookProcessLocalScriptFunction%s*=%s*(%d+)")
+    local setting = hooks_setting(settings, "HookProcessLocalScriptFunction")
     if setting ~= "1" then
-        return false, "HookProcessLocalScriptFunction is not enabled in UE4SS-settings.ini"
+        return false, "HookProcessLocalScriptFunction is not enabled in the [Hooks] section of UE4SS-settings.ini"
     end
     if not util.read_file(paths.ue4ss_directory .. SIGNATURE_FILE) then
         return false, "the Serpent's Gaze ProcessLocalScriptFunction signature is not installed"

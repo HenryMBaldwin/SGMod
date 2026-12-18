@@ -75,28 +75,86 @@ manifest_value() {
     sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"([^\"]*)\".*/\1/p" "$manifest"
 }
 
+# The value of a key in the [Hooks] section of UE4SS-settings.ini, or nothing.
 setting_value() {
-    sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p" "$settings" | head -n1
+    awk -v key="$1" '
+        /^[[:space:]]*\[/ { in_hooks = ($0 ~ /^[[:space:]]*\[Hooks\][[:space:]]*$/); next }
+        in_hooks && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+            value = $0; sub(/^[^=]*=[[:space:]]*/, "", value); sub(/[^0-9].*$/, "", value); print value; exit
+        }' "$settings"
 }
 
-# Copies a folder, removing files the source no longer has while keeping the player's config, state and logs.
+staged=()
+cleanup() {
+    local path
+    for path in "${staged[@]}"; do
+        if [[ -e "$path.sgmod-old" && ! -e "$path" ]]; then
+            mv "$path.sgmod-old" "$path"
+        fi
+        rm -rf "$path.sgmod-staging" "$path.sgmod-old" "$path.sgmod-tmp"
+    done
+}
+trap cleanup EXIT
+
+# Replaces a file with the output of a command run on it, through a temporary file and a rename.
+rewrite_file() {
+    local file="$1"
+    shift
+    staged+=("$file")
+    "$@" "$file" >"$file.sgmod-tmp"
+    mv "$file.sgmod-tmp" "$file"
+}
+
+# Copies a folder through a staging copy that is swapped in at the end, keeping the player's config, state and logs.
 sync_folder() {
     local source="$1" target="$2"
+    local excludes=(--exclude config.lua --exclude state.lua --exclude '*.log' --exclude .keep)
     local itemized
-    itemized="$(rsync -a --delete --itemize-changes --dry-run \
-        --exclude config.lua --exclude state.lua --exclude '*.log' --exclude .keep \
-        "$source/" "$target/")"
+    itemized="$(rsync -a --delete --itemize-changes --dry-run "${excludes[@]}" "$source/" "$target/")"
     if [[ -z "$itemized" ]]; then
         say "up to date: $target"
         return
     fi
     change "sync $source -> $target ($(wc -l <<<"$itemized") changes)"
-    if [[ $dry_run -eq 0 ]]; then
-        mkdir -p "$target"
-        rsync -a --delete \
-            --exclude config.lua --exclude state.lua --exclude '*.log' --exclude .keep \
-            "$source/" "$target/"
+    [[ $dry_run -eq 1 ]] && return
+    staged+=("$target")
+    rm -rf "$target.sgmod-staging" "$target.sgmod-old"
+    if [[ -d "$target" ]]; then
+        cp -a "$target" "$target.sgmod-staging"
+    else
+        mkdir -p "$target.sgmod-staging"
     fi
+    rsync -a --delete "${excludes[@]}" "$source/" "$target.sgmod-staging/"
+    if [[ -d "$target" ]]; then
+        mv "$target" "$target.sgmod-old"
+    fi
+    mv "$target.sgmod-staging" "$target"
+    rm -rf "$target.sgmod-old"
+}
+
+# Prints the settings file with key set inside [Hooks]: replaced in place, or added after the section's last line.
+hooks_setting_rewriter() {
+    awk -v key="$1" -v value="$2" '
+        function flush_blanks() { printf "%s", blanks; blanks = "" }
+        /^[[:space:]]*\[/ {
+            if (in_hooks && !done) { print key " = " value; done = 1 }
+            flush_blanks()
+            in_hooks = ($0 ~ /^[[:space:]]*\[Hooks\][[:space:]]*$/)
+            seen_hooks = seen_hooks || in_hooks
+            print; next
+        }
+        in_hooks && /^[[:space:]]*$/ { blanks = blanks $0 "\n"; next }
+        in_hooks && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+            flush_blanks()
+            if (!done) { print key " = " value; done = 1 }
+            next
+        }
+        { flush_blanks(); print }
+        END {
+            if (!seen_hooks) { print "[Hooks]" }
+            if (!done) { print key " = " value }
+            flush_blanks()
+        }' "$3"
 }
 
 set_setting() {
@@ -109,11 +167,14 @@ set_setting() {
     fi
     change "set $name = $value in UE4SS-settings.ini (was ${current:-unset})"
     [[ $dry_run -eq 1 ]] && return
-    if [[ -n "$current" ]]; then
-        sed -i -E "s/^([[:space:]]*$name[[:space:]]*=[[:space:]]*)[0-9]+/\1$value/" "$settings"
-    else
-        sed -i -E "s/^\[Hooks\][[:space:]]*$/[Hooks]\n$name = $value/" "$settings"
-    fi
+    rewrite_file "$settings" hooks_setting_rewriter "$name" "$value"
+}
+
+mods_txt_adder() {
+    awk -v line="$1 : 1" '
+        !done && /^; Built-in keybinds/ { print line; print ""; done = 1 }
+        { print }
+        END { if (!done) print line }' "$2"
 }
 
 # Adds "Name : 1" above the built-in Keybinds entry, which must stay last. Existing entries are left alone.
@@ -125,11 +186,32 @@ add_to_mods_txt() {
     fi
     change "add '$mod : 1' to mods.txt"
     [[ $dry_run -eq 1 ]] && return
-    if grep -qE "^; Built-in keybinds" "$mods_txt"; then
-        sed -i -E "0,/^; Built-in keybinds/s//$mod : 1\n\n&/" "$mods_txt"
-    else
-        printf '%s : 1\n' "$mod" >>"$mods_txt"
+    rewrite_file "$mods_txt" mods_txt_adder "$mod"
+}
+
+# Installs the bundled signature, keeping a copy of a different file that was already there.
+install_signature() {
+    local source="$repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
+    local target="$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
+    if cmp -s "$source" "$target"; then
+        say "up to date: $target"
+        return
     fi
+    if [[ -f "$target" ]]; then
+        local backup
+        backup="$ue4ss/sgmod-backups/$(date +%Y%m%d-%H%M%S)/ProcessLocalScriptFunction.lua"
+        change "back up the existing signature to $backup"
+        if [[ $dry_run -eq 0 ]]; then
+            mkdir -p "$(dirname "$backup")"
+            cp "$target" "$backup"
+        fi
+    fi
+    change "install Blueprint-hook signature to $target"
+    [[ $dry_run -eq 1 ]] && return
+    mkdir -p "$(dirname "$target")"
+    staged+=("$target")
+    cp "$source" "$target.sgmod-tmp"
+    mv "$target.sgmod-tmp" "$target"
 }
 
 [[ $dry_run -eq 1 ]] && say "dry run: nothing will be changed"
@@ -144,25 +226,21 @@ if [[ "$dll_hash" != "$supported_dll" ]]; then
     say "warning: UE4SS.dll differs from the tested revision $(manifest_value ue4ss_revision)"
 fi
 
+sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
+for mod in "${mods[@]}"; do
+    sync_folder "$repo/mods/$mod" "$ue4ss/Mods/$mod"
+done
+
 if [[ "$exe_hash" == "$supported_exe" ]]; then
     say "game build $(manifest_value game_build): supported"
-    signature_target="$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
-    signature_source="$repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
-    if cmp -s "$signature_source" "$signature_target"; then
-        say "up to date: $signature_target"
-    else
-        change "install Blueprint-hook signature to $signature_target"
-        if [[ $dry_run -eq 0 ]]; then
-            mkdir -p "$(dirname "$signature_target")"
-            cp "$signature_source" "$signature_target"
-        fi
-    fi
+    install_signature
     set_setting HookProcessLocalScriptFunction 1
 else
-    say "warning: unknown game build (exe sha256 $exe_hash)"
-    say "         the Blueprint-hook signature is not installed; Blueprint hooks stay unavailable"
-    if [[ "$(setting_value HookProcessLocalScriptFunction)" == "1" &&
-        ! -f "$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua" ]]; then
+    say "warning: unknown game build (exe sha256 $exe_hash); Blueprint-hook signature not installed"
+    if [[ -f "$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua" ]]; then
+        say "         a signature from an earlier build is installed; if it no longer matches,"
+        say "         UE4SS logs that and Blueprint hooks never fire"
+    elif [[ "$(setting_value HookProcessLocalScriptFunction)" == "1" ]]; then
         say "warning: HookProcessLocalScriptFunction = 1 without a signature uses UE4SS's generic resolver,"
         say "         which crashes this game; set it to 0 in $settings"
     fi
@@ -172,10 +250,7 @@ if [[ "$(setting_value HookEngineTick)" != "1" ]]; then
     say "note: HookEngineTick is off; frame timers (sg.timer.*_frames) will not run"
 fi
 
-sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
-
 for mod in "${mods[@]}"; do
-    sync_folder "$repo/mods/$mod" "$ue4ss/Mods/$mod"
     add_to_mods_txt "$mod"
 done
 

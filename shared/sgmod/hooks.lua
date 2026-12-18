@@ -1,5 +1,6 @@
 --- Hooks on native and Blueprint UFunctions, registered once the function is loaded.
 
+local arguments = require("sgmod.arguments")
 local capabilities = require("sgmod.capabilities")
 local claims = require("sgmod.claims")
 local log = require("sgmod.log")
@@ -69,7 +70,7 @@ local function retry_pending()
         end
     end
     if next(pending) == nil and retry_timer then
-        retry_timer:cancel()
+        retry_timer:remove()
         retry_timer = nil
     end
 end
@@ -151,7 +152,10 @@ function Hooks.native(path, options)
     if path:sub(1, 8) ~= "/Script/" then
         error("sg.hooks.native: " .. path .. " is not a native /Script/ function; use sg.hooks.blueprint", 2)
     end
-    if type(options) ~= "table" or (options.before == nil and options.after == nil) then
+    arguments.check("sg.hooks.native", "options", options, "table")
+    arguments.check("sg.hooks.native", "options.before", options.before, "function", true)
+    arguments.check("sg.hooks.native", "options.after", options.after, "function", true)
+    if options.before == nil and options.after == nil then
         error("sg.hooks.native: pass { before = fn } and/or { after = fn }", 2)
     end
     local label = report.label("hook " .. short_name(path), 2)
@@ -175,9 +179,11 @@ function Hooks.blueprint(path, options)
     if path:sub(1, 8) == "/Script/" then
         error("sg.hooks.blueprint: " .. path .. " is a native function; use sg.hooks.native", 2)
     end
-    if type(options) ~= "table" or type(options.after) ~= "function" or rawget(options, "before") ~= nil then
-        error("sg.hooks.blueprint: pass { after = fn }; Blueprint hooks cannot run before the function", 2)
+    arguments.check("sg.hooks.blueprint", "options", options, "table")
+    if rawget(options, "before") ~= nil then
+        error("sg.hooks.blueprint: Blueprint hooks cannot run before the function; pass { after = fn }", 2)
     end
+    arguments.check("sg.hooks.blueprint", "options.after", options.after, "function")
     local available, reason = capabilities.blueprint_hooks()
     if not available then
         return refuse(path, reason or "Blueprint hooks are unavailable")

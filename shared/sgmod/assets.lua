@@ -1,5 +1,6 @@
 --- Loads assets and other objects by full path, caching the result.
 
+local arguments = require("sgmod.arguments")
 local log = require("sgmod.log")
 local util = require("sgmod.util")
 
@@ -12,6 +13,7 @@ local reported_missing = {}
 ---@param path string Full object path, such as "/Game/UI/T_Icon.T_Icon".
 ---@return any?
 function Assets.find(path)
+    arguments.check("sg.assets.find", "path", path, "string")
     local cached = cache[path]
     if cached and util.valid(cached) then
         return cached
@@ -30,6 +32,7 @@ end
 ---@param path string Full object path, such as "/Game/UI/T_Icon.T_Icon".
 ---@return any?
 function Assets.load(path)
+    arguments.check("sg.assets.load", "path", path, "string")
     local object = Assets.find(path)
     if object then
         return object

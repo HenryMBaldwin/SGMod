@@ -13,9 +13,16 @@ install *mods=default_mods:
 dry-run *mods=default_mods:
     tools/install.sh --dry-run {{ mods }}
 
-# Run the unit tests
-test:
+# Run the unit tests and the installer test
+test: test-lua test-install
+
+# Run the Lua unit tests
+test-lua:
     nix-shell -p lua5_4 --run 'lua tests/run.lua'
+
+# Run the installer against a fake repo and game folder
+test-install:
+    tests/install_test.sh
 
 # Format Lua and Markdown
 fmt:

@@ -103,17 +103,24 @@ function Util.read_file(path)
     return contents
 end
 
---- Replaces a file's contents. Returns false if it cannot be opened.
+--- Replaces a file's contents. Returns false, and why, if it cannot be opened, written or closed.
 ---@param path string
 ---@param contents string
----@return boolean
+---@return boolean ok
+---@return string? err
 function Util.write_file(path, contents)
-    local file = io.open(path, "w")
+    local file, open_error = io.open(path, "w")
     if not file then
-        return false
+        return false, open_error
     end
-    file:write(contents)
-    file:close()
+    local written, write_error = file:write(contents)
+    local closed, close_error = file:close()
+    if not written then
+        return false, write_error
+    end
+    if not closed then
+        return false, close_error
+    end
     return true
 end
 
@@ -158,11 +165,12 @@ function Util.merge(base, overrides)
 end
 
 --- Loads a Lua file that returns a table, with no access to globals.
+--- Falls back to path .. ".tmp", left behind when save_table is interrupted after removing the old file.
 ---@param path string
 ---@return table? value Nil if the file is missing or invalid.
 ---@return string? err Why loading failed, when the file exists.
 function Util.load_table(path)
-    local contents = Util.read_file(path)
+    local contents = Util.read_file(path) or Util.read_file(path .. ".tmp")
     if not contents then
         return nil
     end
@@ -218,6 +226,7 @@ local function serialize_value(value, indent)
 end
 
 --- Writes a table of strings, numbers, booleans and nested tables as a Lua file that returns it.
+--- Writes path .. ".tmp" first, then replaces path with it, so a failed write leaves the old file intact.
 ---@param path string
 ---@param value table
 ---@return boolean ok
@@ -227,8 +236,17 @@ function Util.save_table(path, value)
     if not ok then
         return false, tostring(text)
     end
-    if not Util.write_file(path, "return " .. text .. "\n") then
-        return false, "could not open " .. path
+    local temporary = path .. ".tmp"
+    local written, write_error = Util.write_file(temporary, "return " .. text .. "\n")
+    if not written then
+        os.remove(temporary)
+        return false, "could not write " .. temporary .. ": " .. tostring(write_error)
+    end
+    -- Windows cannot rename over an existing file.
+    os.remove(path)
+    local renamed, rename_error = os.rename(temporary, path)
+    if not renamed then
+        return false, "could not rename " .. temporary .. ": " .. tostring(rename_error)
     end
     return true
 end

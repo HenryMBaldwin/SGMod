@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Runs tools/install.sh against a fake repo and game folder.
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+passed=0
+failed=0
+
+check() {
+    local description="$1"
+    shift
+    if "$@"; then
+        passed=$((passed + 1))
+    else
+        failed=$((failed + 1))
+        echo "FAIL: $description"
+    fi
+}
+
+contains() { [[ "$(cat "$1")" == *"$2"* ]]; }
+missing() { [[ ! -e "$1" ]]; }
+no_leftovers() { [[ -z "$(find "$1" -name '*.sgmod-*' -print -quit)" ]]; }
+
+# A copy of the repo with a test mod and a manifest naming the fake exe built below.
+make_repo() {
+    local fake_repo="$work/repo"
+    rm -rf "$fake_repo"
+    mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts"
+    cp "$repo/tools/install.sh" "$fake_repo/tools/"
+    cp -r "$repo/shared" "$repo/compat" "$fake_repo/"
+    echo 'local sg = require("sgmod")' >"$fake_repo/mods/SGInstallTest/scripts/main.lua"
+    local exe_hash
+    exe_hash="$(printf 'supported exe' | sha256sum | cut -d' ' -f1)"
+    sed -i -E "s/(exe_sha256 = \")[0-9a-f]+/\1$exe_hash/" "$fake_repo/compat/manifest.lua"
+    echo "$fake_repo"
+}
+
+# A game folder with UE4SS installed and Blueprint hooks off.
+make_game() {
+    local game="$work/game"
+    rm -rf "$game"
+    local ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+    mkdir -p "$ue4ss/Mods/shared/UEHelpers" "$ue4ss/UE4SS_Signatures"
+    printf '%s' "${1:-supported exe}" >"$game/NinjaGarden/Binaries/Win64/NinjaGarden-Win64-Shipping.exe"
+    echo dll >"$ue4ss/UE4SS.dll"
+    cat >"$ue4ss/UE4SS-settings.ini" <<'EOF'
+[Other]
+HookProcessLocalScriptFunction = 7
+
+[Hooks]
+HookProcessInternal = 1
+HookProcessLocalScriptFunction = 0
+HookEngineTick = 1
+
+[Debug]
+ConsoleEnabled = 1
+EOF
+    cat >"$ue4ss/Mods/mods.txt" <<'EOF'
+BPModLoaderMod : 0
+
+; Built-in keybinds, do not move up!
+Keybinds : 0
+EOF
+    echo "$game"
+}
+
+fake_repo="$(make_repo)"
+install="$fake_repo/tools/install.sh"
+out="$work/out.txt"
+
+game="$(make_game)"
+ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+settings="$ue4ss/UE4SS-settings.ini"
+signature="$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
+
+before="$(find "$game" -type f -exec sha256sum {} + | sort)"
+"$install" --game "$game" --dry-run SGInstallTest >"$out"
+check "dry run changes nothing" [ "$before" == "$(find "$game" -type f -exec sha256sum {} + | sort)" ]
+check "dry run lists the signature" contains "$out" "would: install Blueprint-hook signature"
+
+"$install" --game "$game" SGInstallTest >"$out"
+check "library installed" [ -f "$ue4ss/Mods/shared/sgmod/sgmod.lua" ]
+check "other shared libraries kept" [ -d "$ue4ss/Mods/shared/UEHelpers" ]
+check "mod installed" [ -f "$ue4ss/Mods/SGInstallTest/scripts/main.lua" ]
+check "signature installed" cmp -s "$fake_repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua" "$signature"
+check "setting enabled in [Hooks]" contains "$settings" $'HookProcessInternal = 1\nHookProcessLocalScriptFunction = 1'
+check "same key in another section untouched" contains "$settings" "HookProcessLocalScriptFunction = 7"
+check "other sections kept" contains "$settings" "ConsoleEnabled = 1"
+check "mod added above Keybinds" [ "$(grep -n 'SGInstallTest : 1' "$ue4ss/Mods/mods.txt" | cut -d: -f1)" -lt "$(grep -n '^Keybinds' "$ue4ss/Mods/mods.txt" | cut -d: -f1)" ]
+check "no staging files left" no_leftovers "$game"
+
+"$install" --game "$game" SGInstallTest >"$out"
+check "rerun reports up to date" contains "$out" "up to date: $ue4ss/Mods/SGInstallTest"
+check "rerun does not duplicate the mods.txt line" [ "$(grep -c 'SGInstallTest' "$ue4ss/Mods/mods.txt")" -eq 1 ]
+
+echo 'return { key = "F9" }' >"$ue4ss/Mods/SGInstallTest/config.lua"
+echo 'return {}' >"$ue4ss/Mods/SGInstallTest/state.lua"
+echo log >"$ue4ss/Mods/SGInstallTest/SGInstallTest.log"
+touch "$ue4ss/Mods/SGInstallTest/scripts/stale.lua"
+"$install" --game "$game" SGInstallTest >"$out"
+check "config kept" contains "$ue4ss/Mods/SGInstallTest/config.lua" "F9"
+check "state kept" [ -f "$ue4ss/Mods/SGInstallTest/state.lua" ]
+check "log kept" [ -f "$ue4ss/Mods/SGInstallTest/SGInstallTest.log" ]
+check "stale script removed" missing "$ue4ss/Mods/SGInstallTest/scripts/stale.lua"
+
+echo "-- someone else's signature" >"$signature"
+"$install" --game "$game" >"$out"
+check "a different signature is backed up" contains "$(find "$ue4ss/sgmod-backups" -name ProcessLocalScriptFunction.lua | head -n1)" "someone else's signature"
+
+# Key missing from [Hooks] is added there.
+sed -i '/^HookProcessLocalScriptFunction = 1$/d' "$settings"
+"$install" --game "$game" >"$out"
+check "missing key added inside [Hooks]" contains "$settings" $'HookProcessLocalScriptFunction = 1\n\n[Debug]'
+
+# An interrupted copy leaves the installed mod as it was.
+echo "-- new version" >>"$fake_repo/mods/SGInstallTest/scripts/main.lua"
+mkdir -p "$work/bin"
+real_rsync="$(command -v rsync)"
+cat >"$work/bin/rsync" <<EOF
+#!/usr/bin/env bash
+for argument in "\$@"; do [[ "\$argument" == --dry-run ]] && exec "$real_rsync" "\$@"; done
+exit 1
+EOF
+chmod +x "$work/bin/rsync"
+if PATH="$work/bin:$PATH" "$install" --game "$game" SGInstallTest >"$out" 2>&1; then
+    check "interrupted install exits with an error" false
+fi
+check "interrupted install keeps the old mod" [ "$(grep -c 'new version' "$ue4ss/Mods/SGInstallTest/scripts/main.lua")" -eq 0 ]
+check "interrupted install keeps config" contains "$ue4ss/Mods/SGInstallTest/config.lua" "F9"
+check "interrupted install cleans staging" no_leftovers "$game"
+
+# Unknown builds keep settings and signature, and say so.
+game="$(make_game "updated exe")"
+ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+cp "$fake_repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua" "$ue4ss/UE4SS_Signatures/"
+sed -i 's/^HookProcessLocalScriptFunction = 0$/HookProcessLocalScriptFunction = 1/' "$ue4ss/UE4SS-settings.ini"
+"$install" --game "$game" >"$out"
+check "unknown build is reported" contains "$out" "unknown game build"
+check "unknown build mentions the earlier signature" contains "$out" "a signature from an earlier build is installed"
+check "unknown build leaves the setting" contains "$ue4ss/UE4SS-settings.ini" $'HookProcessInternal = 1\nHookProcessLocalScriptFunction = 1'
+
+rm "$ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
+"$install" --game "$game" >"$out"
+check "unknown build without a signature warns about the crash" contains "$out" "which crashes this game"
+
+check "missing mod is an error" bash -c "! '$install' --game '$game' NoSuchMod 2>/dev/null"
+
+echo "$passed passed, $failed failed"
+[[ $failed -eq 0 ]]

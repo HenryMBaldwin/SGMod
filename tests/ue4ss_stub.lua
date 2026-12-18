@@ -63,6 +63,9 @@ function Stub.install()
                 "Tried to register a hook with Lua function '" .. path .. "' but no UFunction with that name was found."
             )
         end
+        if Stub.register_returns_nil then
+            return nil
+        end
         next_hook_id = next_hook_id + 1
         local pre_id, post_id = next_hook_id, next_hook_id + 1000
         local is_native = path:sub(1, 8) == "/Script/"
@@ -143,14 +146,8 @@ function Stub.install()
             end,
         }
     end
-    ModRef = {
-        SetSharedVariable = function(_, name, value)
-            Stub.shared_variables[name] = value
-        end,
-        GetSharedVariable = function(_, name)
-            return Stub.shared_variables[name]
-        end,
-    }
+    Stub.register_returns_nil = false
+    ModRef = Stub.new_mod_ref()
     CancelDelayedAction = function(handle)
         local action = Stub.actions[handle]
         if action and action.active then
@@ -201,6 +198,18 @@ function Stub.active_actions()
         end
     end
     return count
+end
+
+-- A ModRef for one mod's Lua state. Every ModRef shares the process-wide shared variables.
+function Stub.new_mod_ref()
+    return {
+        SetSharedVariable = function(_, name, value)
+            Stub.shared_variables[name] = value
+        end,
+        GetSharedVariable = function(_, name)
+            return Stub.shared_variables[name]
+        end,
+    }
 end
 
 -- Wraps a value the way UE4SS passes hook arguments.

@@ -1,5 +1,6 @@
 --- Key binds by name, such as sg.input.bind("F7", fn, { "ctrl" }).
 
+local arguments = require("sgmod.arguments")
 local report = require("sgmod.report")
 
 local Input = {}
@@ -14,6 +15,7 @@ local MODIFIER_NAMES = {
 ---@class SG.KeyBindHandle
 ---@field key_name string
 ---@field active boolean
+---@field reason string? Always nil: key binds are never refused.
 local KeyBindHandle = {}
 KeyBindHandle.__index = KeyBindHandle
 
@@ -59,6 +61,8 @@ end
 ---@return SG.KeyBindHandle
 function Input.bind(key_name, fn, modifier_names)
     local key = resolve_key(key_name)
+    arguments.check("sg.input.bind", "fn", fn, "function")
+    arguments.check("sg.input.bind", "modifier_names", modifier_names, "table", true)
     local bind = setmetatable({ key_name = key_name, active = true }, KeyBindHandle)
     local protected = report.protect(fn, report.label("input.bind " .. key_name, 2))
     local callback = function()
