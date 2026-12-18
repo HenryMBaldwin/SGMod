@@ -1,7 +1,7 @@
---- Game-thread timers on UE4SS delayed actions, owned by one mod and run under its guard.
+--- Game-thread timers on UE4SS delayed actions. Errors in callbacks are reported and the timer keeps running.
 
-local guard = require("sgmod.guard")
 local log = require("sgmod.log")
+local report = require("sgmod.report")
 
 ---@class SG.Timer
 ---@field handle integer? The UE4SS delayed-action handle.
@@ -26,124 +26,79 @@ function Timer:is_active()
     return not self.cancelled
 end
 
----@class SG.Scheduler
----@field owner SG.Owner
----@field timers table<SG.Timer, true>
-local Scheduler = {}
-Scheduler.__index = Scheduler
-
 local Timers = {}
 
---- Creates a scheduler whose timers are owned by owner and cancelled when it is disabled.
----@param owner SG.Owner
----@return SG.Scheduler
-function Timers.new(owner)
-    local scheduler = setmetatable({ owner = owner, timers = {} }, Scheduler)
-    guard.on_release(function(released_owner)
-        if released_owner == owner then
-            scheduler:cancel_all()
-        end
-    end)
-    return scheduler
+local function check_count(value, minimum, name, function_name)
+    if math.type(value) ~= "integer" or value < minimum then
+        error(string.format("sg.timer.%s: %s must be an integer of at least %d", function_name, name, minimum), 3)
+    end
 end
 
-local function logger_for(owner)
-    return (owner and owner.log) or log.core
-end
-
-local function start(scheduler, schedule, amount, fn, repeats, label)
+local function start(schedule, amount, fn, repeats, label)
     local timer = setmetatable({ cancelled = false }, Timer)
-
-    local function fire()
+    local protected = report.protect(fn, label)
+    timer.handle = schedule(amount, function()
         if timer.cancelled then
             return
         end
         if not repeats then
             timer.cancelled = true
-            scheduler.timers[timer] = nil
         end
-        guard.call(scheduler.owner, label, fn)
-    end
-
-    local ok, handle = pcall(schedule, amount, fire)
-    if not ok then
-        timer.cancelled = true
-        logger_for(scheduler.owner):error("%s: could not schedule: %s", label, tostring(handle))
-        return timer
-    end
-    timer.handle = handle
-    scheduler.timers[timer] = true
+        protected()
+    end)
     return timer
 end
 
-local function frames_available(scheduler, label)
+local function frames_available(label)
     if EngineTickAvailable then
         return true
     end
-    logger_for(scheduler.owner):error("%s: frame timers need the EngineTick hook, which is unavailable", label)
+    log.core:warn("%s: frame timers need the EngineTick hook, which is unavailable; timer not started", label)
     return false
-end
-
-local function inactive_timer()
-    return setmetatable({ cancelled = true }, Timer)
-end
-
---- Calls fn on the game thread every period_ms milliseconds.
----@param period_ms integer
----@param fn fun()
----@return SG.Timer
-function Scheduler:every(period_ms, fn)
-    return start(self, LoopInGameThreadWithDelay, period_ms, fn, true, "every")
 end
 
 --- Calls fn once on the game thread after delay_ms milliseconds.
 ---@param delay_ms integer
 ---@param fn fun()
 ---@return SG.Timer
-function Scheduler:after(delay_ms, fn)
-    return start(self, ExecuteInGameThreadWithDelay, delay_ms, fn, false, "after")
+function Timers.after(delay_ms, fn)
+    check_count(delay_ms, 0, "delay_ms", "after")
+    return start(ExecuteInGameThreadWithDelay, delay_ms, fn, false, report.label("timer.after", 2))
 end
 
---- Calls fn on the game thread every frames frames. Inactive if the EngineTick hook is unavailable.
+--- Calls fn on the game thread every period_ms milliseconds.
+---@param period_ms integer
+---@param fn fun()
+---@return SG.Timer
+function Timers.every(period_ms, fn)
+    check_count(period_ms, 1, "period_ms", "every")
+    return start(LoopInGameThreadWithDelay, period_ms, fn, true, report.label("timer.every", 2))
+end
+
+--- Calls fn once on the game thread after the given number of frames. Inactive without the EngineTick hook.
 ---@param frames integer
 ---@param fn fun()
 ---@return SG.Timer
-function Scheduler:every_frames(frames, fn)
-    if not frames_available(self, "every_frames") then
-        return inactive_timer()
+function Timers.after_frames(frames, fn)
+    check_count(frames, 1, "frames", "after_frames")
+    local label = report.label("timer.after_frames", 2)
+    if not frames_available(label) then
+        return setmetatable({ cancelled = true }, Timer)
     end
-    return start(self, LoopInGameThreadAfterFrames, frames, fn, true, "every_frames")
+    return start(ExecuteInGameThreadAfterFrames, frames, fn, false, label)
 end
 
---- Calls fn once on the game thread after frames frames. Inactive if the EngineTick hook is unavailable.
+--- Calls fn on the game thread every given number of frames. Inactive without the EngineTick hook.
 ---@param frames integer
 ---@param fn fun()
 ---@return SG.Timer
-function Scheduler:after_frames(frames, fn)
-    if not frames_available(self, "after_frames") then
-        return inactive_timer()
+function Timers.every_frames(frames, fn)
+    check_count(frames, 1, "frames", "every_frames")
+    local label = report.label("timer.every_frames", 2)
+    if not frames_available(label) then
+        return setmetatable({ cancelled = true }, Timer)
     end
-    return start(self, ExecuteInGameThreadAfterFrames, frames, fn, false, "after_frames")
-end
-
---- Cancels every active timer this scheduler created.
-function Scheduler:cancel_all()
-    for timer in pairs(self.timers) do
-        timer:cancel()
-    end
-    self.timers = {}
-end
-
---- Number of active timers this scheduler created.
----@return integer
-function Scheduler:count()
-    local active = 0
-    for timer in pairs(self.timers) do
-        if not timer.cancelled then
-            active = active + 1
-        end
-    end
-    return active
+    return start(LoopInGameThreadAfterFrames, frames, fn, true, label)
 end
 
 return Timers

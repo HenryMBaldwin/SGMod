@@ -4,16 +4,9 @@ return {
         function()
             local sgmod = require("sgmod")
             assert(sgmod.VERSION == 1)
-            assert(type(sgmod.run) == "function")
-        end,
-    },
-
-    {
-        "run is not implemented yet",
-        function()
-            local sgmod = require("sgmod")
-            local ok, err = pcall(sgmod.run, {})
-            assert(not ok and tostring(err):match("not implemented"))
+            assert(type(sgmod.mod) == "function")
+            assert(sgmod.timer == require("sgmod.timer"))
+            assert(sgmod.log == require("sgmod.log"))
         end,
     },
 }

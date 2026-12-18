@@ -109,12 +109,9 @@ return {
         "use_as_core routes SDK messages to the mod's logger",
         function()
             local log = require("sgmod.log")
-            local guard = require("sgmod.guard")
             local mod_logger = log.new("MyMod", SGMOD_ROOT .. "/MyMod.log")
             log.use_as_core(mod_logger)
-            guard.call(nil, "label", function()
-                error("boom")
-            end)
+            log.core:error("label: boom")
             local contents = assert(util.read_file(SGMOD_ROOT .. "/MyMod.log"))
             assert(contents:match("ERROR: label"))
         end,

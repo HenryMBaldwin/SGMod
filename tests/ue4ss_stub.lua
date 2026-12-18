@@ -43,6 +43,10 @@ function Stub.install()
     LoopInGameThreadAfterFrames = function(frames, fn)
         return add_action("frames", frames, fn, true, "LoopInGameThreadAfterFrames")
     end
+    Stub.uninstalled = false
+    UninstallCurrentMod = function()
+        Stub.uninstalled = true
+    end
     CancelDelayedAction = function(handle)
         local action = Stub.actions[handle]
         if action and action.active then

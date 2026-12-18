@@ -2,12 +2,17 @@
 
 local Sgmod = {}
 
---- SDK version. Mods state the version they were written for in their definition.
+--- SDK version. A mod that needs newer features can check it.
 Sgmod.VERSION = 1
 
---- Starts a mod from its definition. Not implemented yet.
-function Sgmod.run()
-    error("sgmod.run is not implemented yet", 2)
+Sgmod.log = require("sgmod.log")
+Sgmod.timer = require("sgmod.timer")
+
+--- Returns the calling mod's logger, config and saved state, creating them on first use.
+---@param options (SG.ModOptions|string)? A table of options, or the mod's folder name.
+---@return SG.Mod
+function Sgmod.mod(options)
+    return require("sgmod.mod").get(options)
 end
 
 return Sgmod

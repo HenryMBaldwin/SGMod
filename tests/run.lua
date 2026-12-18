@@ -10,8 +10,8 @@ package.path = table.concat({
 
 local temp_root = os.tmpname()
 os.remove(temp_root)
-os.execute("mkdir -p '" .. temp_root .. "/TestMod'")
-SGMOD_ROOT = temp_root
+os.execute("mkdir -p '" .. temp_root .. "/Mods'")
+SGMOD_ROOT = temp_root .. "/Mods"
 
 local stub = require("ue4ss_stub")
 local real_print = print
@@ -25,7 +25,7 @@ local function reset_sdk()
     stub.install()
 end
 
-local test_files = { "test_sgmod", "test_paths", "test_util", "test_log", "test_guard", "test_timer" }
+local test_files = { "test_sgmod", "test_paths", "test_util", "test_log", "test_report", "test_timer", "test_mod" }
 local passed, failures = 0, {}
 
 for _, file in ipairs(test_files) do

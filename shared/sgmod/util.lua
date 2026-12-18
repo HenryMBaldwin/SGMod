@@ -157,4 +157,80 @@ function Util.merge(base, overrides)
     return merged
 end
 
+--- Loads a Lua file that returns a table, with no access to globals.
+---@param path string
+---@return table? value Nil if the file is missing or invalid.
+---@return string? err Why loading failed, when the file exists.
+function Util.load_table(path)
+    local contents = Util.read_file(path)
+    if not contents then
+        return nil
+    end
+    local chunk, compile_error = load(contents, "@" .. path, "t", {})
+    if not chunk then
+        return nil, compile_error
+    end
+    local ok, value = pcall(chunk)
+    if not ok then
+        return nil, tostring(value)
+    end
+    if type(value) ~= "table" then
+        return nil, path .. " must return a table"
+    end
+    return value
+end
+
+local function is_identifier(text)
+    return type(text) == "string" and text:match("^[%a_][%w_]*$") ~= nil
+end
+
+local function serialize_value(value, indent)
+    local value_type = type(value)
+    if value_type == "string" then
+        return string.format("%q", value)
+    elseif value_type == "number" or value_type == "boolean" or value_type == "nil" then
+        return tostring(value)
+    elseif value_type ~= "table" then
+        error("cannot save a " .. value_type)
+    end
+    local keys = {}
+    for k in pairs(value) do
+        local key_type = type(k)
+        if key_type ~= "string" and key_type ~= "number" then
+            error("cannot save a table key of type " .. key_type)
+        end
+        keys[#keys + 1] = k
+    end
+    table.sort(keys, function(a, b)
+        if type(a) == type(b) then
+            return a < b
+        end
+        return type(a) == "number"
+    end)
+    local inner = indent .. "    "
+    local lines = { "{" }
+    for _, k in ipairs(keys) do
+        local key_text = is_identifier(k) and k or ("[" .. serialize_value(k, inner) .. "]")
+        lines[#lines + 1] = inner .. key_text .. " = " .. serialize_value(value[k], inner) .. ","
+    end
+    lines[#lines + 1] = indent .. "}"
+    return table.concat(lines, "\n")
+end
+
+--- Writes a table of strings, numbers, booleans and nested tables as a Lua file that returns it.
+---@param path string
+---@param value table
+---@return boolean ok
+---@return string? err Why saving failed.
+function Util.save_table(path, value)
+    local ok, text = pcall(serialize_value, value, "")
+    if not ok then
+        return false, tostring(text)
+    end
+    if not Util.write_file(path, "return " .. text .. "\n") then
+        return false, "could not open " .. path
+    end
+    return true
+end
+
 return Util
