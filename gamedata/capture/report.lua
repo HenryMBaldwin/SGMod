@@ -13,7 +13,7 @@ return {
             },
             statue_setup = {
                 count = 2,
-                detail = "Gameplay.Prayer.Matriarch",
+                detail = "Gameplay.Prayer.Dream",
             },
         },
         frames = 1,
