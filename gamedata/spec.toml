@@ -1,7 +1,4 @@
-# What SGMod needs from the game, by name. tools/gen_paths.py finds each one in a UE4SS object dump
-# and writes shared/sgmod/game/generated/paths.lua.
-
-# Class name, as the last part of its path.
+# Names resolved from UE4SS_ObjectDump.txt by tools/gen_paths.py.
 [classes]
 statue_group = "BP_Prayer_Statue_Group_C"
 seed_chest = "BP_SeedChoice_Base_C"
@@ -13,7 +10,6 @@ weapon_asset = "NG_TreeItemAsset"
 class_asset = "NG_ClassAsset"
 text_block = "TextBlock"
 
-# Owning class and function name.
 [functions]
 setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
 generate_loot_list = "BP_SeedChoice_Base_C:GenerateLootList"
@@ -22,24 +18,12 @@ get_equipped_items = "NG_PlayerState:GetEquippedItems"
 get_random_item = "NG_ItemBlueprintFunctionLibrary:GetRandomItem"
 get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
 
-# Object name, as the last part of its path.
 [objects]
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"
 
-# Map names as the world reports them; copied through unchanged.
 [maps]
 startup = "L_Startup"
 hub = "L_Hub"
 tutorial = "L_Tutorial"
 transition = "L_Transition"
 run = "L_MasterLevel"
-
-# Display names and UI assets for the prayer tags in DefaultGameplayTags.ini.
-[deities]
-matriarch = { tag = "Matriarch", name = "Weeping Matriarch", symbol = "UI_HousesSymbol_Matriarch_01", blessing_icon = "UI_Blessings_Icon_Matriarch_02" }
-tree = { tag = "Tree", name = "Magnolia", symbol = "UI_HousesSymbol_Tree_01", blessing_icon = "UI_Blessings_Icon_Tree_02" }
-dream = { tag = "Dream", name = "Dream Thing", symbol = "UI_HousesSymbol_Dream_01", blessing_icon = "UI_Blessings_Icon_Dream_02" }
-heretic = { tag = "Heretic", name = "Heretic", symbol = "UI_HousesSymbol_Heretic_01", blessing_icon = "UI_Blessings_Icon_Heretic_02" }
-reflection = { tag = "Reflection", name = "Reflection", symbol = "UI_HousesSymbol_Reflection_01", blessing_icon = "UI_Blessings_Icon_Mirror_02" }
-keeper = { tag = "Keeper", name = "Keeper of Eyes", symbol = "UI_HousesSymbol_Keeper_01" }
-sael = { tag = "Sael", name = "Sael", symbol = "saelicon" }

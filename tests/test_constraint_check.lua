@@ -288,7 +288,7 @@ return {
             stub.advance_ms(2000)
             stub.press(Key.F8)
             local line = status_line(stub, "deities")
-            assert(line:match("PASS.*all tags known, all icons load; blessings: matriarch 0"), line)
+            assert(line:match("PASS.*all tags known, all icons load; blessings: dream 0"), line)
         end,
     },
 

@@ -43,7 +43,7 @@ return {
                 ids[#ids + 1] = deity.id
                 assert(deity.tag:match("^Gameplay%.Prayer%.%u") and deity.symbol:match("^/Game/Textures/UI/Deities/"))
             end
-            assert(table.concat(ids, ",") == "matriarch,tree,dream,heretic,reflection,keeper,sael")
+            assert(table.concat(ids, ",") == "dream,heretic,keeper,matriarch,reflection,sael,tree")
 
             local magnolia = deities.by_id("tree")
             assert(magnolia.name == "Magnolia" and magnolia.tag == "Gameplay.Prayer.Tree")
@@ -61,7 +61,7 @@ return {
             local deities = require("sgmod").content.deities
             local all = deities.all()
             all[1] = nil
-            assert(#deities.all() == 7 and deities.all()[1].id == "matriarch")
+            assert(#deities.all() == 7 and deities.all()[1].id == "dream")
         end,
     },
 

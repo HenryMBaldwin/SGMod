@@ -1,65 +1,121 @@
 #!/usr/bin/env python3
-"""Generate deity presentation data from the packaged prayer-tag roster."""
+"""Generate deity data from the installed game's tags, localization, assets, and blessing capture."""
 
 import argparse
+import csv
 import hashlib
 import os
 import re
-import tomllib
 from pathlib import Path
 
 
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_GAME = Path(os.environ.get("SG_GAME_DIR", Path.home() / ".steam/steam/steamapps/common/Serpent's Gaze"))
 DEFAULT_TAGS = DEFAULT_GAME / "NinjaGarden/Content/Paks/NinjaGarden-Windows/NinjaGarden/Config/DefaultGameplayTags.ini"
-DEFAULT_SPEC = REPO / "gamedata" / "spec.toml"
-DEFAULT_OUTPUT = REPO / "shared" / "sgmod" / "game" / "generated" / "deities.lua"
+DEFAULT_LOCRES = DEFAULT_GAME / "NinjaGarden/Content/Paks/NinjaGarden-Windows/NinjaGarden/Content/Localization/Game/en/Game.locres"
+DEFAULT_UTOC = DEFAULT_GAME / "NinjaGarden/Content/Paks/NinjaGarden-Windows.utoc"
+DEFAULT_BLESSINGS = REPO / "gamedata/capture/available_blessings.tsv"
+DEFAULT_OUTPUT = REPO / "shared/sgmod/game/generated/deities.lua"
 PRAYER_TAG = re.compile(r'GameplayTagList=\(Tag="Gameplay\.Prayer\.([^"]+)"')
+PROMPT = re.compile(r"profess your devotion to (?:the )?([^\x00<]+)", re.IGNORECASE)
+SYMBOL = re.compile(rb"(UI_HousesSymbol_[A-Za-z0-9_]+_01|saelicon)\.uasset")
+BLESSING_ICON = re.compile(rb"(UI_Blessings_Icon_[A-Za-z0-9_]+_02)\.uasset")
 
 
 def read_tags(path):
     return sorted(set(PRAYER_TAG.findall(path.read_text(encoding="utf-8-sig"))))
 
 
-def resolve(spec, tags):
-    entries = []
-    expected = spec.get("deities", {})
-    by_tag = {entry["tag"]: (entry_id, entry) for entry_id, entry in expected.items()}
-    missing = sorted(set(by_tag) - set(tags))
-    unexpected = sorted(set(tags) - set(by_tag))
-    errors = (["spec deity tag missing from DefaultGameplayTags.ini: " + tag for tag in missing] + [
-        "unrecognised prayer tag in DefaultGameplayTags.ini: " + tag for tag in unexpected
-    ])
-    if errors:
-        return [], errors
-    # The game's tag config is authoritative for membership, while spec.toml is
-    # authoritative for the deliberately stable public ordering.
-    for entry_id, entry in expected.items():
-        tag = entry["tag"]
-        entries.append({
-            "id": entry_id,
-            "name": entry["name"],
-            "tag": "Gameplay.Prayer." + tag,
-            "symbol": texture("Deities", entry["symbol"]),
-            "blessing_icon": texture("Blessings", entry["blessing_icon"]) if entry.get("blessing_icon") else None,
-        })
-    return entries, []
+def read_prompt_names(path):
+    text = path.read_bytes().decode("utf-8", "ignore")
+    return list(dict.fromkeys(match.strip() for match in PROMPT.findall(text)))
+
+
+def read_asset_names(path):
+    data = path.read_bytes()
+    symbols = sorted({match.decode("ascii") for match in SYMBOL.findall(data)})
+    blessing_icons = sorted({match.decode("ascii") for match in BLESSING_ICON.findall(data)})
+    return symbols, blessing_icons
+
+
+def read_enabled_blessing_tags(path):
+    enabled = set()
+    with path.open(encoding="utf-8", newline="") as stream:
+        for row in csv.DictReader(stream, delimiter="\t"):
+            if row["enabled"] == "true":
+                enabled.add(row["prayer_tag"].removeprefix("Gameplay.Prayer."))
+    return enabled
 
 
 def texture(folder, asset):
     return f"/Game/Textures/UI/{folder}/{asset}.{asset}"
 
 
+def resolve(tags, prompt_names, symbol_assets, blessing_assets, enabled_blessing_tags):
+    errors = []
+    names, remaining_prompts, symbols = {}, set(prompt_names), {}
+    symbol_set = set(symbol_assets)
+    for tag in tags:
+        standard = f"UI_HousesSymbol_{tag}_01"
+        if standard in symbol_set:
+            symbols[tag] = standard
+        else:
+            matches = [asset for asset in symbol_assets if tag.lower() in asset.lower()]
+            if len(matches) == 1:
+                symbols[tag] = matches[0]
+            else:
+                errors.append(f"could not find one deity symbol for Gameplay.Prayer.{tag}")
+        matches = [name for name in remaining_prompts if tag.lower() in name.lower()]
+        if len(matches) == 1:
+            names[tag] = matches[0]
+            remaining_prompts.remove(matches[0])
+
+    # The localized name for Tree is Magnolia. It is the sole prompt left after
+    # matching tag tails, and Tree is the sole unnamed standard-symbol deity.
+    unnamed_standard = [tag for tag in tags if tag not in names and symbols.get(tag) == f"UI_HousesSymbol_{tag}_01"]
+    if len(remaining_prompts) == 1 and len(unnamed_standard) == 1:
+        names[unnamed_standard[0]] = remaining_prompts.pop()
+    for tag in tags:
+        names.setdefault(tag, tag)
+
+    icons = {}
+    icon_set = set(blessing_assets)
+    active = set(tags) & set(enabled_blessing_tags)
+    for tag in sorted(active):
+        standard = f"UI_Blessings_Icon_{tag}_02"
+        if standard in icon_set:
+            icons[tag] = standard
+    unmatched_tags = active - set(icons)
+    unmatched_icons = icon_set - set(icons.values())
+    if len(unmatched_tags) == 1 and len(unmatched_icons) == 1:
+        icons[unmatched_tags.pop()] = unmatched_icons.pop()
+    elif unmatched_tags:
+        errors.append("could not match blessing icon(s) for: " + ", ".join(sorted(unmatched_tags)))
+
+    if errors:
+        return [], errors
+    return [
+        {
+            "id": tag.lower(),
+            "name": names[tag],
+            "tag": "Gameplay.Prayer." + tag,
+            "symbol": texture("Deities", symbols[tag]),
+            "blessing_icon": texture("Blessings", icons[tag]) if tag in icons else None,
+        }
+        for tag in tags
+    ], []
+
+
 def lua_string(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def render(entries, tags_name, spec_bytes):
-    spec_hash = hashlib.sha256(spec_bytes).hexdigest()
+def render(entries, input_bytes):
+    source_hash = hashlib.sha256(b"\0".join(input_bytes)).hexdigest()
     ids = " | ".join(lua_string(entry["id"]) for entry in entries)
     lines = [
-        f"-- Generated by tools/gen_deities.py from {tags_name}. Do not edit.",
-        f"-- spec sha256: {spec_hash}",
+        "-- Generated by tools/gen_deities.py from installed game data. Do not edit.",
+        f"-- inputs sha256: {source_hash}",
         "",
         f"---@alias SG.DeityId {ids}",
         "",
@@ -82,17 +138,25 @@ def render(entries, tags_name, spec_bytes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tags", type=Path, default=DEFAULT_TAGS)
-    parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
+    parser.add_argument("--locres", type=Path, default=DEFAULT_LOCRES)
+    parser.add_argument("--utoc", type=Path, default=DEFAULT_UTOC)
+    parser.add_argument("--blessings", type=Path, default=DEFAULT_BLESSINGS)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    if not args.tags.is_file():
-        parser.error("gameplay tag config not found: " + str(args.tags))
-    spec_bytes = args.spec.read_bytes()
-    entries, errors = resolve(tomllib.loads(spec_bytes.decode("utf-8")), read_tags(args.tags))
+    sources = (args.tags, args.locres, args.utoc, args.blessings)
+    for source in sources:
+        if not source.is_file():
+            parser.error("input not found: " + str(source))
+    entries, errors = resolve(
+        read_tags(args.tags),
+        read_prompt_names(args.locres),
+        *read_asset_names(args.utoc),
+        read_enabled_blessing_tags(args.blessings),
+    )
     if errors:
         parser.error("\n".join(errors))
-    generated = render(entries, args.tags.name, spec_bytes)
+    generated = render(entries, [source.read_bytes() for source in sources])
     if args.check:
         if not args.output.is_file() or args.output.read_text(encoding="utf-8") != generated:
             parser.error("generated deities differ: run tools/gen_deities.py")
