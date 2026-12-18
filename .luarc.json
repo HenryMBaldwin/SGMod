@@ -1,12 +1,16 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "Lua 5.4",
-  "runtime.path": ["SGMod/scripts/?.lua", "tests/?.lua"],
+  "runtime.path": ["shared/?.lua", "shared/?/?.lua", "tests/?.lua"],
   "workspace.library": [],
   "workspace.checkThirdParty": false,
   "diagnostics.globals": [
     "EngineTickAvailable",
+    "ExecuteInGameThreadWithDelay",
     "LoopInGameThreadWithDelay",
+    "ExecuteInGameThreadAfterFrames",
+    "LoopInGameThreadAfterFrames",
+    "CancelDelayedAction",
     "SGMOD_ROOT"
   ]
 }

@@ -1,0 +1,28 @@
+--- File locations for a mod, relative to Binaries/Win64, which is UE4SS's working directory.
+
+local Paths = {}
+
+-- Tests set SGMOD_ROOT to a temporary directory.
+--- The UE4SS Mods folder.
+Paths.mods_directory = rawget(_G, "SGMOD_ROOT") or "ue4ss/Mods"
+
+---@class SG.ModPaths
+---@field root string The mod's folder.
+---@field log string The mod's log file.
+---@field config string The mod's user config file.
+---@field state string The mod's saved state file.
+
+--- Paths for the mod in the folder named mod_id.
+---@param mod_id string The mod's folder name under Mods.
+---@return SG.ModPaths
+function Paths.for_mod(mod_id)
+    local root = Paths.mods_directory .. "/" .. mod_id
+    return {
+        root = root,
+        log = root .. "/" .. mod_id .. ".log",
+        config = root .. "/config.lua",
+        state = root .. "/state.lua",
+    }
+end
+
+return Paths

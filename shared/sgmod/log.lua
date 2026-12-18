@@ -1,13 +1,12 @@
---- Named loggers that write each line to the UE4SS console and to logs/<name>.log.
+--- Named loggers that write each line to the UE4SS console and, when given a file, to that file.
 
-local paths = require("sgmod.paths")
 local util = require("sgmod.util")
 
 ---@alias SG.LogLevel "debug"|"info"|"warn"|"error"
 
 ---@class SG.Logger
 ---@field name string
----@field file string
+---@field file string? Console only when nil.
 ---@field level SG.LogLevel? Overrides the default level when set.
 local Logger = {}
 Logger.__index = Logger
@@ -32,13 +31,22 @@ function Log.set_default_level(level)
     return true
 end
 
---- Creates a logger and truncates its log file.
----@param name string Shown in each line and used as the file name.
+--- Creates a logger. A given file is truncated.
+---@param name string Shown in each line.
+---@param file string? Path of the log file. Nil logs to the console only.
 ---@return SG.Logger
-function Log.new(name)
-    local logger = setmetatable({ name = name, file = paths.logs .. "/" .. name .. ".log" }, Logger)
-    util.write_file(logger.file, "")
+function Log.new(name, file)
+    local logger = setmetatable({ name = name, file = file }, Logger)
+    if file then
+        util.write_file(file, "")
+    end
     return logger
+end
+
+--- Makes logger the SDK's own logger, so SDK messages land in the mod's log.
+---@param logger SG.Logger
+function Log.use_as_core(logger)
+    Log.core = logger
 end
 
 --- Sets this logger's level. Pass nil to follow the default level again.
@@ -69,7 +77,9 @@ function Logger:write(level, format, ...)
     local line = string.format("[%s] %s%s", self.name, prefix, message)
     pcall(print, line .. "\n")
     -- print() is unreliable inside native hook callbacks, so the file is the record.
-    pcall(util.append_file, self.file, os.date("%H:%M:%S ") .. line .. "\n")
+    if self.file then
+        pcall(util.append_file, self.file, os.date("%H:%M:%S ") .. line .. "\n")
+    end
 end
 
 --- Writes a debug line. Hidden at the default level.
@@ -100,7 +110,7 @@ function Logger:error(format, ...)
     self:write("error", format, ...)
 end
 
---- The SDK's own logger, writing to logs/SGMod.log.
-Log.core = Log.new("SGMod")
+--- The SDK's own logger. Console only until a mod calls use_as_core.
+Log.core = Log.new("sgmod")
 
 return Log

@@ -5,12 +5,12 @@ return {
         "writes to console and file",
         function(stub)
             local log = require("sgmod.log")
-            local logger = log.new("T")
+            local logger = log.new("T", SGMOD_ROOT .. "/T.log")
             logger:info("hello %d", 1)
             logger:warn("careful")
             assert(stub.printed[#stub.printed - 1] == "[T] hello 1\n")
             assert(stub.printed[#stub.printed] == "[T] WARN: careful\n")
-            local contents = assert(util.read_file(SGMOD_ROOT .. "/logs/T.log"))
+            local contents = assert(util.read_file(SGMOD_ROOT .. "/T.log"))
             assert(contents:match("%[T%] hello 1") and contents:match("WARN: careful"))
         end,
     },
@@ -19,9 +19,9 @@ return {
         "new truncates the file",
         function()
             local log = require("sgmod.log")
-            log.new("T2"):info("one")
-            log.new("T2"):info("two")
-            local contents = assert(util.read_file(SGMOD_ROOT .. "/logs/T2.log"))
+            log.new("T2", SGMOD_ROOT .. "/T2.log"):info("one")
+            log.new("T2", SGMOD_ROOT .. "/T2.log"):info("two")
+            local contents = assert(util.read_file(SGMOD_ROOT .. "/T2.log"))
             assert(not contents:match("one") and contents:match("two"))
         end,
     },
@@ -91,6 +91,32 @@ return {
             ---@diagnostic disable-next-line: param-type-mismatch
             assert(not log.set_default_level("loud"))
             assert(log.default_level == "info")
+        end,
+    },
+
+    {
+        "a logger without a file writes to the console only",
+        function(stub)
+            local log = require("sgmod.log")
+            local logger = log.new("ConsoleOnly")
+            logger:info("hello")
+            assert(stub.printed[#stub.printed] == "[ConsoleOnly] hello\n")
+            assert(util.read_file(SGMOD_ROOT .. "/ConsoleOnly.log") == nil)
+        end,
+    },
+
+    {
+        "use_as_core routes SDK messages to the mod's logger",
+        function()
+            local log = require("sgmod.log")
+            local guard = require("sgmod.guard")
+            local mod_logger = log.new("MyMod", SGMOD_ROOT .. "/MyMod.log")
+            log.use_as_core(mod_logger)
+            guard.call(nil, "label", function()
+                error("boom")
+            end)
+            local contents = assert(util.read_file(SGMOD_ROOT .. "/MyMod.log"))
+            assert(contents:match("ERROR: label"))
         end,
     },
 }

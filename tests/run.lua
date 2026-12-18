@@ -1,10 +1,16 @@
 -- Usage: lua tests/run.lua  (from the repo root)
 local repo = arg and arg[0] and arg[0]:match("^(.*)/tests/run%.lua$") or "."
-package.path = repo .. "/SGMod/scripts/?.lua;" .. repo .. "/tests/?.lua;" .. package.path
+
+-- The same shared search paths UE4SS gives every mod, so require("sgmod") resolves as it does in-game.
+package.path = table.concat({
+    repo .. "/shared/?.lua",
+    repo .. "/shared/?/?.lua",
+    repo .. "/tests/?.lua",
+}, ";")
 
 local temp_root = os.tmpname()
 os.remove(temp_root)
-os.execute("mkdir -p '" .. temp_root .. "/logs' '" .. temp_root .. "/mods'")
+os.execute("mkdir -p '" .. temp_root .. "/TestMod'")
 SGMOD_ROOT = temp_root
 
 local stub = require("ue4ss_stub")
@@ -19,7 +25,7 @@ local function reset_sdk()
     stub.install()
 end
 
-local test_files = { "test_util", "test_log", "test_guard", "test_tick" }
+local test_files = { "test_sgmod", "test_paths", "test_util", "test_log", "test_guard", "test_timer" }
 local passed, failures = 0, {}
 
 for _, file in ipairs(test_files) do
