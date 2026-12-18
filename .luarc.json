@@ -26,6 +26,8 @@
     "GetCurrentThreadId",
     "GetGameThreadId",
     "FName",
+    "IsInGameThread",
+    "ExecuteInGameThread",
     "SGMOD_ROOT"
   ]
 }

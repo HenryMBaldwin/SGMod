@@ -118,11 +118,23 @@ function Stub.install()
         Stub.construct_listeners[#Stub.construct_listeners + 1] = { class_path = class_path, fn = fn, active = true }
     end
     Stub.current_thread = 1
+    Stub.key_bind_thread = 2
     GetCurrentThreadId = function()
         return Stub.current_thread
     end
     GetGameThreadId = function()
         return 1
+    end
+    IsInGameThread = function()
+        return Stub.current_thread == 1
+    end
+    Stub.game_thread_calls = 0
+    ExecuteInGameThread = function(fn)
+        Stub.game_thread_calls = Stub.game_thread_calls + 1
+        local previous = Stub.current_thread
+        Stub.current_thread = 1
+        fn()
+        Stub.current_thread = previous
     end
     FName = function(text)
         return {
@@ -242,7 +254,10 @@ function Stub.press(key, modifiers)
                 matches = matches and bind.modifiers[i] == modifier
             end
             if matches then
+                local previous = Stub.current_thread
+                Stub.current_thread = Stub.key_bind_thread
                 bind.fn()
+                Stub.current_thread = previous
             end
         end
     end

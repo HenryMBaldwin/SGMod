@@ -29,7 +29,8 @@ local ORDER = {
     "find_then_load",
     "print_in_hook",
     "call_on_blueprint",
-    "key_bind_thread",
+    "raw_key_bind_thread",
+    "input_bind_thread",
     "timer_thread",
     "cursor",
 }
@@ -42,7 +43,8 @@ local checks = {
     find_then_load = { status = "WAITING", hint = "runs a few seconds after loading" },
     print_in_hook = { status = "MANUAL", hint = "after a seed chest, look for the marker in the UE4SS console" },
     call_on_blueprint = { status = "WAITING", hint = "enter a room with prayer statues" },
-    key_bind_thread = { status = "WAITING", hint = "press " .. config.report_key },
+    raw_key_bind_thread = { status = "WAITING", hint = "press " .. config.report_key },
+    input_bind_thread = { status = "WAITING", hint = "press " .. config.report_key },
     timer_thread = { status = "WAITING", hint = "runs a few seconds after loading" },
     cursor = { status = "MANUAL", hint = "mid-run, confirm the mouse cursor is hidden" },
 }
@@ -68,14 +70,8 @@ local function tag_name(tag)
     return ok and name or nil
 end
 
-local function same_thread()
-    local ok, current, game = pcall(function()
-        return GetCurrentThreadId(), GetGameThreadId()
-    end)
-    if not ok then
-        return nil, "thread id functions unavailable"
-    end
-    return current == game, string.format("current %s, game %s", tostring(current), tostring(game))
+local function thread_detail()
+    return IsInGameThread() and "on the game thread" or "off the game thread"
 end
 
 sg.hooks.native(GET_RANDOM_ITEM, {
@@ -117,7 +113,7 @@ sg.on_construct(STATUE_GROUP_CLASS, function(group)
 end)
 
 local setup_hook = sg.hooks.blueprint(SETUP_STATUE, {
-    after = function(context, statue_param)
+    after = function(context)
         counts.setups = counts.setups + 1
         local group = context:get()
 
@@ -134,13 +130,13 @@ local setup_hook = sg.hooks.blueprint(SETUP_STATUE, {
             return
         end
         local override = tag_name(group.OverrideTag_Statue1)
-        local statue_tag = tag_name(statue_param:get().PrayerTag)
+        local statue_tag = tag_name(group.Statue1.PrayerTag)
         if override ~= config.construct_write_tag then
             set("construct_write", "FAIL", "OverrideTag_Statue1 was " .. tostring(override) .. " at SetupStatue")
         elseif statue_tag == config.construct_write_tag then
-            set("construct_write", "PASS", "override survived and a statue received " .. statue_tag)
+            set("construct_write", "PASS", "override survived and Statue1 received " .. statue_tag)
         elseif checks.construct_write.status ~= "PASS" then
-            set("construct_write", "WAITING", "override survived; statue got " .. tostring(statue_tag) .. " so far")
+            set("construct_write", "WAITING", "override survived; Statue1 has " .. tostring(statue_tag) .. " so far")
         end
     end,
 })
@@ -160,12 +156,7 @@ sg.timer.after(5000, function()
         set("find_then_load", "PASS", "not found before LoadAsset, found after")
     end
 
-    local is_game_thread, detail = same_thread()
-    if is_game_thread == nil then
-        set("timer_thread", "FAIL", detail)
-    else
-        set("timer_thread", is_game_thread and "PASS" or "FAIL", detail)
-    end
+    set("timer_thread", IsInGameThread() and "PASS" or "FAIL", thread_detail())
 end)
 
 local function report(reason)
@@ -184,13 +175,12 @@ local function report(reason)
     end
 end
 
+RegisterKeyBind(Key[config.report_key:upper()], function()
+    set("raw_key_bind_thread", "INFO", "UE4SS runs key binds " .. thread_detail())
+end)
+
 sg.input.bind(config.report_key, function()
-    local is_game_thread, detail = same_thread()
-    if is_game_thread == nil then
-        set("key_bind_thread", "FAIL", detail)
-    else
-        set("key_bind_thread", is_game_thread and "PASS" or "FAIL", detail)
-    end
+    set("input_bind_thread", IsInGameThread() and "PASS" or "FAIL", "sg.input.bind ran " .. thread_detail())
     report(config.report_key)
 end)
 

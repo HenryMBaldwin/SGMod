@@ -13,6 +13,20 @@ return {
     },
 
     {
+        "input.bind calls fn on the game thread",
+        function(stub)
+            local input = require("sgmod.input")
+            local on_game_thread
+            input.bind("F7", function()
+                on_game_thread = IsInGameThread()
+            end)
+            stub.press(Key.F7)
+            assert(on_game_thread == true)
+            assert(stub.game_thread_calls == 1)
+        end,
+    },
+
+    {
         "input.bind maps modifier names",
         function(stub)
             local input = require("sgmod.input")

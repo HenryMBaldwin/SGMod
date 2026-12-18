@@ -51,7 +51,8 @@ local function resolve_modifiers(modifier_names)
     return modifiers
 end
 
---- Calls fn when the key is pressed while the game or the UE4SS console has focus.
+--- Calls fn on the game thread when the key is pressed while the game or the UE4SS console has focus.
+--- UE4SS runs key binds on its own thread, so fn runs up to a frame after the press.
 ---@param key_name string A name from UE4SS's Key table, such as "F7" or "A". Case does not matter.
 ---@param fn fun()
 ---@param modifier_names string[]? Any of "ctrl", "shift", "alt".
@@ -61,8 +62,13 @@ function Input.bind(key_name, fn, modifier_names)
     local bind = setmetatable({ key_name = key_name, active = true }, KeyBindHandle)
     local protected = report.protect(fn, report.label("input.bind " .. key_name, 2))
     local callback = function()
-        if bind.active then
+        if not bind.active then
+            return
+        end
+        if IsInGameThread() then
             protected()
+        else
+            ExecuteInGameThread(protected)
         end
     end
     if modifier_names and #modifier_names > 0 then

@@ -45,14 +45,15 @@ end
 local function enter_statue_room(stub, game_honors_override)
     local group = stub.object("BP_Prayer_Statue_Group_C_0", "BP_Prayer_Statue_Group_C", {
         OverrideTag_Statue1 = tag("None"),
+        Statue1 = { PrayerTag = tag("None") },
     })
     function group:K2_GetActorLocation()
         return { X = 0, Y = 0, Z = 0 }
     end
     stub.construct(STATUE_GROUP_CLASS, group)
     local chosen = game_honors_override and group.OverrideTag_Statue1.TagName:ToString() or "Gameplay.Prayer.Tree"
-    local statue = { PrayerTag = tag(chosen) }
-    stub.call_hook(SETUP_STATUE, nil, stub.param(group), stub.param(statue))
+    group.Statue1.PrayerTag = tag(chosen)
+    stub.call_hook(SETUP_STATUE, nil, stub.param(group), stub.param({}))
 end
 
 return {
@@ -72,13 +73,14 @@ return {
                 "construct_write",
                 "find_then_load",
                 "call_on_blueprint",
-                "key_bind_thread",
+                "input_bind_thread",
                 "timer_thread",
             }) do
                 local line = status_line(stub, check_name)
                 assert(line and line:match("PASS"), check_name .. ": " .. tostring(line))
             end
             assert(status_line(stub, "cursor"):match("MANUAL"))
+            assert(status_line(stub, "raw_key_bind_thread"):match("INFO.*off the game thread"))
             local marker = false
             for _, line in ipairs(stub.printed) do
                 marker = marker or line:match("print%(%) from inside the GetRandomItem hook") ~= nil
@@ -88,12 +90,12 @@ return {
     },
 
     {
-        "a key bind off the game thread fails its check",
+        "sg.input.bind runs on the game thread even when UE4SS key binds do not",
         function(stub)
             load_mod(stub)
-            stub.current_thread = 2
             stub.press(Key.F8)
-            assert(status_line(stub, "key_bind_thread"):match("FAIL"))
+            assert(stub.game_thread_calls > 0)
+            assert(status_line(stub, "input_bind_thread"):match("PASS"))
         end,
     },
 
@@ -103,7 +105,7 @@ return {
             load_mod(stub)
             enter_statue_room(stub, false)
             stub.press(Key.F8)
-            assert(status_line(stub, "construct_write"):match("WAITING.*statue got Gameplay%.Prayer%.Tree"))
+            assert(status_line(stub, "construct_write"):match("WAITING.*Statue1 has Gameplay%.Prayer%.Tree"))
         end,
     },
 
