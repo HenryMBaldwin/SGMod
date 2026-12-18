@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- Spawns a seed chest in front of the player in each run's first room. F5 kills all enemies, F6 toggles HellaStrong.
+-- Spawns a seed chest in front of the player in each run's first room. F5 sets Strength to 999, F6 toggles god mode.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -264,27 +264,46 @@ sg.events.on("level_shown", function()
     end
 end)
 
-local function cheat(name)
+-- Strength the strength key sets.
+local CHEAT_STRENGTH = 999
+
+local function set_attribute(set_name, name, value)
     local ok, err = pcall(function()
-        local cheats = sg.player.controller().CheatManager
-        if not util.valid(cheats) then
-            error("the controller has no cheat manager")
-        end
-        cheats[name](cheats)
+        local attribute = sg.player.state()[set_name][name]
+        attribute.BaseValue = value
+        attribute.CurrentValue = value
     end)
-    if ok then
-        mod.log:info("cheat %s", name)
-    else
-        mod.log:error("cheat %s failed: %s", name, tostring(err))
-    end
+    return ok, err
 end
 
 sg.input.bind(mod.config.kill_key, function()
-    cheat("KillAllEnemies")
+    local ok, err = set_attribute("PlayerAttributeSet", "Strength", CHEAT_STRENGTH)
+    mod.log:info(
+        "set Strength: %s; Strength now %s",
+        ok and "ok" or tostring(err),
+        tostring(attribute(sg.player.state(), "PlayerAttributeSet", "Strength"))
+    )
 end)
 
+local god_mode
 sg.input.bind(mod.config.strong_key, function()
-    cheat("HellaStrong")
+    if god_mode then
+        god_mode:remove()
+        god_mode = nil
+        mod.log:info("god mode off")
+        return
+    end
+    god_mode = sg.timer.every_frames(1, function()
+        local maximum = attribute(sg.player.state(), "SharedAttributeSet", "MaxHealth")
+        if maximum then
+            set_attribute("SharedAttributeSet", "Health", maximum)
+        end
+    end)
+    mod.log:info(
+        "god mode on; Health %s of %s",
+        tostring(attribute(sg.player.state(), "SharedAttributeSet", "Health")),
+        tostring(attribute(sg.player.state(), "SharedAttributeSet", "MaxHealth"))
+    )
 end)
 
 sg.input.bind(mod.config.report_key, function()
