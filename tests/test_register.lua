@@ -222,4 +222,35 @@ return {
             assert(not ok2 and tostring(err2):match("item must come from sg.register.clone"), err2)
         end,
     },
+
+    {
+        "a reloaded mod reuses its clone and registers it again after unload removed it",
+        function(stub)
+            local constructed = allow_construction(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
+            local item = sg.register.clone(source, { id = "Reloaded" })
+            assert(sg.register.item(item))
+            local tag = item.tag
+            local object = item.object
+            stub.unload()
+            assert(entries[tag] == nil)
+
+            for module_name in pairs(package.loaded) do
+                if module_name:match("^sgmod") then
+                    package.loaded[module_name] = nil
+                end
+            end
+            ModRef = stub.new_mod_ref()
+            sg = require("sgmod")
+            local again = sg.register.clone(source, { id = "Reloaded" })
+            local ok, err = sg.register.item(again)
+            assert(ok, err)
+            assert(again.object == object and #constructed == 1)
+            assert(again.tag == tag and entries[tag] == object)
+            assert(container_names(object) == tag)
+        end,
+    },
 }

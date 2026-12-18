@@ -74,6 +74,20 @@ local function expose(stub, objects, options)
     return library
 end
 
+-- An NG_AssetManager whose ItemMap holds the given items, keyed by tag name.
+local function item_pool(stub, objects)
+    local item_map = {}
+    function item_map:Find(key)
+        for _, object in ipairs(objects) do
+            if object.ItemTag and object.ItemTag.TagName:ToString() == key.TagName:ToString() then
+                return object
+            end
+        end
+        return nil
+    end
+    stub.instances.NG_AssetManager = { stub.object("NG_AssetManager_0", "NG_AssetManager", { ItemMap = item_map }) }
+end
+
 local function add_player(stub, equipped)
     local state = stub.object("BP_PlayerState_C_0", "BP_PlayerState_C")
     function state:GetEquippedItems()
@@ -119,6 +133,7 @@ return {
             local items = require("sgmod").content.items
             local objects = list_of(sample_items(stub))
             local library = expose(stub, objects)
+            item_pool(stub, objects)
             add_player(stub)
             assert(items.ready() and library.calls == 1)
             stub.advance_frames(1)
@@ -134,6 +149,27 @@ return {
             local entry = items.get("seed", "Late")
             assert(entry and entry.name == "Late Seed" and items.from_object(late) == entry)
             assert(#items.all() == 6 and library.calls == 3)
+        end,
+    },
+
+    {
+        "an item another mod registered leaves the catalog once it leaves the game's item pool",
+        function(stub)
+            local items = require("sgmod").content.items
+            local objects = list_of(sample_items(stub))
+            expose(stub, objects)
+            item_pool(stub, objects)
+            add_player(stub)
+            assert(items.ready())
+            local late = stub.object("Seed_Late", "NG_ItemAsset", { ItemTag = { TagName = FName("Item.Seed.Late") } })
+            objects[#objects + 1] = late
+            stub.advance_frames(1)
+            assert(items.get("seed", "Late"))
+            table.remove(objects)
+            assert(items.get("seed", "Late") == nil and items.from_object(late) == nil)
+            stub.advance_frames(1)
+            assert(#items.all() == 5 and #items.of_kind("seed") == 1)
+            assert(items.get("seed", "KillHeal"), "base game items are never checked against the pool")
         end,
     },
 

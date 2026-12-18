@@ -1,6 +1,36 @@
 return {
     blessing_entries = 6,
     catalog = true,
+    checks = {
+        construct_write = {
+            detail = "Statue1 received Gameplay.Prayer.Matriarch",
+            pass = true,
+        },
+        deities = {
+            detail = "unknown deity tags: 0; icons that did not load: none",
+            pass = true,
+        },
+        equipped_in_catalog = {
+            detail = "3 of 3 equipped items in the catalog",
+            pass = true,
+        },
+        find_then_load = {
+            detail = "not found before LoadAsset, found after",
+            pass = true,
+        },
+        game_paths = {
+            detail = "all 20 paths resolve",
+            pass = true,
+        },
+        native_hook = {
+            detail = "3 GetRandomItem calls",
+            pass = true,
+        },
+        timer_thread = {
+            detail = "on the game thread",
+            pass = true,
+        },
+    },
     fixture_status = "pass",
     fixtures = {
         events = {
@@ -13,7 +43,7 @@ return {
             },
             statue_setup = {
                 count = 2,
-                detail = "Gameplay.Prayer.Dream",
+                detail = "Gameplay.Prayer.Tree",
             },
         },
         frames = 1,

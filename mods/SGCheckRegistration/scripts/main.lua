@@ -1,5 +1,6 @@
 -- SGCheckRegistration: checks the seed SGCheckRegistrationItem registers: in this mod's catalog, in real seed chest
--- offers, through item_equipped, and when equipped. Run by just game-update.
+-- offers, through item_equipped, and when equipped; then the item mod's claim, restart and uninstall.
+-- Run by just game-update.
 -- Usage: just probe SGCheckRegistration --with SGCheckRegistrationItem
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch, need-check-nil
@@ -90,6 +91,70 @@ local function swiftness()
     end)
 end
 
+local ITEM_MOD = "SGCheckRegistrationItem"
+
+-- The object in the game's item pool under the seed's tag, or nil.
+local function pooled()
+    local manager = sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
+    local found = util.safe(function()
+        return manager.ItemMap:Find({ TagName = FName(SEED_TAG) })
+    end)
+    found = found and util.unwrap(found)
+    return util.valid(found) and found or nil
+end
+
+local function try_claim()
+    local handle = sg.hooks.native(sg.game.paths.functions.get_random_item, { after = function() end, mutates = true })
+    local result = { active = handle.active, reason = handle.reason }
+    handle:remove()
+    return result
+end
+
+-- Calls fn once per frame until it returns true or the frames run out, then calls done with whether it did.
+local function wait_until(fn, done)
+    local waited = 0
+    local wait
+    wait = sg.timer.every_frames(1, function()
+        waited = waited + 1
+        local ok = fn()
+        if not ok and waited < REGISTER_WAIT_FRAMES then
+            return
+        end
+        wait:remove()
+        done(ok == true, waited)
+    end)
+end
+
+-- Restarts and then uninstalls the item mod, checking its seed and claim at each step.
+local function check_lifecycle(seed, done)
+    local address = util.address(seed.object)
+    report.claim_while_held = try_claim()
+    RestartMod(ITEM_MOD)
+    wait_until(function()
+        return pooled() == nil
+    end, function(removed, frames)
+        report.restart_removed = removed
+        report.restart_removed_frames = frames
+        wait_until(function()
+            local object = pooled()
+            return object ~= nil and util.address(object) == address
+        end, function(returned, returned_frames)
+            report.restart_returned_same_object = returned
+            report.restart_returned_frames = returned_frames
+            report.catalog_after_restart = sg.content.items.by_tag(SEED_TAG) ~= nil
+            UninstallMod(ITEM_MOD)
+            wait_until(function()
+                return pooled() == nil
+            end, function(uninstalled)
+                report.uninstall_removed = uninstalled
+                report.catalog_after_uninstall = sg.content.items.by_tag(SEED_TAG) ~= nil
+                report.claim_after_uninstall = try_claim()
+                done()
+            end)
+        end)
+    end)
+end
+
 local function verify(seed)
     local source = sg.content.items.get("seed", SOURCE_ID)
     report.seed = { id = seed.id, name = seed.name, rarity = seed.rarity, price = seed.price, deity = seed.deity }
@@ -141,7 +206,21 @@ local function verify(seed)
             expect(before and report.swiftness_equipped == before + 1, "equipping did not raise Dexterity by 1")
             expect(report.swiftness_after == before, "unequipping did not restore Dexterity")
             expect(not report.tag_registered or report.seed_owned.seed == 0, "owned seed still offered")
-            finish(#report.failures == 0 and "complete" or "fail")
+            save()
+            check_lifecycle(seed, function()
+                local held = report.claim_while_held
+                expect(
+                    not held.active and tostring(held.reason):find(ITEM_MOD, 1, true),
+                    "the item mod's claim was not enforced"
+                )
+                expect(report.restart_removed, "restarting the item mod did not remove its seed")
+                expect(report.restart_returned_same_object, "the restarted item mod did not register the same object")
+                expect(report.catalog_after_restart, "the seed is missing from this mod's catalog after the restart")
+                expect(report.uninstall_removed, "uninstalling the item mod did not remove its seed")
+                expect(not report.catalog_after_uninstall, "the seed stayed in this mod's catalog after uninstall")
+                expect(report.claim_after_uninstall.active, "the item mod's claim outlived it")
+                finish(#report.failures == 0 and "complete" or "fail")
+            end)
         end)
     end)
 end

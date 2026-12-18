@@ -136,12 +136,50 @@ local function index(built, entry)
     end
 end
 
+local function remove_from(list, entry)
+    for i, existing in ipairs(list or {}) do
+        if existing == entry then
+            table.remove(list, i)
+            return
+        end
+    end
+end
+
+local function unindex(built, entry)
+    remove_from(built.entries, entry)
+    remove_from(built.by_kind[entry.kind], entry)
+    built.by_kind_id[entry.kind .. ":" .. entry.id] = nil
+    if entry.tag then
+        built.by_tag[entry.tag] = nil
+    end
+    built.by_path[entry.path] = nil
+    local address = util.address(entry.object)
+    if address then
+        built.by_address[address] = nil
+    end
+    built.runtime[entry] = nil
+end
+
+-- Whether an item registered at runtime is still in the game's item pool under its tag.
+local function still_registered(entry)
+    local manager = require("sgmod.find").first(game_paths.short_name(game_paths.classes.asset_manager))
+    if not manager or not entry.tag then
+        return false
+    end
+    local found = util.safe(function()
+        return manager.ItemMap:Find({ TagName = FName(entry.tag) })
+    end)
+    found = found and util.unwrap(found)
+    return util.valid(found) and util.address(found) == util.address(entry.object)
+end
+
 local function build(player_state)
     local objects, err = game_items(player_state)
     if not objects then
         return nil, err
     end
-    local built = { entries = {}, by_kind = {}, by_tag = {}, by_path = {}, by_address = {}, by_kind_id = {} }
+    local built =
+        { entries = {}, by_kind = {}, by_tag = {}, by_path = {}, by_address = {}, by_kind_id = {}, runtime = {} }
     for _, object in ipairs(objects) do
         index(built, new_entry(object))
     end
@@ -189,24 +227,42 @@ local function refresh(built)
         return false
     end
     local objects = game_items(require("sgmod.player").state())
-    local added = false
-    for _, object in ipairs(objects or {}) do
+    if not objects then
+        return false
+    end
+    local present, added = {}, false
+    for _, object in ipairs(objects) do
         local address = util.address(object)
-        if address and not built.by_address[address] then
-            index(built, new_entry(object))
-            added = true
+        if address then
+            present[address] = true
+            if not built.by_address[address] then
+                local entry = new_entry(object)
+                index(built, entry)
+                built.runtime[entry] = true
+                added = true
+            end
+        end
+    end
+    for entry in pairs(built.runtime) do
+        if not present[util.address(entry.object)] then
+            unindex(built, entry)
         end
     end
     return added
 end
 
 -- Looks a key up in one of the catalog's indexes, rescanning the game's items once on a miss.
+-- Items registered at runtime are checked against the game's item pool, since their mod may have removed them.
 local function lookup(index_name, key)
     local built = ensure_catalog()
     if not built or key == nil then
         return nil
     end
     local found = built[index_name][key]
+    if found ~= nil and built.runtime[found] and not still_registered(found) then
+        unindex(built, found)
+        found = nil
+    end
     if found == nil and refresh(built) then
         found = built[index_name][key]
     end
@@ -300,36 +356,15 @@ function Items.add(entry)
     local built = catalog
     if built and not built.by_kind_id[entry.kind .. ":" .. entry.id] then
         index(built, entry)
+        built.runtime[entry] = true
     end
 end
 
 --- Removes an item added with Items.add.
 ---@param entry SG.Item
 function Items.remove(entry)
-    local built = catalog
-    if not built then
-        return
-    end
-    for i, existing in ipairs(built.entries) do
-        if existing == entry then
-            table.remove(built.entries, i)
-            break
-        end
-    end
-    for i, existing in ipairs(built.by_kind[entry.kind] or {}) do
-        if existing == entry then
-            table.remove(built.by_kind[entry.kind], i)
-            break
-        end
-    end
-    built.by_kind_id[entry.kind .. ":" .. entry.id] = nil
-    if entry.tag then
-        built.by_tag[entry.tag] = nil
-    end
-    built.by_path[entry.path] = nil
-    local address = util.address(entry.object)
-    if address then
-        built.by_address[address] = nil
+    if catalog then
+        unindex(catalog, entry)
     end
 end
 
