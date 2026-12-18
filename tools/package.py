@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build release zips laid out like the game folder: the library, and one per example."""
+"""Build the library's release zip, laid out like the game folder."""
 
 import argparse
 import re
@@ -52,25 +52,12 @@ def build_library(out):
     return path
 
 
-def build_example(out, example):
-    path = out / f"{example.name}-{version()}.zip"
-    with zipfile.ZipFile(path, "w") as archive:
-        add_tree(archive, example, f"{UE4SS}/Mods/{example.name}")
-        add_file(archive, f"{UE4SS}/Mods/{example.name}/enabled.txt", b"")
-    return path
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=REPO / "dist", help="output folder (default: dist)")
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
-    built = [build_library(arguments.out)]
-    for example in sorted((REPO / "examples").iterdir()):
-        if (example / "scripts/main.lua").is_file():
-            built.append(build_example(arguments.out, example))
-    for path in built:
-        print(f"wrote {path}")
+    print(f"wrote {build_library(arguments.out)}")
 
 
 if __name__ == "__main__":

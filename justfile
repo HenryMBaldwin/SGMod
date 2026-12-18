@@ -74,6 +74,8 @@ test-tool:
 # Build release zips of the library and the examples into dist/
 package:
     python3 tools/package.py
+    cargo build --manifest-path tool/Cargo.toml --release --quiet
+    for example in examples/*/; do (cd "$example" && ../../tool/target/release/sgmod package) && cp "$example"dist/*.zip dist/; done
 
 # Format Lua and Markdown
 fmt:

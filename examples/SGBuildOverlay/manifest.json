@@ -1,0 +1,7 @@
+{
+  "name": "SGBuildOverlay",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/HenryMBaldwin/sgmod",
+  "description": "Shows the items you have equipped in a panel on the HUD. Press F7 to hide or show it.",
+  "dependencies": []
+}

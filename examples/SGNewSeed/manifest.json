@@ -1,0 +1,7 @@
+{
+  "name": "SGNewSeed",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/HenryMBaldwin/sgmod",
+  "description": "Adds Quickening, a new seed that raises Dexterity, to the seeds the game offers.",
+  "dependencies": []
+}

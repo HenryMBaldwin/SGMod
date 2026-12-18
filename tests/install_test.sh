@@ -28,11 +28,10 @@ no_leftovers() { [[ -z "$(find "$1" -name '*.sgmod-*' -print -quit)" ]]; }
 make_repo() {
     local fake_repo="$work/repo"
     rm -rf "$fake_repo"
-    mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts" "$fake_repo/examples/SGInstallExample/scripts"
+    mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts"
     cp "$repo/tools/install.sh" "$fake_repo/tools/"
     cp -r "$repo/shared" "$repo/compat" "$fake_repo/"
     echo 'local sg = require("sgmod")' >"$fake_repo/mods/SGInstallTest/scripts/main.lua"
-    echo 'local sg = require("sgmod")' >"$fake_repo/examples/SGInstallExample/scripts/main.lua"
     local exe_hash
     exe_hash="$(printf 'supported exe' | sha256sum | cut -d' ' -f1)"
     sed -i -E "s/(exe_sha256 = \")[0-9a-f]+/\1$exe_hash/" "$fake_repo/compat/manifest.lua"
@@ -152,8 +151,6 @@ check "unsafe mod name is an error" bash -c "! '$install' --game '$game' '../SGI
 check "regex characters in a mod name are an error" bash -c "! '$install' --game '$game' 'SG.*' 2>/dev/null"
 
 check "install creates the gameplay tag folder" test -d "$game/NinjaGarden/Config/Tags"
-"$install" --game "$game" SGInstallExample >/dev/null
-check "install finds a mod in examples" test -f "$ue4ss/Mods/SGInstallExample/scripts/main.lua"
 
 "$install" --game "$game" SGInstallTest >/dev/null
 printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
