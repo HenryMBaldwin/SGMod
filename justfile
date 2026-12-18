@@ -18,7 +18,7 @@ dry-run *mods=default_mods:
     tools/install.sh --dry-run {{ mods }}
 
 # Run every test and check that generated game data matches its spec
-test: test-lua test-install test-gen
+test: test-lua test-install test-gen test-tool
 
 # Run the Lua unit tests
 test-lua:
@@ -67,16 +67,22 @@ probe mod *args:
 gen-paths *dump:
     python3 tools/gen_paths.py {{ if dump == "" { "" } else { "--dump " + dump } }}
 
+# Run the sgmod tool's tests
+test-tool:
+    cargo test --manifest-path tool/Cargo.toml --quiet
+
 # Build release zips of the library and the examples into dist/
 package:
     python3 tools/package.py
 
 # Format Lua and Markdown
 fmt:
-    {{ mason }}/stylua shared tests mods compat
+    {{ mason }}/stylua shared tests mods examples compat tool/template
+    cargo fmt --manifest-path tool/Cargo.toml
     {{ mason }}/prettier --prose-wrap always --ignore-path .prettierignore --write plan.md
     {{ mason }}/markdownlint --fix plan.md
 
 # Check types and docs with lua-language-server
 check:
     {{ mason }}/lua-language-server --check="$PWD" --checklevel=Hint --logpath="${TMPDIR:-/tmp}/sgmod-luals"
+    cargo clippy --manifest-path tool/Cargo.toml --all-targets --quiet -- -D warnings
