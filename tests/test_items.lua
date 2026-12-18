@@ -213,6 +213,12 @@ return {
                     "seed\tKillHeal\tItem%.Seed%.KillHeal\tBlessed Seedling\tmatriarch\tGameplay%.Prayer%.Matriarch\tlegendary\t300\t"
                 )
             )
+            local seed_row = assert(contents:match("(seed\tKillHeal[^\n]+)"))
+            local columns = 1
+            for _ in seed_row:gmatch("\t") do
+                columns = columns + 1
+            end
+            assert(columns == 9)
         end,
     },
 

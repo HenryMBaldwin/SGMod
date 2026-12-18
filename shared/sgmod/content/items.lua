@@ -158,7 +158,8 @@ local function ensure_catalog()
 end
 
 local function cell(value)
-    return (tostring(value or ""):gsub("[\t\r\n]", " "))
+    local text = tostring(value or ""):gsub("[\t\r\n]", " ")
+    return text
 end
 
 local function copy(list)

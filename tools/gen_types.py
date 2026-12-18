@@ -17,14 +17,6 @@ def lua_string(value):
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def identifier(value):
-    result = []
-    for character in value:
-        result.append(character if character.isalnum() or character == "_" else "_")
-    text = "".join(result)
-    return text if text[:1].isalpha() or text[:1] == "_" else "item_" + text
-
-
 def read_catalog(path):
     with path.open(newline="", encoding="utf-8") as source:
         rows = list(csv.DictReader(source, delimiter="\t"))
@@ -51,13 +43,6 @@ def render(rows, source_name):
         alias = "SG." + "".join(part.capitalize() for part in kind.split("_")) + "Id"
         values = " | ".join(lua_string(row["id"]) for row in rows_for_kind)
         lines.append("---@alias " + alias + " " + values)
-        for row in rows_for_kind:
-            details = [row["name"] or row["id"]]
-            if row["rarity"]:
-                details.append(row["rarity"])
-            if row["deity"]:
-                details.append(row["deity"])
-            lines.append("---@field " + identifier(row["id"]) + " " + lua_string(row["id"]) + " " + ", ".join(details))
         lines.append("")
     return "\n".join(lines)
 

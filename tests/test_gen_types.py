@@ -24,7 +24,6 @@ class GenTypesTest(unittest.TestCase):
             )
             rendered = gen_types.render(gen_types.read_catalog(catalog), catalog.name)
         self.assertIn('---@alias SG.SeedId "Kill Heal"', rendered)
-        self.assertIn('---@field Kill_Heal "Kill Heal" Kill Heal, rare, matriarch', rendered)
         self.assertIn('---@alias SG.BlessingId "Bleed"', rendered)
 
 

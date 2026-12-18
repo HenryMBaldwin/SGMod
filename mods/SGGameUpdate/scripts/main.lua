@@ -31,27 +31,42 @@ local function write_marker(path, text)
     return ok
 end
 
+local function field(object, name)
+    object = util.unwrap(object)
+    return util.safe(function()
+        return object[name]
+    end)
+end
+
+local function name_text(name)
+    return util.safe(function()
+        return name:ToString()
+    end) or ""
+end
+
 local function object_path(object)
+    object = util.unwrap(object)
+    local asset_type = name_text(field(field(object, "PrimaryAssetType"), "Name"))
+    local asset_name = name_text(field(object, "PrimaryAssetName"))
+    if asset_type ~= "" and asset_name ~= "" then
+        return asset_type .. ":" .. asset_name
+    end
     local full_name = util.safe(function()
         return object:GetFullName()
     end)
     return full_name and full_name:gsub("^[^%s]+%s+", "") or tostring(object)
 end
 
-local function field(object, name)
-    return util.safe(function()
-        return object[name]
-    end)
-end
-
 local function tag_name(tag)
+    tag = util.unwrap(tag)
     return util.safe(function()
         return tag.TagName:ToString()
     end) or ""
 end
 
 local function cell(value)
-    return tostring(value or ""):gsub("[\t\r\n]", " ")
+    local text = tostring(value or ""):gsub("[\t\r\n]", " ")
+    return text
 end
 
 local function capture_blessings()
@@ -68,12 +83,14 @@ local function capture_blessings()
 
     local entry_count = 0
     local ok, err = pcall(function()
-        for prayer_tag, entry in pairs(available) do
+        available:ForEach(function(prayer_tag, entry)
             entry_count = entry_count + 1
             local tag = tag_name(prayer_tag)
+            entry = util.unwrap(entry)
             local enabled = field(entry, "Enabled") and "true" or "false"
             for _, list_name in ipairs({ "Blessings", "StrongerCursesBlessings" }) do
                 for index, value in ipairs(util.list(field(entry, list_name))) do
+                    value = util.unwrap(value)
                     rows[#rows + 1] = table.concat({
                         cell(tag),
                         enabled,
@@ -83,7 +100,7 @@ local function capture_blessings()
                     }, "\t")
                 end
             end
-        end
+        end)
     end)
     if not ok then
         return nil, "could not iterate AvailableBlessings: " .. tostring(err)
