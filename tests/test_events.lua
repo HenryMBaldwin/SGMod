@@ -66,10 +66,7 @@ return {
                     == "catalog_ready,hud_ready,item_equipped,loot_list_generated,statue_group_constructed,statue_setup"
             )
             local ok, err = pcall(events.on, "statue_spawned", function() end)
-            assert(
-                not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'),
-                err
-            )
+            assert(not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'), err)
             ok, err = pcall(events.on, "hud_ready", nil)
             assert(not ok and tostring(err):match("fn must be a function"), err)
         end,
@@ -151,49 +148,94 @@ return {
     },
 
     {
-        "hud_ready fires for each new HUD and hands the current one to late subscribers",
+        "hud_ready fires when a new HUD reaches the viewport and hands the current one to late subscribers",
         function(stub)
             local events = require("sgmod").events
             local early, early_handler = recorder()
             events.on("hud_ready", early_handler)
-            stub.advance_ms(500)
             assert(#early == 0)
+
             local root = stub.hud()
-            stub.instances.W_PrimaryUILayout_C = { root }
-            stub.advance_ms(1000)
+            function root:IsInViewport()
+                return self.shown == true
+            end
+            stub.construct(paths.classes.hud_root, root)
+            stub.advance_frames(3)
+            assert(#early == 0)
+            root.shown = true
+            stub.advance_frames(1)
             assert(#early == 1 and early[1].root == root)
+            assert(stub.active_actions() == 0)
 
             local late, late_handler = recorder()
             events.on("hud_ready", late_handler)
             assert(#late == 1 and late[1].root == root)
 
             root:Destroy()
-            stub.advance_ms(500)
-            local late_after_loss, late_after_loss_handler = recorder()
-            events.on("hud_ready", late_after_loss_handler)
-            assert(#late_after_loss == 0)
+            local after_loss, after_loss_handler = recorder()
+            events.on("hud_ready", after_loss_handler)
+            assert(#after_loss == 0)
 
-            local new_root = stub.hud()
-            stub.instances.W_PrimaryUILayout_C = { new_root }
-            stub.advance_ms(500)
-            assert(#early == 2 and early[2].root == new_root and #late_after_loss == 1)
+            local new_root = stub.show_hud()
+            assert(#early == 2 and early[2].root == new_root and #after_loss == 1)
         end,
     },
 
     {
-        "catalog_ready fires once when the catalog is built",
+        "hud_ready fires at once for a HUD that existed before the first subscription",
+        function(stub)
+            local root = stub.hud()
+            stub.instances.W_PrimaryUILayout_C = { root }
+            local calls, handler = recorder()
+            require("sgmod").events.on("hud_ready", handler)
+            assert(#calls == 1 and calls[1].root == root)
+        end,
+    },
+
+    {
+        "hud_ready gives up on a widget that never reaches the viewport",
+        function(stub)
+            local events = require("sgmod").events
+            local calls, handler = recorder()
+            events.on("hud_ready", handler)
+            local root = stub.hud()
+            function root:IsInViewport()
+                return false
+            end
+            stub.construct(paths.classes.hud_root, root)
+            stub.advance_frames(events.HUD_WAIT_FRAMES)
+            assert(#calls == 0 and stub.active_actions() == 0)
+        end,
+    },
+
+    {
+        "catalog_ready fires the frame after the player state is constructed",
         function(stub)
             local events = require("sgmod").events
             local calls, handler = recorder()
             events.on("catalog_ready", handler)
-            stub.advance_ms(1000)
             assert(#calls == 0)
-            add_player_and_catalog(stub, { seed(stub) })
-            stub.advance_ms(3000)
+            local state = add_player_and_catalog(stub, { seed(stub) })
+            stub.construct(paths.classes.player_state, state)
+            assert(#calls == 0)
+            stub.advance_frames(1)
             assert(#calls == 1 and #calls[1].items == 1)
+            stub.construct(paths.classes.player_state, state)
+            stub.advance_frames(1)
+            assert(#calls == 1 and not stub.construct_listeners[1].active)
             local late, late_handler = recorder()
             events.on("catalog_ready", late_handler)
             assert(#late == 1)
+        end,
+    },
+
+    {
+        "catalog_ready fires at once when the player already exists",
+        function(stub)
+            add_player_and_catalog(stub, { seed(stub) })
+            local calls, handler = recorder()
+            require("sgmod").events.on("catalog_ready", handler)
+            assert(#calls == 1 and #stub.construct_listeners == 0)
         end,
     },
 

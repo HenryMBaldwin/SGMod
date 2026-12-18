@@ -1,5 +1,6 @@
 local NATIVE = "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary:GetRandomItem"
 local BLUEPRINT = "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList"
+local NATIVE_CLASS = "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary"
 
 local function enable_blueprint_hooks(enabled, with_signature)
     local util = require("sgmod.core.util")
@@ -80,12 +81,14 @@ return {
             })
             assert(hook.active and not hook.registered)
             assert(logged(stub, "waiting for .*GetRandomItem"))
-            stub.advance_ms(3000)
+            stub.construct(NATIVE_CLASS, stub.object("Library", "NG_ItemBlueprintFunctionLibrary"))
             assert(not hook.registered)
             stub.loaded_functions[NATIVE] = true
-            stub.advance_ms(1000)
+            stub.construct(NATIVE_CLASS, stub.object("Library", "NG_ItemBlueprintFunctionLibrary"))
             assert(hook.registered)
             assert(stub.active_actions() == 0)
+            stub.construct(NATIVE_CLASS, stub.object("Library", "NG_ItemBlueprintFunctionLibrary"))
+            assert(not stub.construct_listeners[1].active)
             stub.call_hook(NATIVE, nil)
             assert(calls == 1)
         end,
@@ -99,7 +102,7 @@ return {
             local hook = require("sgmod.hooks").native(NATIVE, { after = function() end })
             assert(hook.active and not hook.registered)
             stub.register_returns_nil = false
-            stub.advance_ms(1000)
+            stub.construct(NATIVE_CLASS, stub.object("Library", "NG_ItemBlueprintFunctionLibrary"))
             assert(hook.registered)
         end,
     },
@@ -147,9 +150,9 @@ return {
             local hook = hooks.native(NATIVE, { after = function() end })
             hook:remove()
             stub.loaded_functions[NATIVE] = true
-            stub.advance_ms(2000)
+            stub.construct(NATIVE_CLASS, stub.object("Library", "NG_ItemBlueprintFunctionLibrary"))
             assert(stub.active_hooks(NATIVE) == 0)
-            assert(stub.active_actions() == 0)
+            assert(not stub.construct_listeners[1].active)
         end,
     },
 

@@ -181,7 +181,16 @@ if not setup_hook.active then
     set("construct_write", "FAIL", setup_hook.reason)
 end
 
-sg.timer.after(5000, function()
+-- Runs once, when the first HUD appears.
+local settled = false
+sg.events.on("hud_ready", function()
+    if settled then
+        return
+    end
+    settled = true
+    sg.timer.after_frames(1, function()
+        set("timer_thread", IsInGameThread() and "PASS" or "FAIL", thread_detail())
+    end)
     local found_before = sg.assets.find(UNLOADED_ASSET) ~= nil
     local loaded = sg.assets.load(UNLOADED_ASSET) ~= nil
     if not loaded then
@@ -191,8 +200,6 @@ sg.timer.after(5000, function()
     else
         set("find_then_load", "PASS", "not found before LoadAsset, found after")
     end
-
-    set("timer_thread", IsInGameThread() and "PASS" or "FAIL", thread_detail())
 end)
 
 -- Step 5 probes: item catalog, local player, loot list, EquipItem.

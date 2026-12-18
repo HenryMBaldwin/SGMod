@@ -101,7 +101,7 @@ return {
             copy.mod_ref.OnUnload = function()
                 own_cleanup_ran = true
             end
-            stub.advance_ms(2000)
+            stub.advance_frames(1)
             assert(read(SGMOD_ROOT .. "/Overwriter/Overwriter.log"):match("ModRef%.OnUnload was replaced"))
             inside(copy, function()
                 copy.mod_ref.OnUnload()

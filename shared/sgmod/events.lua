@@ -9,11 +9,8 @@ local util = require("sgmod.core.util")
 
 local Events = {}
 
---- Milliseconds between checks for a new or recreated HUD.
-Events.HUD_POLL_MS = 500
-
---- Milliseconds between checks for the item catalog.
-Events.CATALOG_POLL_MS = 1000
+--- Frames a newly constructed HUD widget has to reach the viewport before it is ignored.
+Events.HUD_WAIT_FRAMES = 600
 
 ---@class SG.EventHandle
 ---@field name string
@@ -45,7 +42,7 @@ end
 local sources = {}
 
 -- Each definition starts its source on first subscription and returns a reason if it cannot.
--- Sticky events hand their last fields to handlers that subscribe later.
+-- Sticky events hand their last fields to handlers that subscribe later, while current(fields) holds.
 local DEFINITIONS = {
     statue_group_constructed = {
         start = function(fire)
@@ -121,18 +118,32 @@ local DEFINITIONS = {
 
     hud_ready = {
         sticky = true,
+        current = function(fields)
+            return util.valid(fields.root)
+        end,
         start = function(fire)
-            local last_address
-            require("sgmod.timer").every(Events.HUD_POLL_MS, function()
-                local root = require("sgmod.ui").root()
-                local address = root and util.address(root)
-                if not address then
-                    last_address = nil
-                    sources.hud_ready.last = nil
-                elseif address ~= last_address then
-                    last_address = address
-                    fire({ root = root })
-                end
+            local frames = require("sgmod.core.frames")
+            local function in_viewport(widget)
+                return util.safe(function()
+                    return widget:IsInViewport()
+                end) == true
+            end
+            local existing = require("sgmod.ui").root()
+            if existing then
+                fire({ root = existing })
+            end
+            require("sgmod.construct").on_construct(game_paths.classes.hud_root, function(widget)
+                local waited = 0
+                local wait
+                wait = frames.each(function()
+                    waited = waited + 1
+                    if in_viewport(widget) then
+                        wait:remove()
+                        fire({ root = widget })
+                    elseif not util.valid(widget) or waited >= Events.HUD_WAIT_FRAMES then
+                        wait:remove()
+                    end
+                end)
             end)
         end,
     },
@@ -140,12 +151,24 @@ local DEFINITIONS = {
     catalog_ready = {
         sticky = true,
         start = function(fire)
-            local poll
-            poll = require("sgmod.timer").every(Events.CATALOG_POLL_MS, function()
-                if items.ready() then
-                    poll:remove()
+            local fired = false
+            local function try_fire()
+                if not fired and items.ready() then
+                    fired = true
                     fire({ items = items.all() })
                 end
+                return fired
+            end
+            if try_fire() then
+                return
+            end
+            local watcher
+            watcher = require("sgmod.construct").on_construct(game_paths.classes.player_state, function()
+                require("sgmod.core.frames").next(function()
+                    if try_fire() then
+                        watcher:remove()
+                    end
+                end)
             end)
         end,
     },
@@ -204,7 +227,8 @@ function Events.on(name, fn)
     end
     local call = report.protect(fn, report.label("events.on " .. name, 2))
     source.subscribers[#source.subscribers + 1] = { handle = handle, call = call }
-    if source.last then
+    local current = DEFINITIONS[name].current
+    if source.last and (not current or current(source.last)) then
         call(source.last)
     end
     return handle

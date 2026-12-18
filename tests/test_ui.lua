@@ -1,10 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch
 
 local function show_hud(stub)
-    local root, overlay = stub.hud()
-    stub.instances.W_PrimaryUILayout_C = { root }
-    stub.advance_ms(500)
-    return root, overlay
+    return stub.show_hud()
 end
 
 return {
@@ -96,8 +93,8 @@ return {
             local panel = ui.panel()
             local root = stub.hud()
             root.WidgetTree = nil
-            stub.instances.W_PrimaryUILayout_C = { root }
-            stub.advance_ms(500)
+            stub.construct(require("sgmod.game.paths").classes.hud_root, root)
+            stub.advance_frames(1)
             assert(not panel.attached)
             local logged = false
             for _, line in ipairs(stub.printed) do

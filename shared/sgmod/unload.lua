@@ -3,12 +3,8 @@
 local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
 local report = require("sgmod.core.report")
-local timer = require("sgmod.timer")
 
 local Unload = {}
-
---- Milliseconds between checks that ModRef.OnUnload still runs the SDK's callbacks.
-Unload.WATCH_MS = 2000
 
 local callbacks = {}
 local installed_runner
@@ -39,7 +35,7 @@ local function watch()
 end
 
 --- Calls fn when the mod unloads, in reverse order of registration.
---- Assigning ModRef.OnUnload directly is unsupported: SGMod re-wraps it within WATCH_MS, best effort.
+--- Assigning ModRef.OnUnload directly is unsupported: SGMod re-wraps it on the next frame, best effort.
 ---@param fn fun()
 function Unload.add(fn)
     arguments.check("sg.on_unload", "fn", fn, "function")
@@ -49,7 +45,7 @@ function Unload.add(fn)
     end
     if not installed_runner then
         install()
-        timer.every(Unload.WATCH_MS, watch)
+        require("sgmod.core.frames").each(watch)
     end
 end
 

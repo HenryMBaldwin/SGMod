@@ -1,16 +1,12 @@
---- Hooks on native and Blueprint UFunctions, registered once the function is loaded.
+--- Hooks on native and Blueprint UFunctions. A hook on an unloaded function registers when its class's first object is constructed.
 
 local arguments = require("sgmod.core.arguments")
 local capabilities = require("sgmod.capabilities")
 local claims = require("sgmod.claims")
 local log = require("sgmod.log")
 local report = require("sgmod.core.report")
-local timer = require("sgmod.timer")
 
 local Hooks = {}
-
---- Milliseconds between attempts to register hooks whose function is not loaded yet.
-Hooks.RETRY_MS = 1000
 
 -- Hooking these crashes the game: KismetArrayLibrary functions are CustomThunks.
 local DENIED_PATTERNS = {
@@ -39,8 +35,8 @@ HookHandle.__index = HookHandle
 ---@field after fun(self: any, ...): any Runs after the function; a non-nil return overrides its result.
 ---@field mutates boolean? Set when the callback returns values or writes game state the function produced.
 
-local pending = {}
-local retry_timer
+-- Owning class path to { hooks = set of pending hooks, watcher = construction handle }.
+local pending_by_class = {}
 
 local function short_name(path)
     return path:match(":([^:]+)$") or path
@@ -63,23 +59,34 @@ local function try_register(hook)
     return true
 end
 
-local function retry_pending()
-    for hook in pairs(pending) do
+local function owning_class(path)
+    return path:match("^(.*):[^:]+$")
+end
+
+local function retry_class(class_path)
+    local entry = pending_by_class[class_path]
+    for hook in pairs(entry.hooks) do
         if not hook.active or try_register(hook) then
-            pending[hook] = nil
+            entry.hooks[hook] = nil
         end
     end
-    if next(pending) == nil and retry_timer then
-        retry_timer:remove()
-        retry_timer = nil
+    if next(entry.hooks) == nil then
+        entry.watcher:remove()
+        pending_by_class[class_path] = nil
     end
 end
 
 local function queue(hook)
-    pending[hook] = true
-    if not retry_timer then
-        retry_timer = timer.every(Hooks.RETRY_MS, retry_pending)
+    local class_path = owning_class(hook.path)
+    local entry = pending_by_class[class_path]
+    if not entry then
+        entry = { hooks = {} }
+        pending_by_class[class_path] = entry
+        entry.watcher = require("sgmod.construct").on_construct(class_path, function()
+            retry_class(class_path)
+        end)
     end
+    entry.hooks[hook] = true
 end
 
 local function refuse(path, reason)
@@ -202,7 +209,14 @@ function HookHandle:remove()
         return
     end
     self.active = false
-    pending[self] = nil
+    local entry = pending_by_class[owning_class(self.path)]
+    if entry and entry.hooks[self] then
+        entry.hooks[self] = nil
+        if next(entry.hooks) == nil then
+            entry.watcher:remove()
+            pending_by_class[owning_class(self.path)] = nil
+        end
+    end
     if self.registered then
         pcall(UnregisterHook, self.path, self.pre_id, self.post_id)
         self.registered = false

@@ -128,7 +128,8 @@ return {
             stub.call_hook(GET_RANDOM_ITEM, nil, stub.param({}))
             stub.call_hook(GENERATE_LOOT_LIST, nil, stub.param({}))
             enter_statue_room(stub, true)
-            stub.advance_ms(5000)
+            stub.show_hud()
+            stub.advance_frames(1)
             stub.press(Key.F8)
             for _, check_name in ipairs({
                 "native_hook",

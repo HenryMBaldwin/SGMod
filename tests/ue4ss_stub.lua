@@ -395,4 +395,13 @@ function Stub.hud()
     return root, overlay
 end
 
+-- Constructs a HUD the way the game does, then runs the frame in which it reaches the viewport.
+function Stub.show_hud()
+    local root, overlay = Stub.hud()
+    Stub.instances.W_PrimaryUILayout_C = { root }
+    Stub.construct(require("sgmod.game.paths").classes.hud_root, root)
+    Stub.advance_frames(1)
+    return root, overlay
+end
+
 return Stub

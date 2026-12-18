@@ -8,9 +8,7 @@ return {
         function(stub)
             os.execute("mkdir -p '" .. SGMOD_ROOT .. "/SGBuildOverlay'")
             dofile(repo .. "/mods/SGBuildOverlay/scripts/main.lua")
-            local root, overlay = stub.hud()
-            stub.instances.W_PrimaryUILayout_C = { root }
-            stub.advance_ms(500)
+            local _, overlay = stub.show_hud()
             local panel = overlay.children[1].child
             assert(panel.text == "Build\nNo equipped items" and panel.visibility == 3)
             stub.press(Key.F7)

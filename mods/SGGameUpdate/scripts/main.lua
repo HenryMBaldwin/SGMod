@@ -7,8 +7,6 @@ local util = require("sgmod.core.util")
 
 local mod = sg.mod({
     config = {
-        poll_ms = 500,
-        quit_delay_ms = 1000,
         quit_when_complete = true,
     },
 })
@@ -136,7 +134,7 @@ local function quit_game()
 end
 
 local function capture()
-    if finished or sg.player.map() ~= sg.game.paths.maps.hub or not sg.player.state() then
+    if finished or sg.player.map() ~= sg.game.paths.maps.hub or not sg.ui.root() or not sg.content.items.ready() then
         return
     end
     finished = true
@@ -171,7 +169,7 @@ local function capture()
     mod.log:info("capture %s", report.status)
 
     if mod.config.quit_when_complete then
-        sg.timer.after(mod.config.quit_delay_ms, function()
+        sg.timer.after_frames(1, function()
             local quit_ok, quit_error = quit_game()
             if not quit_ok then
                 mod.log:error("QuitGame probe failed: %s", tostring(quit_error))
@@ -181,4 +179,5 @@ local function capture()
 end
 
 write_marker(started_path, "waiting for hub")
-sg.timer.every(mod.config.poll_ms, capture)
+sg.events.on("hud_ready", capture)
+sg.events.on("catalog_ready", capture)

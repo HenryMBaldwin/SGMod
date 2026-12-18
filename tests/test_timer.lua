@@ -121,4 +121,28 @@ return {
             assert(ok)
         end,
     },
+    {
+        "core frames run per frame with the EngineTick hook and on a short delay without it",
+        function(stub)
+            local frames = require("sgmod.core.frames")
+            local calls = 0
+            local each = frames.each(function()
+                calls = calls + 1
+            end)
+            frames.next(function()
+                calls = calls + 10
+            end)
+            stub.advance_frames(2)
+            assert(calls == 12)
+            each:remove()
+            EngineTickAvailable = false
+            frames.next(function()
+                calls = calls + 100
+            end)
+            stub.advance_frames(5)
+            assert(calls == 12)
+            stub.advance_ms(frames.FALLBACK_MS)
+            assert(calls == 112)
+        end,
+    },
 }
