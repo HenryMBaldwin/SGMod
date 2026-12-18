@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.4",
+  "runtime.path": ["SGCore/scripts/?.lua", "tests/?.lua"],
+  "workspace.library": [],
+  "workspace.checkThirdParty": false,
+  "diagnostics.globals": [
+    "EngineTickAvailable",
+    "LoopInGameThreadWithDelay",
+    "SGCORE_ROOT"
+  ]
+}

@@ -3,11 +3,11 @@
 local guard = require("sgmod.guard")
 local log = require("sgmod.log")
 
----@class Subscription
+---@class SG.Subscription
 ---@field period_ms integer
 ---@field due_ms integer
 ---@field fn fun(now_ms: integer)
----@field owner Owner?
+---@field owner SG.Owner?
 ---@field run_once boolean
 ---@field cancelled boolean?
 
@@ -45,8 +45,8 @@ end
 --- The period is rounded up to a multiple of BASE_MS.
 ---@param period_ms integer
 ---@param fn fun(now_ms: integer)
----@param owner Owner? The mod that owns this subscription. The loader sets it.
----@return Subscription
+---@param owner SG.Owner? The mod that owns this subscription. The loader sets it.
+---@return SG.Subscription
 function Tick.every(period_ms, fn, owner)
     return subscribe(period_ms, fn, owner, false)
 end
@@ -54,14 +54,14 @@ end
 --- Calls fn once on the game thread after delay_ms milliseconds.
 ---@param delay_ms integer
 ---@param fn fun(now_ms: integer)
----@param owner Owner? The mod that owns this subscription. The loader sets it.
----@return Subscription
+---@param owner SG.Owner? The mod that owns this subscription. The loader sets it.
+---@return SG.Subscription
 function Tick.after(delay_ms, fn, owner)
     return subscribe(delay_ms, fn, owner, true)
 end
 
 --- Stops a subscription. It is removed at the end of the current step.
----@param subscription Subscription?
+---@param subscription SG.Subscription?
 function Tick.cancel(subscription)
     if subscription then
         subscription.cancelled = true

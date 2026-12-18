@@ -3,12 +3,12 @@
 local paths = require("sgmod.paths")
 local util = require("sgmod.util")
 
----@alias LogLevel "debug"|"info"|"warn"|"error"
+---@alias SG.LogLevel "debug"|"info"|"warn"|"error"
 
----@class Logger
+---@class SG.Logger
 ---@field name string
 ---@field file string
----@field level LogLevel? Overrides the default level when set.
+---@field level SG.LogLevel? Overrides the default level when set.
 local Logger = {}
 Logger.__index = Logger
 
@@ -18,11 +18,11 @@ local Log = {}
 Log.LEVELS = { debug = 1, info = 2, warn = 3, error = 4 }
 
 --- Level used by loggers that have not set their own. Lines below it are dropped.
----@type LogLevel
+---@type SG.LogLevel
 Log.default_level = "info"
 
 --- Sets the level used by loggers that have not set their own.
----@param level LogLevel
+---@param level SG.LogLevel
 ---@return boolean ok False if the level name is unknown.
 function Log.set_default_level(level)
     if not Log.LEVELS[level] then
@@ -34,7 +34,7 @@ end
 
 --- Creates a logger and truncates its log file.
 ---@param name string Shown in each line and used as the file name.
----@return Logger
+---@return SG.Logger
 function Log.new(name)
     local logger = setmetatable({ name = name, file = paths.logs .. "/" .. name .. ".log" }, Logger)
     util.write_file(logger.file, "")
@@ -42,7 +42,7 @@ function Log.new(name)
 end
 
 --- Sets this logger's level. Pass nil to follow the default level again.
----@param level LogLevel?
+---@param level SG.LogLevel?
 ---@return boolean ok False if the level name is unknown.
 function Logger:set_level(level)
     if level ~= nil and not Log.LEVELS[level] then
@@ -53,7 +53,7 @@ function Logger:set_level(level)
 end
 
 --- Formats and writes one line. Prefer the level methods below.
----@param level LogLevel
+---@param level SG.LogLevel
 ---@param format string A string.format pattern.
 ---@param ... any
 function Logger:write(level, format, ...)
