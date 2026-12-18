@@ -25,7 +25,9 @@ You need Serpent's Gaze build 1.0.16307 and UE4SS v4.0.0-40-g69732ea2.
    name.
 
 That's all. Each mod switches itself on, and UE4SS's default settings already
-enable everything SGMod needs. To remove a mod, delete its folder from `Mods`.
+enable everything SGMod needs. A mod that adds new items may ask you to restart
+the game once after its first launch. To remove a mod, delete its folder from
+`Mods`.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it

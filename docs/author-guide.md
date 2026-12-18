@@ -296,44 +296,68 @@ passes, and warns about a misspelled name or field.
 
 SGMod can add items to the game. A new item starts as a copy of an existing one,
 with a new name and description, and optionally a different rarity, price or
-effect:
+effect. Describe your items in a file called `content.json` in your project:
 
-```lua
-sg.events.on("catalog_ready", function()
-    local seed, err = sg.register.clone(sg.content.items.get("seed", "HealStatBuff"), {
-        id = "Quickening",
-        name = "Quickening",
-        description = "Gain 1 Dexterity.",
-        rarity = "rare",
-        effect_from = sg.content.items.get("weed", "Swiftness"),
-    })
-    if not seed then
-        mod.log:error("%s", err)
-        return
-    end
-    sg.register.item(seed)
-end)
+```json
+{
+  "items": [
+    {
+      "id": "Quickening",
+      "from": "seed:HealStatBuff",
+      "name": "Quickening",
+      "description": "Gain 1 Dexterity.",
+      "rarity": "rare",
+      "price": 275,
+      "effect_from": "weed:Swiftness"
+    }
+  ]
+}
 ```
 
-`sg.register.clone` makes the copy. `effect_from` names an item whose effect the
-copy should have instead of its own: here, the Dexterity item's +1 Dexterity.
-The copy keeps everything else from the original, including its icon and deity.
+and add them from your `main.lua` with one line:
 
-`sg.register.item` adds the copy to the game's item pool. From then on the game
-treats it like one of its own items: seed chests offer it as often as its rarity
-allows, it belongs to its deity, and the game stops offering it once the player
-has it.
+```lua
+sg.register.items_from_file()
+```
+
+Each item has these fields:
+
+| Field         | Required | Meaning                                                                  |
+| ------------- | -------- | ------------------------------------------------------------------------ |
+| `id`          | yes      | Letters, digits and underscores, unique within your mod.                 |
+| `from`        | yes      | The item to copy, as `<kind>:<id>`.                                      |
+| `name`        |          | The name the game shows.                                                 |
+| `description` |          | Supports the game's markup, such as `<Math>1</>`.                        |
+| `rarity`      |          | `common`, `rare` or `legendary`.                                         |
+| `price`       |          | A whole number.                                                          |
+| `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy has instead of its own. |
+
+Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
+The copy keeps everything you don't change from the original, including its icon
+and deity.
+
+From then on the game treats the item like one of its own: seed chests offer it
+as often as its rarity allows, it belongs to its deity, and the game stops
+offering it once the player has it. SGMod checks the whole file when your mod
+starts and logs every problem it finds, naming the item, before adding anything.
 
 The new item's id is your mod's name and your id joined by an underscore, such
 as `SGNewSeed_Quickening`. Other mods can find it with
 `sg.content.items.get("seed", "SGNewSeed_Quickening")`.
 
+To build items in code instead, for example to compute their values, use
+`sg.register.clone(source, options)` to make the copy and
+`sg.register.item(copy)` to add it. The options are the same fields, with items
+from `sg.content.items` in place of the `<kind>:<id>` strings.
+
 New items have some limits:
 
-- The first time a player runs your mod, the game offers the new item even after
-  the player has it. The game learns item names only at startup, so SGMod saves
-  the new name to `NinjaGarden/Config/Tags/SGMod_<your mod>.ini`, logs a
-  warning, and from the next launch the item behaves normally.
+- The game learns item names only when it starts. `sgmod dev` writes the names
+  from `content.json` to `NinjaGarden/Config/Tags/SGMod_<your mod>.ini` before
+  the game starts, so your items work fully straight away. For items built in
+  code, or a mod copied in by hand, SGMod writes the file itself and logs a
+  warning; until the next launch, the game keeps offering the item after the
+  player has it.
 - An item can only borrow an effect that already exists in the game. New
   effects, models and abilities need Unreal Editor and are outside what SGMod
   can do today.

@@ -10,3 +10,4 @@ mods/SGCheckRegistration/capture/*
 /dist/
 /tool/target/
 /examples/*/dist/
+/examples/*/.luarc.json
