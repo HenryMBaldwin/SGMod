@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- Spawns a seed chest in front of the player in each run's first room.
+-- Spawns a seed chest in front of the player in each run's first room. F5 kills all enemies, F6 toggles HellaStrong.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -9,6 +9,8 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({
     config = {
         report_key = "F9",
+        kill_key = "F5",
+        strong_key = "F6",
     },
 })
 
@@ -260,6 +262,29 @@ sg.events.on("level_shown", function()
         chest_pending = false
         spawn_chest()
     end
+end)
+
+local function cheat(name)
+    local ok, err = pcall(function()
+        local cheats = sg.player.controller().CheatManager
+        if not util.valid(cheats) then
+            error("the controller has no cheat manager")
+        end
+        cheats[name](cheats)
+    end)
+    if ok then
+        mod.log:info("cheat %s", name)
+    else
+        mod.log:error("cheat %s failed: %s", name, tostring(err))
+    end
+end
+
+sg.input.bind(mod.config.kill_key, function()
+    cheat("KillAllEnemies")
+end)
+
+sg.input.bind(mod.config.strong_key, function()
+    cheat("HellaStrong")
 end)
 
 sg.input.bind(mod.config.report_key, function()
