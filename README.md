@@ -9,8 +9,7 @@ items with the game.
 
 - Serpent's Gaze build 1.0.16307 (other builds install without Blueprint hooks).
 - UE4SS v4.0.0-40-g69732ea2 installed in the game, with `HookEngineTick = 1`.
-- [just](https://github.com/casey/just), bash and rsync to install; Lua 5.4 (via
-  nix-shell), Python 3.11 and lua-language-server for development.
+- [just](https://github.com/casey/just), bash and rsync for the installer.
 
 ## Install
 
@@ -32,6 +31,10 @@ working mods: `SGBuildOverlay` (a HUD panel of the equipped build) and
 `SGNewSeed` (a new seed registered with the game).
 
 ## Development
+
+Working on SGMod itself also needs Lua 5.4 (through nix-shell) for the unit
+tests, Python 3.11 for the generators, lua-language-server for `just check`,
+and stylua, prettier and markdownlint for `just fmt`.
 
 ```sh
 just test          # Lua unit tests, installer tests, generator tests
