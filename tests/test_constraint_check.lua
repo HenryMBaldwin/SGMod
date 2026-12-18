@@ -61,7 +61,15 @@ local function expose_item_catalog(stub, items)
     stub.objects["/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary"] = library
 end
 
+local function leave_map(stub)
+    for _, controller in ipairs(stub.instances.PlayerController or {}) do
+        controller:Destroy()
+    end
+    stub.instances.PlayerController = nil
+end
+
 local function enter_map(stub, map_name, with_state)
+    leave_map(stub)
     local world = stub.object(map_name, "World")
     local state = with_state and stub.object("NG_PlayerState_0", "NG_PlayerState") or stub.invalid_object()
     function state:GetEquippedItems()
@@ -214,7 +222,7 @@ return {
             stub.advance_ms(2000)
             stub.press(Key.F8)
             assert(status_line(stub, "local_player"):match("WAITING.*L_Hub: controller 1/1, state 1/1"))
-            stub.instances.PlayerController = nil
+            leave_map(stub)
             stub.advance_ms(2000)
             stub.press(Key.F8)
             assert(status_line(stub, "local_player"):match("no local controller in"))

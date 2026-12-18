@@ -316,19 +316,6 @@ local function check_item_registry(player_state)
     )
 end
 
-local function find_local_controller()
-    for _, controller in ipairs(util.list(FindAllOf("PlayerController") or {})) do
-        local is_local = util.valid(controller)
-            and util.safe(function()
-                return controller:IsLocalPlayerController()
-            end)
-        if is_local then
-            return controller
-        end
-    end
-    return nil
-end
-
 local function world_names()
     local names = {}
     for _, world in ipairs(util.list(FindAllOf("World") or {})) do
@@ -359,14 +346,10 @@ local function summarize_player_maps()
 end
 
 local function poll_local_player()
-    local controller = find_local_controller()
-    local map = controller and util.safe(function()
-        return util.name(controller:GetWorld())
-    end) or ("no local controller in " .. world_names())
-    local state = controller and util.safe(function()
-        return controller.PlayerState
-    end)
-    local has_state = util.valid(state)
+    local controller = sg.player.controller()
+    local map = sg.player.map() or ("no local controller in " .. world_names())
+    local state = sg.player.state()
+    local has_state = state ~= nil
 
     local entry = player_maps[map]
     if not entry then
@@ -378,18 +361,12 @@ local function poll_local_player()
     entry.with_controller = entry.with_controller + (controller and 1 or 0)
     entry.with_state = entry.with_state + (has_state and 1 or 0)
     if controller then
-        entry.host = util.safe(function()
-            return controller:HasAuthority()
-        end)
+        entry.host = sg.player.is_host()
     end
 
     if map ~= last_player_map then
         last_player_map = map
-        local equipped = has_state
-                and util.length(util.safe(function()
-                    return state:GetEquippedItems({}, {})
-                end))
-            or 0
+        local equipped = #sg.player.equipped_objects()
         mod.log:info(
             "map %s: local controller %s, player state %s (%s), host %s, %d equipped items",
             map,
