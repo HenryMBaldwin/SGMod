@@ -24,6 +24,7 @@ local chest_pending = true
 
 -- Distance in front of the player, in Unreal units, where the seed chest spawns.
 local CHEST_DISTANCE = 300
+local NEW_SEED_CHEST = "/Game/Blueprints/Chests/BP_SeedChoice_NewSeed.BP_SeedChoice_NewSeed_C"
 
 local function spawn_chest()
     local controller = sg.player.controller()
@@ -32,19 +33,42 @@ local function spawn_chest()
         local location = pawn:K2_GetActorLocation()
         local forward = pawn:GetActorForwardVector()
         local yaw = pawn:K2_GetActorRotation().Yaw
-        local class = sg.assets.load(sg.game.paths.classes.seed_chest)
-        local chest = controller:GetWorld():SpawnActor(class, {
+        local class = sg.assets.load(NEW_SEED_CHEST)
+        if not class then
+            error("could not load " .. NEW_SEED_CHEST)
+        end
+        local target = {
             X = location.X + forward.X * CHEST_DISTANCE,
             Y = location.Y + forward.Y * CHEST_DISTANCE,
             Z = location.Z,
-        }, { Pitch = 0, Yaw = yaw + 180, Roll = 0 })
+        }
+        local chest = controller:GetWorld():SpawnActor(class, target, { Pitch = 0, Yaw = yaw + 180, Roll = 0 })
         if not util.valid(chest) then
             error("SpawnActor returned no actor")
         end
+        local placed = chest:K2_GetActorLocation()
+        mod.log:info(
+            "spawned %s at %.0f %.0f %.0f; player at %.0f %.0f %.0f; hidden %s",
+            tostring(util.name(chest)),
+            placed.X,
+            placed.Y,
+            placed.Z,
+            location.X,
+            location.Y,
+            location.Z,
+            tostring(util.safe(function()
+                return chest.bHidden
+            end))
+        )
+        sg.timer.after_frames(120, function()
+            local now = util.safe(function()
+                local moved = controller.Pawn:K2_GetActorLocation()
+                return string.format("%.0f %.0f %.0f", moved.X, moved.Y, moved.Z)
+            end)
+            mod.log:info("two seconds later: chest valid %s, player at %s", tostring(util.valid(chest)), tostring(now))
+        end)
     end)
-    if ok then
-        mod.log:info("spawned a seed chest")
-    else
+    if not ok then
         mod.log:error("could not spawn a seed chest: %s", tostring(err))
     end
 end
