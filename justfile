@@ -9,6 +9,10 @@ default:
 install *mods=default_mods:
     tools/install.sh {{ mods }}
 
+# Remove mods from the game, with their mods.txt lines and gameplay tag files
+uninstall +mods:
+    tools/install.sh --uninstall {{ mods }}
+
 # Show what install would change
 dry-run *mods=default_mods:
     tools/install.sh --dry-run {{ mods }}

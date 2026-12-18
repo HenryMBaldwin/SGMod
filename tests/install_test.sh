@@ -152,6 +152,21 @@ check "regex characters in a mod name are an error" bash -c "! '$install' --game
 
 check "install creates the gameplay tag folder" test -d "$game/NinjaGarden/Config/Tags"
 
+"$install" --game "$game" SGInstallTest >/dev/null
+printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
+printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_Other.ini"
+"$install" --game "$game" --dry-run --uninstall SGInstallTest >"$out"
+check "uninstall dry run changes nothing" [ -d "$ue4ss/Mods/SGInstallTest" ]
+check "uninstall dry run lists the tag file" contains "$out" "would: remove the gameplay tag file SGMod_SGInstallTest.ini"
+"$install" --game "$game" --uninstall SGInstallTest >/dev/null
+check "uninstall removes the mod folder" missing "$ue4ss/Mods/SGInstallTest"
+check "uninstall removes the mods.txt line" bash -c "! grep -q SGInstallTest '$ue4ss/Mods/mods.txt'"
+check "uninstall keeps the Keybinds line" grep -q '^Keybinds' "$ue4ss/Mods/mods.txt"
+check "uninstall removes the mod's tag file" missing "$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
+check "uninstall keeps other tag files" [ -f "$game/NinjaGarden/Config/Tags/SGMod_Other.ini" ]
+check "uninstall keeps the library" [ -f "$ue4ss/Mods/shared/sgmod/sgmod.lua" ]
+check "uninstall of a mod not in the repo works" "$install" --game "$game" --uninstall NotInRepo
+
 # The unattended updater can prepare a fresh capture without launching Steam.
 game="$(make_game)"
 ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
@@ -177,10 +192,20 @@ check "game-update leaves its mod disabled" grep -qx "SGGameUpdate : 0" "$ue4ss/
 game="$(make_game)"
 ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
 cp "$ue4ss/Mods/mods.txt" "$work/mods-before.txt"
-"$repo/tools/run_unattended.sh" --game "$game" --no-launch SGProbeItems >"$out"
-check "unattended run prepares a probe" contains "$out" "SGProbeItems/capture"
+"$repo/tools/run_unattended.sh" --game "$game" --no-launch SGTypes >"$out"
+check "unattended run prepares a probe" contains "$out" "SGTypes/capture"
 check "unattended run restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
-check "unattended run removes a mod it installed" test ! -e "$ue4ss/Mods/SGProbeItems"
+check "unattended run removes a mod it installed" test ! -e "$ue4ss/Mods/SGTypes"
+tags="$game/NinjaGarden/Config/Tags"
+"$repo/tools/install.sh" --game "$game" SGBuildOverlay >/dev/null
+echo 'GameplayTagList=(Tag="Item.Seed.Kept")' >"$tags/SGMod_SGBuildOverlay.ini"
+cp "$ue4ss/Mods/mods.txt" "$work/mods-before.txt"
+"$repo/tools/run_unattended.sh" --game "$game" --no-launch --with SGBuildOverlay --with SGGameUpdate SGTypes >"$out"
+check "a --with run restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
+check "a --with run keeps a --with mod that was installed" test -f "$ue4ss/Mods/SGBuildOverlay/scripts/main.lua"
+check "a --with run restores that mod's tag file" contains "$tags/SGMod_SGBuildOverlay.ini" "Item.Seed.Kept"
+check "a --with run removes a --with mod it installed" test ! -e "$ue4ss/Mods/SGGameUpdate"
+check "a --with mod must exist" bash -c "! '$repo/tools/run_unattended.sh' --game '$game' --no-launch --with NoSuchMod SGTypes 2>/dev/null"
 "$repo/tools/gen_game_types.sh" --game "$game" --no-launch >"$out"
 check "types run prepares SGTypes" contains "$out" "SGTypes/capture"
 check "types run removes SGTypes" test ! -e "$ue4ss/Mods/SGTypes"

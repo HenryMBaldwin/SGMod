@@ -4,15 +4,17 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: tools/install.sh [--dry-run] [--game DIR] [MOD...]
+Usage: tools/install.sh [--dry-run] [--game DIR] [--uninstall] [MOD...]
 
 Installs the SGMod library to ue4ss/Mods/shared/sgmod and each named mod from
 mods/ to ue4ss/Mods/<MOD>, adding it to mods.txt. On a supported game build it
 also installs the Blueprint-hook signature and enables
 HookProcessLocalScriptFunction.
 
-  --dry-run   Show every change without making it.
-  --game DIR  The game folder (default: $SG_GAME_DIR, then the Steam default).
+  --dry-run    Show every change without making it.
+  --game DIR   The game folder (default: $SG_GAME_DIR, then the Steam default).
+  --uninstall  Remove each named mod: its folder (config and state included),
+               its mods.txt line and its gameplay tag file. The library stays.
 EOF
 }
 
@@ -20,11 +22,13 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 steam_game="$HOME/.steam/steam/steamapps/common/Serpent's Gaze"
 game="${SG_GAME_DIR:-$steam_game}"
 dry_run=0
+uninstall=0
 mods=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run) dry_run=1 ;;
+        --uninstall) uninstall=1 ;;
         --game)
             game="$2"
             shift
@@ -62,6 +66,7 @@ ue4ss="$win64/ue4ss"
 exe="$win64/NinjaGarden-Win64-Shipping.exe"
 settings="$ue4ss/UE4SS-settings.ini"
 mods_txt="$ue4ss/Mods/mods.txt"
+tags_directory="$win64/../../Config/Tags"
 manifest="$repo/compat/manifest.lua"
 
 [[ -f "$exe" ]] || fail "game not found at $game (pass --game DIR or set SG_GAME_DIR)"
@@ -69,7 +74,7 @@ manifest="$repo/compat/manifest.lua"
 
 for mod in "${mods[@]}"; do
     [[ "$mod" =~ ^[A-Za-z0-9_-]+$ ]] || fail "mod names may contain only letters, digits, _ and -: $mod"
-    [[ -f "$repo/mods/$mod/scripts/main.lua" ]] || fail "no mod named $mod in $repo/mods"
+    [[ $uninstall -eq 1 || -f "$repo/mods/$mod/scripts/main.lua" ]] || fail "no mod named $mod in $repo/mods"
 done
 
 manifest_value() {
@@ -190,6 +195,26 @@ add_to_mods_txt() {
     rewrite_file "$mods_txt" mods_txt_adder "$mod"
 }
 
+mods_txt_remover() {
+    awk -v mod="$1" '$0 !~ "^[[:space:]]*" mod "[[:space:]]*:"' "$2"
+}
+
+uninstall_mod() {
+    local mod="$1"
+    if grep -qE "^[[:space:]]*$mod[[:space:]]*:" "$mods_txt"; then
+        change "remove $mod from mods.txt"
+        [[ $dry_run -eq 1 ]] || rewrite_file "$mods_txt" mods_txt_remover "$mod"
+    fi
+    if [[ -d "$ue4ss/Mods/$mod" ]]; then
+        change "remove $ue4ss/Mods/$mod"
+        [[ $dry_run -eq 1 ]] || rm -rf "$ue4ss/Mods/$mod"
+    fi
+    if [[ -f "$tags_directory/SGMod_$mod.ini" ]]; then
+        change "remove the gameplay tag file SGMod_$mod.ini"
+        [[ $dry_run -eq 1 ]] || rm -f "$tags_directory/SGMod_$mod.ini"
+    fi
+}
+
 # Installs the bundled signature, keeping a copy of a different file that was already there.
 install_signature() {
     local source="$repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua"
@@ -218,6 +243,14 @@ install_signature() {
 [[ $dry_run -eq 1 ]] && say "dry run: nothing will be changed"
 say "game: $win64"
 
+if [[ $uninstall -eq 1 ]]; then
+    for mod in "${mods[@]}"; do
+        uninstall_mod "$mod"
+    done
+    say "done"
+    exit 0
+fi
+
 exe_hash="$(sha256sum "$exe" | cut -d' ' -f1)"
 dll_hash="$(sha256sum "$ue4ss/UE4SS.dll" | cut -d' ' -f1)"
 supported_exe="$(manifest_value exe_sha256)"
@@ -228,7 +261,6 @@ if [[ "$dll_hash" != "$supported_dll" ]]; then
 fi
 
 sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
-tags_directory="$win64/../../Config/Tags"
 if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
     change "create NinjaGarden/Config/Tags for gameplay tags registered by mods"
     [[ $dry_run -eq 1 ]] || mkdir -p "$tags_directory"

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Runs one mod alone in the game until it writes capture/complete, then restores the mod setup.
+# Runs one mod, alone or with the mods it checks, until it writes capture/complete, then restores the mod setup.
 set -euo pipefail
 
 usage() {
     cat <<'EOF2'
-Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] [--restore-saves] MOD
+Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] [--restore-saves] [--with MOD]... MOD
 
 Installs MOD from mods/, enables it alone in mods.txt, backs up saves, launches
 Serpent's Gaze through Steam, and waits for MOD to write capture/complete. The
@@ -14,6 +14,8 @@ if MOD times out or reports a status other than "complete". --no-launch
 prepares and restores without launching Steam. --restore-saves waits for the
 game to exit and puts the backed-up saves back. The game renders off-screen with
 no window (SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
+--with MOD installs and enables another mod for the run; repeatable. Each run
+mod's folder and gameplay tag file are restored afterwards.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
@@ -31,6 +33,7 @@ launch=1
 out=""
 mod_name=""
 restore_saves=0
+with_mods=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -47,6 +50,11 @@ while [[ $# -gt 0 ]]; do
         --out)
             [[ $# -ge 2 ]] || { echo "error: --out needs a directory" >&2; exit 2; }
             out="$2"
+            shift
+            ;;
+        --with)
+            [[ $# -ge 2 ]] || { echo "error: --with needs a mod" >&2; exit 2; }
+            with_mods+=("$2")
             shift
             ;;
         --no-launch) launch=0 ;;
@@ -69,8 +77,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$mod_name" ]] || { usage >&2; exit 2; }
-[[ "$mod_name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "error: invalid mod name: $mod_name" >&2; exit 2; }
-[[ -d "$repo/mods/$mod_name" ]] || { echo "error: no mod named $mod_name in mods/" >&2; exit 2; }
+run_mods=("$mod_name" "${with_mods[@]}")
+for run_mod in "${run_mods[@]}"; do
+    [[ "$run_mod" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "error: invalid mod name: $run_mod" >&2; exit 2; }
+    [[ -d "$repo/mods/$run_mod" ]] || { echo "error: no mod named $run_mod in mods/" >&2; exit 2; }
+done
 [[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || { echo "error: timeout must be a positive integer" >&2; exit 2; }
 
 win64="$game/NinjaGarden/Binaries/Win64"
@@ -79,8 +90,8 @@ ue4ss="$win64/ue4ss"
 exe="$win64/NinjaGarden-Win64-Shipping.exe"
 mods_directory="$ue4ss/Mods"
 mods_txt="$mods_directory/mods.txt"
-installed_mod="$mods_directory/$mod_name"
-capture="$installed_mod/capture"
+tags_directory="$win64/../../Config/Tags"
+capture="$mods_directory/$mod_name/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
 read -r -a launch_args <<<"${SG_LAUNCH_ARGS:--RenderOffScreen}"
@@ -110,21 +121,23 @@ if [[ $launch -eq 1 && -f "$user_settings" ]]; then
 fi
 
 snapshot="$(mktemp -d "$ue4ss/.sgmod-unattended.XXXXXX")"
-had_mod=0
-if [[ -e "$installed_mod" ]]; then
-    had_mod=1
-    cp -a "$installed_mod" "$snapshot/$mod_name"
-fi
+mkdir -p "$snapshot/mods" "$snapshot/tags"
+for run_mod in "${run_mods[@]}"; do
+    [[ -e "$mods_directory/$run_mod" ]] && cp -a "$mods_directory/$run_mod" "$snapshot/mods/$run_mod"
+    [[ -e "$tags_directory/SGMod_$run_mod.ini" ]] && cp -a "$tags_directory/SGMod_$run_mod.ini" "$snapshot/tags/"
+done
 cp -a "$mods_txt" "$snapshot/mods.txt"
 
 restore() {
-    local restored_mods="$mods_txt.sgmod-restore"
+    local restored_mods="$mods_txt.sgmod-restore" run_mod
     sed -E "s/^([[:space:]]*$mod_name[[:space:]]*:[[:space:]]*)1([[:space:]]*)\$/\\10\\2/" "$snapshot/mods.txt" >"$restored_mods"
     mv "$restored_mods" "$mods_txt"
-    rm -rf "$installed_mod"
-    if [[ $had_mod -eq 1 ]]; then
-        mv "$snapshot/$mod_name" "$installed_mod"
-    fi
+    for run_mod in "${run_mods[@]}"; do
+        rm -rf "$mods_directory/$run_mod"
+        [[ -e "$snapshot/mods/$run_mod" ]] && mv "$snapshot/mods/$run_mod" "$mods_directory/$run_mod"
+        rm -f "$tags_directory/SGMod_$run_mod.ini"
+        [[ -e "$snapshot/tags/SGMod_$run_mod.ini" ]] && mv "$snapshot/tags/SGMod_$run_mod.ini" "$tags_directory/"
+    done
     rm -rf "$snapshot"
     [[ $launch -eq 1 ]] || return 0
     local exit_deadline=$((SECONDS + 60))
@@ -157,9 +170,15 @@ restore() {
 }
 trap restore EXIT
 
-"$repo/tools/install.sh" --game "$game" "$mod_name"
-awk -v mod_name="$mod_name" '
-    $0 ~ "^[[:space:]]*" mod_name "[[:space:]]*:" {
+"$repo/tools/install.sh" --game "$game" "${run_mods[@]}"
+awk -v run_mods="${run_mods[*]}" '
+    BEGIN { split(run_mods, names, " "); for (i in names) enabled[names[i]] = 1 }
+    {
+        name = $0
+        sub(/^[[:space:]]*/, "", name)
+        sub(/[[:space:]]*:.*$/, "", name)
+    }
+    (name in enabled) && /:[[:space:]]*[01][[:space:]]*$/ {
         sub(/:[[:space:]]*[01][[:space:]]*$/, ": 1")
         print
         next
