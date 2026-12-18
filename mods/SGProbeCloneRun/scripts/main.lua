@@ -193,6 +193,63 @@ sg.events.on("map_loaded", function()
     report("map loaded")
 end)
 
+local function pawn_location()
+    return util.safe(function()
+        local location = sg.player.controller().Pawn:K2_GetActorLocation()
+        return string.format("%.0f %.0f %.0f", location.X, location.Y, location.Z)
+    end) or "?"
+end
+
+local function is_local_pawn(actor)
+    local pawn = util.safe(function()
+        return sg.player.controller().Pawn
+    end)
+    return pawn ~= nil and util.address(actor) == util.address(pawn)
+end
+
+local LEVEL_FUNCTIONS = {
+    native = {
+        "/Script/NinjaGarden.NG_Run_GameState:OnLevelShown",
+        "/Script/NinjaGarden.NG_Run_GameState:OnLevelHidden",
+        "/Script/NinjaGarden.NG_Run_GameMode:CheckIfReadyToStart",
+        "/Script/NinjaGarden.NG_Run_GameMode:LevelCompleted",
+        "/Script/NinjaGarden.NG_Run_GameMode:HandleLevelHidden",
+    },
+    blueprint = {
+        "/Game/Blueprints/Gameflow/BP_Run_GameMode.BP_Run_GameMode_C:OnLevelStarted_Event",
+        "/Game/Blueprints/Gameflow/BP_Run_GameMode.BP_Run_GameMode_C:OnLevelPreLoad_Event",
+    },
+}
+local MOVE_FUNCTIONS = {
+    "/Script/Engine.Actor:K2_TeleportTo",
+    "/Script/Engine.Actor:K2_SetActorLocation",
+}
+
+for kind, paths in pairs(LEVEL_FUNCTIONS) do
+    for _, path in ipairs(paths) do
+        local short = path:match(":(.+)$")
+        local hook = sg.hooks[kind](path, {
+            after = function()
+                mod.log:info("level trace: %s; player at %s", short, pawn_location())
+            end,
+        })
+        if hook.reason then
+            mod.log:warn("level trace: could not hook %s: %s", short, hook.reason)
+        end
+    end
+end
+
+for _, path in ipairs(MOVE_FUNCTIONS) do
+    local short = path:match(":(.+)$")
+    sg.hooks.native(path, {
+        after = function(context)
+            if is_local_pawn(context:get()) then
+                mod.log:info("level trace: %s on the player; player at %s", short, pawn_location())
+            end
+        end,
+    })
+end
+
 sg.input.bind(mod.config.chest_key, spawn_chest)
 
 sg.input.bind(mod.config.report_key, function()
