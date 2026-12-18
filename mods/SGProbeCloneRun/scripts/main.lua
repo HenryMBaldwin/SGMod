@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- Spawns a seed chest in front of the player in each run's first room. F5 sets Strength to 999, F6 toggles god mode.
+-- Spawns a seed chest in front of the player in each run's first room. F5 equips the Strength attribute item at a high level, F6 toggles god mode.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -264,8 +264,8 @@ sg.events.on("level_shown", function()
     end
 end)
 
--- Strength the strength key sets.
-local CHEAT_STRENGTH = 999
+-- Level the strength key equips the Strength attribute item at.
+local CHEAT_STRENGTH_LEVEL = 100
 
 local function set_attribute(set_name, name, value)
     local ok, err = pcall(function()
@@ -277,12 +277,21 @@ local function set_attribute(set_name, name, value)
 end
 
 sg.input.bind(mod.config.kill_key, function()
-    local ok, err = set_attribute("PlayerAttributeSet", "Strength", CHEAT_STRENGTH)
-    mod.log:info(
-        "set Strength: %s; Strength now %s",
-        ok and "ok" or tostring(err),
-        tostring(attribute(sg.player.state(), "PlayerAttributeSet", "Strength"))
-    )
+    local state = sg.player.state()
+    local before = attribute(state, "PlayerAttributeSet", "Strength")
+    local strength = sg.content.items.get("weed", "Strength")
+    local ok, err = pcall(function()
+        state:EquipItem(assert(strength, "no Strength item in the catalog").object, CHEAT_STRENGTH_LEVEL, true)
+    end)
+    sg.timer.after_frames(2, function()
+        mod.log:info(
+            "equipped Strength at level %d: %s; Strength %s to %s",
+            CHEAT_STRENGTH_LEVEL,
+            ok and "ok" or tostring(err),
+            tostring(before),
+            tostring(attribute(state, "PlayerAttributeSet", "Strength"))
+        )
+    end)
 end)
 
 local god_mode
