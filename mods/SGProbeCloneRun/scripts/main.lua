@@ -269,9 +269,9 @@ local CHEAT_STRENGTH = 999
 
 local function set_attribute(set_name, name, value)
     local ok, err = pcall(function()
-        local attribute = sg.player.state()[set_name][name]
-        attribute.BaseValue = value
-        attribute.CurrentValue = value
+        local data = sg.player.state()[set_name][name]
+        data.BaseValue = value
+        data.CurrentValue = value
     end)
     return ok, err
 end
