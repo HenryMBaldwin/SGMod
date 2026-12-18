@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import os
 import re
+import struct
 import sys
 import tomllib
 from pathlib import Path
@@ -53,6 +54,16 @@ def accepts(group, object_type):
     if group == "functions":
         return object_type == "Function"
     return object_type != "Package"
+
+
+def validate_maps(maps, directory):
+    errors = []
+    for role, name in sorted(maps.items()):
+        # IoStore stores each ASCII filename as a length-prefixed, NUL-terminated string.
+        filename = (name + ".umap\0").encode()
+        if struct.pack("<i", len(filename)) + filename not in directory:
+            errors.append(f"maps.{role}: missing {name}.umap")
+    return errors
 
 
 def resolve(spec, index):
@@ -106,8 +117,18 @@ def check():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dump", type=Path, default=None, help="UE4SS object dump (default: the game's ue4ss folder)")
-    parser.add_argument("--check", action="store_true", help="only check that the output matches the spec")
+    game = Path(os.environ.get("SG_GAME_DIR", STEAM_GAME))
+    parser.add_argument("--utoc", type=Path, default=game / "NinjaGarden/Content/Paks/NinjaGarden-Windows.utoc")
+    parser.add_argument("--check", action="store_true", help="check the spec hash and packaged map names")
     arguments = parser.parse_args()
+    with open(SPEC, "rb") as spec_file:
+        spec = tomllib.load(spec_file)
+    try:
+        missing = validate_maps(spec.get("maps", {}), arguments.utoc.read_bytes())
+    except OSError as error:
+        parser.error(str(error))
+    if missing:
+        parser.error(f"{arguments.utoc}: " + ", ".join(missing))
     if arguments.check:
         return check()
 
@@ -115,8 +136,6 @@ def main():
     if not dump.exists():
         print(f"no object dump at {dump}; pass --dump or run the probe launch first", file=sys.stderr)
         return 1
-    with open(SPEC, "rb") as spec_file:
-        spec = tomllib.load(spec_file)
     resolved, errors = resolve(spec, index_dump(dump))
     if errors:
         print("gamedata/spec.toml entries not found in " + dump.name + ":", file=sys.stderr)
