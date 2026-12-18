@@ -3,7 +3,6 @@ plan.md
 __pycache__/
 mods/SGGameUpdate/capture/*
 !mods/SGGameUpdate/capture/.keep
-.markdownlint.json
 /types/game/
 mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
