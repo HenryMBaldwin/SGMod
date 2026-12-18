@@ -12,14 +12,14 @@ capture folder is copied to --out (default: a new folder under $TMPDIR). The
 previous mods.txt and any installed copy of MOD are restored on exit. Exits 1
 if MOD times out or reports a status other than "complete". --no-launch
 prepares and restores without launching Steam. --restore-saves waits for the
-game to exit and puts the backed-up saves back. The game runs in a small window
-(SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
+game to exit and puts the backed-up saves back. The game renders off-screen with
+no window (SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
   SG_STEAM_BIN      Steam executable (default: steam).
   SG_STEAM_APP_ID   Steam application id (default: 3069050).
-  SG_LAUNCH_ARGS    Arguments passed to the game (default: -windowed -ResX=640 -ResY=360).
+  SG_LAUNCH_ARGS    Arguments passed to the game (default: -RenderOffScreen).
 EOF2
 }
 
@@ -83,7 +83,7 @@ installed_mod="$mods_directory/$mod_name"
 capture="$installed_mod/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
-read -r -a launch_args <<<"${SG_LAUNCH_ARGS:--windowed -ResX=640 -ResY=360}"
+read -r -a launch_args <<<"${SG_LAUNCH_ARGS:--RenderOffScreen}"
 
 [[ -f "$exe" ]] || { echo "error: game not found at $game" >&2; exit 1; }
 [[ "$app_id" =~ ^[0-9]+$ ]] || { echo "error: SG_STEAM_APP_ID must be numeric" >&2; exit 2; }
