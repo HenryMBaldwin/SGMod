@@ -171,5 +171,15 @@ sed -i '/^BPModLoaderMod/a SGGameUpdate : 1' "$ue4ss/Mods/mods.txt"
 "$repo/tools/game_update.sh" --game "$game" --no-launch >"$out"
 check "game-update leaves its mod disabled" grep -qx "SGGameUpdate : 0" "$ue4ss/Mods/mods.txt"
 
+# Any mod can run unattended; an unknown one is an error.
+game="$(make_game)"
+ue4ss="$game/NinjaGarden/Binaries/Win64/ue4ss"
+cp "$ue4ss/Mods/mods.txt" "$work/mods-before.txt"
+"$repo/tools/run_unattended.sh" --game "$game" --no-launch SGProbeItems >"$out"
+check "unattended run prepares a probe" contains "$out" "SGProbeItems/capture"
+check "unattended run restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
+check "unattended run removes a mod it installed" test ! -e "$ue4ss/Mods/SGProbeItems"
+check "unattended run needs a known mod" bash -c "! '$repo/tools/run_unattended.sh' --game '$game' --no-launch NoSuchMod 2>/dev/null"
+
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

@@ -46,9 +46,13 @@ gen-types *catalog:
 gen-deities *tags:
     python3 tools/gen_deities.py {{ if tags == "" { "" } else { "--tags " + tags } }}
 
-# Install SGGameUpdate, launch through Steam, and regenerate captured game data.
+# Capture game data unattended through SGGameUpdate and regenerate everything derived from it
 game-update *args:
     tools/game_update.sh {{ args }}
+
+# Run a research probe mod unattended and print where its capture was copied
+probe mod *args:
+    tools/run_unattended.sh {{ args }} {{ mod }}
 
 # Regenerate game paths from a UE4SS object dump (default: the game's ue4ss folder)
 gen-paths *dump:

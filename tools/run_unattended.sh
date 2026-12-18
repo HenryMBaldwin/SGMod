@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Runs one mod alone in the game until it writes capture/complete, then restores the mod setup.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF2'
+Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] MOD
+
+Installs MOD from mods/, enables it alone in mods.txt, backs up saves, launches
+Serpent's Gaze through Steam, and waits for MOD to write capture/complete. The
+capture folder is copied to --out (default: a new folder under $TMPDIR). The
+previous mods.txt and any installed copy of MOD are restored on exit. Exits 1
+if MOD times out or reports a status other than "complete". --no-launch
+prepares and restores without launching Steam.
+
+Environment:
+  SG_GAME_DIR       Game folder, used when --game is omitted.
+  SG_STEAM_BIN      Steam executable (default: steam).
+  SG_STEAM_APP_ID   Steam application id (default: 3069050).
+EOF2
+}
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+steam_game="$HOME/.steam/steam/steamapps/common/Serpent's Gaze"
+game="${SG_GAME_DIR:-$steam_game}"
+timeout_seconds=180
+launch=1
+out=""
+mod_name=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --game)
+            [[ $# -ge 2 ]] || { echo "error: --game needs a directory" >&2; exit 2; }
+            game="$2"
+            shift
+            ;;
+        --timeout)
+            [[ $# -ge 2 ]] || { echo "error: --timeout needs seconds" >&2; exit 2; }
+            timeout_seconds="$2"
+            shift
+            ;;
+        --out)
+            [[ $# -ge 2 ]] || { echo "error: --out needs a directory" >&2; exit 2; }
+            out="$2"
+            shift
+            ;;
+        --no-launch) launch=0 ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "error: unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+        *)
+            [[ -z "$mod_name" ]] || { echo "error: only one mod can run at a time" >&2; exit 2; }
+            mod_name="$1"
+            ;;
+    esac
+    shift
+done
+
+[[ -n "$mod_name" ]] || { usage >&2; exit 2; }
+[[ "$mod_name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "error: invalid mod name: $mod_name" >&2; exit 2; }
+[[ -d "$repo/mods/$mod_name" ]] || { echo "error: no mod named $mod_name in mods/" >&2; exit 2; }
+[[ "$timeout_seconds" =~ ^[1-9][0-9]*$ ]] || { echo "error: timeout must be a positive integer" >&2; exit 2; }
+
+win64="$game/NinjaGarden/Binaries/Win64"
+[[ -d "$win64" ]] || win64="$game"
+ue4ss="$win64/ue4ss"
+exe="$win64/NinjaGarden-Win64-Shipping.exe"
+mods_directory="$ue4ss/Mods"
+mods_txt="$mods_directory/mods.txt"
+installed_mod="$mods_directory/$mod_name"
+capture="$installed_mod/capture"
+steam_bin="${SG_STEAM_BIN:-steam}"
+app_id="${SG_STEAM_APP_ID:-3069050}"
+
+[[ -f "$exe" ]] || { echo "error: game not found at $game" >&2; exit 1; }
+[[ "$app_id" =~ ^[0-9]+$ ]] || { echo "error: SG_STEAM_APP_ID must be numeric" >&2; exit 2; }
+[[ -f "$mods_txt" ]] || { echo "error: UE4SS mods.txt not found at $mods_txt" >&2; exit 1; }
+
+if [[ $launch -eq 1 ]] && pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
+    echo "error: Serpent's Gaze is already running; close it first" >&2
+    exit 1
+fi
+
+saves="$game/../../compatdata/$app_id/pfx/drive_c/users/steamuser/AppData/Local/SerpentsGaze/Saved/SaveGames"
+save_backup=""
+if [[ $launch -eq 1 && -d "$saves" ]]; then
+    save_backup="${XDG_STATE_HOME:-$HOME/.local/state}/sgmod/save-backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$save_backup"
+    cp -a "$saves/." "$save_backup/"
+    echo "backed up saves to $save_backup"
+fi
+
+snapshot="$(mktemp -d "$ue4ss/.sgmod-unattended.XXXXXX")"
+had_mod=0
+if [[ -e "$installed_mod" ]]; then
+    had_mod=1
+    cp -a "$installed_mod" "$snapshot/$mod_name"
+fi
+cp -a "$mods_txt" "$snapshot/mods.txt"
+
+restore() {
+    local restored_mods="$mods_txt.sgmod-restore"
+    sed -E "s/^([[:space:]]*$mod_name[[:space:]]*:[[:space:]]*)1([[:space:]]*)\$/\\10\\2/" "$snapshot/mods.txt" >"$restored_mods"
+    mv "$restored_mods" "$mods_txt"
+    rm -rf "$installed_mod"
+    if [[ $had_mod -eq 1 ]]; then
+        mv "$snapshot/$mod_name" "$installed_mod"
+    fi
+    rm -rf "$snapshot"
+    if [[ -n "$save_backup" ]]; then
+        if diff -rq "$save_backup" "$saves" >/dev/null; then
+            echo "saves unchanged"
+        else
+            echo "warning: the game changed its saves during the run; the previous saves are in $save_backup" >&2
+        fi
+    fi
+}
+trap restore EXIT
+
+"$repo/tools/install.sh" --game "$game" "$mod_name"
+awk -v mod_name="$mod_name" '
+    $0 ~ "^[[:space:]]*" mod_name "[[:space:]]*:" {
+        sub(/:[[:space:]]*[01][[:space:]]*$/, ": 1")
+        print
+        next
+    }
+    /^[[:space:]]*[^;[:space:]][^:]*[[:space:]]*:[[:space:]]*[01][[:space:]]*$/ {
+        sub(/[01][[:space:]]*$/, "0")
+    }
+    { print }
+' "$mods_txt" >"$mods_txt.sgmod-unattended"
+mv "$mods_txt.sgmod-unattended" "$mods_txt"
+mkdir -p "$capture"
+find "$capture" -mindepth 1 ! -name .keep -delete
+
+if [[ $launch -eq 0 ]]; then
+    echo "prepared capture: $capture"
+    exit 0
+fi
+
+echo "launching Steam app $app_id"
+"$steam_bin" -applaunch "$app_id"
+
+deadline=$((SECONDS + timeout_seconds))
+while [[ ! -f "$capture/complete" && $SECONDS -lt $deadline ]]; do
+    sleep 1
+done
+
+if [[ ! -f "$capture/complete" ]]; then
+    echo "error: $mod_name did not finish within ${timeout_seconds}s" >&2
+    pids="$(pgrep -f '[N]injaGarden-Win64-Shipping\.exe' || true)"
+    if [[ -n "$pids" ]]; then
+        echo "terminating timed-out game process(es): $pids" >&2
+        kill $pids || true
+    fi
+    exit 1
+fi
+
+[[ -n "$out" ]] || out="${TMPDIR:-/tmp}/sgmod-$mod_name-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$out"
+cp -a "$capture/." "$out/"
+status="$(tr -d '\r\n' <"$capture/complete")"
+echo "$mod_name finished: $status; results in $out"
+[[ "$status" == complete ]]
