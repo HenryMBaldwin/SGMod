@@ -117,6 +117,20 @@ function Stub.install()
     NotifyOnNewObject = function(class_path, fn)
         Stub.construct_listeners[#Stub.construct_listeners + 1] = { class_path = class_path, fn = fn, active = true }
     end
+    Stub.current_thread = 1
+    GetCurrentThreadId = function()
+        return Stub.current_thread
+    end
+    GetGameThreadId = function()
+        return 1
+    end
+    FName = function(text)
+        return {
+            ToString = function()
+                return text
+            end,
+        }
+    end
     ModRef = {
         SetSharedVariable = function(_, name, value)
             Stub.shared_variables[name] = value
@@ -175,6 +189,15 @@ function Stub.active_actions()
         end
     end
     return count
+end
+
+-- Wraps a value the way UE4SS passes hook arguments.
+function Stub.param(value)
+    return {
+        get = function()
+            return value
+        end,
+    }
 end
 
 -- Calls a hooked function: before callbacks, then the original result, then after callbacks.

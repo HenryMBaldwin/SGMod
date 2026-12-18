@@ -35,6 +35,7 @@ local test_files = {
     "test_mod",
     "test_hooks",
     "test_wrappers",
+    "test_constraint_check",
 }
 local passed, failures = 0, {}
 

@@ -23,6 +23,9 @@
     "LoadAsset",
     "NotifyOnNewObject",
     "ModRef",
+    "GetCurrentThreadId",
+    "GetGameThreadId",
+    "FName",
     "SGMOD_ROOT"
   ]
 }
