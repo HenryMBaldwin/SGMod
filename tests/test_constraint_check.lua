@@ -45,14 +45,14 @@ end
 local function enter_statue_room(stub, game_honors_override)
     local group = stub.object("BP_Prayer_Statue_Group_C_0", "BP_Prayer_Statue_Group_C", {
         OverrideTag_Statue1 = tag("None"),
-        Statue1 = { PrayerTag = tag("None") },
+        Statue1 = { ChildActor = { PrayerTag = tag("None") } },
     })
     function group:K2_GetActorLocation()
         return { X = 0, Y = 0, Z = 0 }
     end
     stub.construct(STATUE_GROUP_CLASS, group)
     local chosen = game_honors_override and group.OverrideTag_Statue1.TagName:ToString() or "Gameplay.Prayer.Tree"
-    group.Statue1.PrayerTag = tag(chosen)
+    group.Statue1.ChildActor.PrayerTag = tag(chosen)
     stub.call_hook(SETUP_STATUE, nil, stub.param(group), stub.param({}))
 end
 

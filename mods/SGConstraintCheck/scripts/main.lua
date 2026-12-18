@@ -70,6 +70,14 @@ local function tag_name(tag)
     return ok and name or nil
 end
 
+-- Statue1 is the ChildActorComponent; SetupStatue calls Init on its child actor, which sets PrayerTag.
+local function statue1_tag(group)
+    local ok, tag = pcall(function()
+        return group.Statue1.ChildActor.PrayerTag
+    end)
+    return ok and tag_name(tag) or nil
+end
+
 local function thread_detail()
     return IsInGameThread() and "on the game thread" or "off the game thread"
 end
@@ -130,7 +138,7 @@ local setup_hook = sg.hooks.blueprint(SETUP_STATUE, {
             return
         end
         local override = tag_name(group.OverrideTag_Statue1)
-        local statue_tag = tag_name(group.Statue1.PrayerTag)
+        local statue_tag = statue1_tag(group)
         if override ~= config.construct_write_tag then
             set("construct_write", "FAIL", "OverrideTag_Statue1 was " .. tostring(override) .. " at SetupStatue")
         elseif statue_tag == config.construct_write_tag then
