@@ -1,5 +1,5 @@
 -- SGProbeCloneRun: offers an edited seed clone in seed chests and logs whether it survives map changes. F9 logs now.
--- Spawns a seed chest in front of the player in each run's first room; F10 spawns another.
+-- Spawns a seed chest in front of the player in each run's first room.
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch
 
@@ -9,7 +9,6 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({
     config = {
         report_key = "F9",
-        chest_key = "F10",
     },
 })
 
@@ -262,8 +261,6 @@ sg.events.on("level_shown", function()
         spawn_chest()
     end
 end)
-
-sg.input.bind(mod.config.chest_key, spawn_chest)
 
 sg.input.bind(mod.config.report_key, function()
     report("F9")
