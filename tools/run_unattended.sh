@@ -4,14 +4,15 @@ set -euo pipefail
 
 usage() {
     cat <<'EOF2'
-Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] MOD
+Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] [--restore-saves] MOD
 
 Installs MOD from mods/, enables it alone in mods.txt, backs up saves, launches
 Serpent's Gaze through Steam, and waits for MOD to write capture/complete. The
 capture folder is copied to --out (default: a new folder under $TMPDIR). The
 previous mods.txt and any installed copy of MOD are restored on exit. Exits 1
 if MOD times out or reports a status other than "complete". --no-launch
-prepares and restores without launching Steam.
+prepares and restores without launching Steam. --restore-saves waits for the
+game to exit and puts the backed-up saves back.
 
 Environment:
   SG_GAME_DIR       Game folder, used when --game is omitted.
@@ -27,6 +28,7 @@ timeout_seconds=180
 launch=1
 out=""
 mod_name=""
+restore_saves=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -46,6 +48,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --no-launch) launch=0 ;;
+        --restore-saves) restore_saves=1 ;;
         -h | --help)
             usage
             exit 0
@@ -114,12 +117,24 @@ restore() {
         mv "$snapshot/$mod_name" "$installed_mod"
     fi
     rm -rf "$snapshot"
-    if [[ -n "$save_backup" ]]; then
-        if diff -rq "$save_backup" "$saves" >/dev/null; then
-            echo "saves unchanged"
+    [[ -n "$save_backup" ]] || return 0
+    local exit_deadline=$((SECONDS + 60))
+    while pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null && [[ $SECONDS -lt $exit_deadline ]]; do
+        sleep 1
+    done
+    if diff -rq "$save_backup" "$saves" >/dev/null; then
+        echo "saves unchanged"
+    elif [[ $restore_saves -eq 1 ]]; then
+        if pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
+            echo "warning: the game is still running; saves not restored; the previous saves are in $save_backup" >&2
         else
-            echo "warning: the game changed its saves during the run; the previous saves are in $save_backup" >&2
+            rm -rf "$saves"
+            mkdir -p "$saves"
+            cp -a "$save_backup/." "$saves/"
+            echo "the game changed its saves; restored them from $save_backup"
         fi
+    else
+        echo "warning: the game changed its saves during the run; the previous saves are in $save_backup" >&2
     fi
 }
 trap restore EXIT

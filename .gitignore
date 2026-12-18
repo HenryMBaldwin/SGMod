@@ -9,3 +9,5 @@ mods/SGProbeItems/capture/*
 !mods/SGProbeItems/capture/.keep
 mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
+mods/SGProbeEquip/capture/*
+!mods/SGProbeEquip/capture/.keep
