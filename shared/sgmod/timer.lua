@@ -3,30 +3,30 @@
 local log = require("sgmod.log")
 local report = require("sgmod.report")
 
----@class SG.Timer
----@field handle integer? The UE4SS delayed-action handle.
+---@class SG.TimerHandle
+---@field action_id integer? The UE4SS delayed-action id.
 ---@field cancelled boolean
-local Timer = {}
-Timer.__index = Timer
+local TimerHandle = {}
+TimerHandle.__index = TimerHandle
 
 --- Stops the timer. Safe to call more than once and from inside its own callback.
-function Timer:cancel()
+function TimerHandle:cancel()
     if self.cancelled then
         return
     end
     self.cancelled = true
-    if self.handle then
-        pcall(CancelDelayedAction, self.handle)
+    if self.action_id then
+        pcall(CancelDelayedAction, self.action_id)
     end
 end
 
 --- True until the timer is cancelled or, for a one-shot timer, has fired.
 ---@return boolean
-function Timer:is_active()
+function TimerHandle:is_active()
     return not self.cancelled
 end
 
-local Timers = {}
+local Timer = {}
 
 local function check_count(value, minimum, name, function_name)
     if math.type(value) ~= "integer" or value < minimum then
@@ -35,9 +35,9 @@ local function check_count(value, minimum, name, function_name)
 end
 
 local function start(schedule, amount, fn, repeats, label)
-    local timer = setmetatable({ cancelled = false }, Timer)
+    local timer = setmetatable({ cancelled = false }, TimerHandle)
     local protected = report.protect(fn, label)
-    timer.handle = schedule(amount, function()
+    timer.action_id = schedule(amount, function()
         if timer.cancelled then
             return
         end
@@ -47,6 +47,10 @@ local function start(schedule, amount, fn, repeats, label)
         protected()
     end)
     return timer
+end
+
+local function inactive_timer()
+    return setmetatable({ cancelled = true }, TimerHandle)
 end
 
 local function frames_available(label)
@@ -60,8 +64,8 @@ end
 --- Calls fn once on the game thread after delay_ms milliseconds.
 ---@param delay_ms integer
 ---@param fn fun()
----@return SG.Timer
-function Timers.after(delay_ms, fn)
+---@return SG.TimerHandle
+function Timer.after(delay_ms, fn)
     check_count(delay_ms, 0, "delay_ms", "after")
     return start(ExecuteInGameThreadWithDelay, delay_ms, fn, false, report.label("timer.after", 2))
 end
@@ -69,8 +73,8 @@ end
 --- Calls fn on the game thread every period_ms milliseconds.
 ---@param period_ms integer
 ---@param fn fun()
----@return SG.Timer
-function Timers.every(period_ms, fn)
+---@return SG.TimerHandle
+function Timer.every(period_ms, fn)
     check_count(period_ms, 1, "period_ms", "every")
     return start(LoopInGameThreadWithDelay, period_ms, fn, true, report.label("timer.every", 2))
 end
@@ -78,12 +82,12 @@ end
 --- Calls fn once on the game thread after the given number of frames. Inactive without the EngineTick hook.
 ---@param frames integer
 ---@param fn fun()
----@return SG.Timer
-function Timers.after_frames(frames, fn)
+---@return SG.TimerHandle
+function Timer.after_frames(frames, fn)
     check_count(frames, 1, "frames", "after_frames")
     local label = report.label("timer.after_frames", 2)
     if not frames_available(label) then
-        return setmetatable({ cancelled = true }, Timer)
+        return inactive_timer()
     end
     return start(ExecuteInGameThreadAfterFrames, frames, fn, false, label)
 end
@@ -91,14 +95,14 @@ end
 --- Calls fn on the game thread every given number of frames. Inactive without the EngineTick hook.
 ---@param frames integer
 ---@param fn fun()
----@return SG.Timer
-function Timers.every_frames(frames, fn)
+---@return SG.TimerHandle
+function Timer.every_frames(frames, fn)
     check_count(frames, 1, "frames", "every_frames")
     local label = report.label("timer.every_frames", 2)
     if not frames_available(label) then
-        return setmetatable({ cancelled = true }, Timer)
+        return inactive_timer()
     end
     return start(LoopInGameThreadAfterFrames, frames, fn, true, label)
 end
 
-return Timers
+return Timer

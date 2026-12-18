@@ -30,13 +30,13 @@ return {
     },
 
     {
-        "key combines address and name",
+        "identity combines address and name",
         function(stub)
             local util = require("sgmod.util")
             local first, second = stub.object("Foo_C_1"), stub.object("Foo_C_2")
-            assert(util.key(first):match(":Foo_C_1$"))
-            assert(util.key(first) ~= util.key(second))
-            assert(util.key({}) == nil)
+            assert(util.identity(first):match(":Foo_C_1$"))
+            assert(util.identity(first) ~= util.identity(second))
+            assert(util.identity({}) == nil)
         end,
     },
 

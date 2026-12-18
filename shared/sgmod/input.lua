@@ -11,14 +11,14 @@ local MODIFIER_NAMES = {
     alt = "ALT",
 }
 
----@class SG.KeyBind
+---@class SG.KeyBindHandle
 ---@field key_name string
 ---@field active boolean
-local KeyBind = {}
-KeyBind.__index = KeyBind
+local KeyBindHandle = {}
+KeyBindHandle.__index = KeyBindHandle
 
 --- Stops the callback from running. UE4SS keeps the bind registered until the mod unloads.
-function KeyBind:remove()
+function KeyBindHandle:remove()
     self.active = false
 end
 
@@ -55,10 +55,10 @@ end
 ---@param key_name string A name from UE4SS's Key table, such as "F7" or "A". Case does not matter.
 ---@param fn fun()
 ---@param modifier_names string[]? Any of "ctrl", "shift", "alt".
----@return SG.KeyBind
+---@return SG.KeyBindHandle
 function Input.bind(key_name, fn, modifier_names)
     local key = resolve_key(key_name)
-    local bind = setmetatable({ key_name = key_name, active = true }, KeyBind)
+    local bind = setmetatable({ key_name = key_name, active = true }, KeyBindHandle)
     local protected = report.protect(fn, report.label("input.bind " .. key_name, 2))
     local callback = function()
         if bind.active then

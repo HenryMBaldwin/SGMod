@@ -30,7 +30,7 @@ end
 --- The object's FName as a string, or nil if it cannot be read.
 ---@param object any
 ---@return string?
-function Util.nameof(object)
+function Util.name(object)
     return Util.safe(function()
         return object:GetFName():ToString()
     end)
@@ -39,7 +39,7 @@ end
 --- The name of the object's class, or nil if it cannot be read.
 ---@param object any
 ---@return string?
-function Util.classname(object)
+function Util.class_name(object)
     return Util.safe(function()
         return object:GetClass():GetFName():ToString()
     end)
@@ -48,7 +48,7 @@ end
 --- The object's memory address, or nil if it cannot be read.
 ---@param object any
 ---@return integer?
-function Util.addr(object)
+function Util.address(object)
     return Util.safe(function()
         return object:GetAddress()
     end)
@@ -57,18 +57,18 @@ end
 --- Identity string for a live object, built from its address and FName.
 ---@param object any
 ---@return string?
-function Util.key(object)
-    local address = Util.addr(object)
+function Util.identity(object)
+    local address = Util.address(object)
     if not address then
         return nil
     end
-    return string.format("%x:%s", address, Util.nameof(object) or "?")
+    return string.format("%x:%s", address, Util.name(object) or "?")
 end
 
 --- Length of a TArray or Lua table, or 0 if it cannot be read.
 ---@param array any
 ---@return integer
-function Util.len(array)
+function Util.length(array)
     return Util.safe(function()
         return #array
     end) or 0
@@ -79,7 +79,7 @@ end
 ---@return any[]
 function Util.list(array)
     local items = {}
-    for i = 1, Util.len(array) do
+    for i = 1, Util.length(array) do
         local item = Util.safe(function()
             return array[i]
         end)

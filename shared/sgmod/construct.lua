@@ -4,14 +4,14 @@ local report = require("sgmod.report")
 
 local Construct = {}
 
----@class SG.ConstructListener
+---@class SG.ConstructHandle
 ---@field class_path string
 ---@field active boolean
-local Listener = {}
-Listener.__index = Listener
+local ConstructHandle = {}
+ConstructHandle.__index = ConstructHandle
 
 --- Stops the callback. UE4SS drops its registration the next time an object of the class is constructed.
-function Listener:remove()
+function ConstructHandle:remove()
     self.active = false
 end
 
@@ -19,20 +19,20 @@ end
 --- This is construction, not spawning: the object may not be initialized, placed in the world or set up yet.
 ---@param class_path string Full class path, such as "/Script/Engine.Actor" or "/Game/Path/BP_Thing.BP_Thing_C".
 ---@param fn fun(object: any)
----@return SG.ConstructListener
+---@return SG.ConstructHandle
 function Construct.on_construct(class_path, fn)
     if type(class_path) ~= "string" or class_path:sub(1, 1) ~= "/" then
         error("sg.on_construct: class_path must be a full class path, such as /Script/Engine.Actor", 2)
     end
-    local listener = setmetatable({ class_path = class_path, active = true }, Listener)
+    local handle = setmetatable({ class_path = class_path, active = true }, ConstructHandle)
     local protected = report.protect(fn, report.label("on_construct " .. class_path:match("[^./]+$"), 2))
     NotifyOnNewObject(class_path, function(object)
-        if not listener.active then
+        if not handle.active then
             return true
         end
         protected(object)
     end)
-    return listener
+    return handle
 end
 
 return Construct

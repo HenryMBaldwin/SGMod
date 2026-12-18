@@ -16,7 +16,7 @@ local DENIED_PATTERNS = {
     "KismetArrayLibrary",
 }
 
----@class SG.Hook
+---@class SG.HookHandle
 ---@field path string
 ---@field active boolean False once removed or refused.
 ---@field registered boolean True while UE4SS holds the hook.
@@ -24,11 +24,10 @@ local DENIED_PATTERNS = {
 ---@field mutates boolean?
 ---@field pre_id integer?
 ---@field post_id integer?
----@field first_callback function?
----@field second_callback function?
+---@field register_arguments function[]? The callbacks passed to RegisterHook after the path.
 ---@field last_error string?
-local Hook = {}
-Hook.__index = Hook
+local HookHandle = {}
+HookHandle.__index = HookHandle
 
 ---@class SG.NativeHookOptions
 ---@field before (fun(self: any, ...): any)? Runs before the function; a non-nil return overrides its result.
@@ -47,7 +46,7 @@ local function short_name(path)
 end
 
 local function try_register(hook)
-    local ok, pre_id, post_id = pcall(RegisterHook, hook.path, hook.first_callback, hook.second_callback)
+    local ok, pre_id, post_id = pcall(RegisterHook, hook.path, table.unpack(hook.register_arguments, 1, 2))
     if not ok or pre_id == nil then
         local message = tostring(pre_id)
         if hook.last_error ~= message then
@@ -84,7 +83,7 @@ end
 
 local function refuse(path, reason)
     log.core:error("hook on %s refused: %s", path, reason)
-    return setmetatable({ path = path, active = false, registered = false, reason = reason }, Hook)
+    return setmetatable({ path = path, active = false, registered = false, reason = reason }, HookHandle)
 end
 
 local function guard_callback(hook, fn, label)
@@ -124,15 +123,19 @@ local function check_path(path, function_name)
     end
 end
 
-local function create(path, options, label, build_callbacks)
+-- Claims the function when the hook mutates. Returns a refused handle if another mod holds the claim.
+local function new_hook(path, options)
     if options.mutates then
         local ok, holder = claims.claim(path)
         if not ok then
             return refuse(path, holder .. " already changes this function's results")
         end
     end
-    local hook = setmetatable({ path = path, active = true, registered = false, mutates = options.mutates }, Hook)
-    hook.first_callback, hook.second_callback = build_callbacks(hook, label)
+    return setmetatable({ path = path, active = true, registered = false, mutates = options.mutates }, HookHandle)
+end
+
+local function start(hook, register_arguments)
+    hook.register_arguments = register_arguments
     if not try_register(hook) then
         queue(hook)
     end
@@ -142,7 +145,7 @@ end
 --- Hooks a native /Script/ function. Runs before, after, or both around each call.
 ---@param path string Full UFunction path, such as "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary:GetRandomItem".
 ---@param options SG.NativeHookOptions
----@return SG.Hook
+---@return SG.HookHandle
 function Hooks.native(path, options)
     check_path(path, "native")
     if path:sub(1, 8) ~= "/Script/" then
@@ -152,17 +155,21 @@ function Hooks.native(path, options)
         error("sg.hooks.native: pass { before = fn } and/or { after = fn }", 2)
     end
     local label = report.label("hook " .. short_name(path), 2)
-    return create(path, options, label, function(hook)
-        return guard_callback(hook, options.before, label .. " before"),
-            guard_callback(hook, options.after, label .. " after")
-    end)
+    local hook = new_hook(path, options)
+    if not hook.active then
+        return hook
+    end
+    return start(hook, {
+        guard_callback(hook, options.before, label .. " before"),
+        guard_callback(hook, options.after, label .. " after"),
+    })
 end
 
 --- Hooks a Blueprint /Game/ function. Runs after each call that goes through the Blueprint interpreter.
 --- Refused, with the reason logged, when this install cannot hook Blueprint functions.
 ---@param path string Full UFunction path, such as "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList".
 ---@param options SG.BlueprintHookOptions
----@return SG.Hook
+---@return SG.HookHandle
 function Hooks.blueprint(path, options)
     check_path(path, "blueprint")
     if path:sub(1, 8) == "/Script/" then
@@ -176,13 +183,15 @@ function Hooks.blueprint(path, options)
         return refuse(path, reason or "Blueprint hooks are unavailable")
     end
     local label = report.label("hook " .. short_name(path), 2)
-    return create(path, options, label, function(hook)
-        return guard_callback(hook, options.after, label .. " after"), nil
-    end)
+    local hook = new_hook(path, options)
+    if not hook.active then
+        return hook
+    end
+    return start(hook, { guard_callback(hook, options.after, label .. " after") })
 end
 
 --- Removes the hook and releases its claim. Safe to call more than once.
-function Hook:remove()
+function HookHandle:remove()
     if not self.active then
         return
     end

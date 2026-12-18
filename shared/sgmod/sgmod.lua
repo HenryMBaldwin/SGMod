@@ -17,7 +17,7 @@ Sgmod.selfcheck = require("sgmod.selfcheck")
 
 --- Returns the calling mod's logger, config and saved state, creating them on first use.
 ---@param options (SG.ModOptions|string)? A table of options, or the mod's folder name.
----@return SG.Mod
+---@return SG.ModContext
 function Sgmod.mod(options)
     return require("sgmod.mod").get(options)
 end

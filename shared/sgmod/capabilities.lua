@@ -15,8 +15,7 @@ local function detect_blueprint_hooks()
     if not settings then
         return false, "could not read UE4SS-settings.ini"
     end
-    local setting = settings:match("\nHookProcessLocalScriptFunction%s*=%s*(%d+)")
-        or settings:match("^HookProcessLocalScriptFunction%s*=%s*(%d+)")
+    local setting = ("\n" .. settings):match("\n%s*HookProcessLocalScriptFunction%s*=%s*(%d+)")
     if setting ~= "1" then
         return false, "HookProcessLocalScriptFunction is not enabled in UE4SS-settings.ini"
     end
