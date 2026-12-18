@@ -10,8 +10,8 @@ You need three things:
 1. **The game with UE4SS and SGMod installed**, as described in the
    [README](../README.md#installing). You'll test your mod in it.
 2. **The `sgmod` tool**, which creates mod projects, copies them into the game
-   while you work, and packages them for release. Until release builds are
-   available, install it with [Rust](https://rustup.rs/)'s package manager:
+   while you work, and packages them for release. Install it with
+   [Rust](https://rustup.rs/)'s package manager:
 
    ```sh
    cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod
@@ -124,10 +124,8 @@ sgmod package
 This writes `dist/HelloBuild-<version>.zip` in the format
 [Thunderstore](https://thunderstore.io/) uses, and refuses with a list of
 problems if anything in the manifest, README or icon breaks Thunderstore's
-rules. Mods will be published on Thunderstore and installed with r2modman once
-Serpent's Gaze has a community there. Until then, share the zip directly:
-players copy its `mod` folder into the game's `ue4ss/Mods` folder and rename it
-to the mod's name.
+rules. Share the zip, and players install it as the
+[README](../README.md#installing) describes.
 
 Versions follow [semantic versioning](https://semver.org/): `1.2.3`, where you
 raise the last number for fixes, the middle one for new features, and the first
@@ -215,7 +213,7 @@ file in the mod's folder in the game, which is the easiest way to browse ids.
 
 ## Deities
 
-`sg.content.deities` lists the seven deities. Each has an `id` such as
+`sg.content.deities.all()` lists the seven deities. Each has an `id` such as
 `"matriarch"`, a `name` such as `"Weeping Matriarch"`, its gameplay `tag`, and
 the paths of its `symbol` and `blessing_icon` textures. Look one up with `by_id`
 or `by_tag`, and list its blessings with `blessings(id)`.
@@ -346,8 +344,8 @@ function's arguments, each wrapped by UE4SS: call `:get()` to read the value.
 `sg.hooks.native` hooks the game's C++ functions; their paths start with
 `/Script/`. `sg.hooks.blueprint` hooks functions written in the game's Blueprint
 scripts, whose paths start with `/Game/`. Blueprint hooks can only run after the
-function. `sg.game.paths` lists the paths SGMod itself uses, and the types from
-"Setting up your editor" show you everything else.
+function. `sg.game.paths` lists the paths SGMod itself uses, and the game's
+types from "Editor support" show you everything else.
 
 If your function returns a value, it replaces the hooked function's result. When
 a hook changes results like this, pass `mutates = true`. SGMod then makes sure

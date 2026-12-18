@@ -16,18 +16,16 @@ You need Serpent's Gaze build 1.0.16307 and UE4SS v4.0.0-40-g69732ea2.
 
 1. Install UE4SS into the game by following its
    [installation guide](https://docs.ue4ss.com/installation-guide.html).
-2. Download `SGMod-<version>.zip` and extract it into the game's folder, the one
-   that contains `NinjaGarden`. On Steam, right-click the game and choose
-   **Manage > Browse local files** to open it.
+2. Download `SGMod-<version>.zip` from the
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases) and extract
+   it into the game's folder, the one that contains `NinjaGarden`. On Steam,
+   right-click the game and choose **Manage > Browse local files** to open it.
 3. For each mod, open its zip, copy the `mod` folder inside it into
    `NinjaGarden/Binaries/Win64/ue4ss/Mods`, and rename the copy to the mod's
    name.
 
 That's all. Each mod switches itself on, and UE4SS's default settings already
 enable everything SGMod needs. To remove a mod, delete its folder from `Mods`.
-
-Mods will install through [Thunderstore](https://thunderstore.io/) and r2modman
-once Serpent's Gaze has a community there.
 
 ## Writing a mod
 
@@ -79,3 +77,14 @@ The `mods` folder holds development mods only: `SGGameUpdate` and `SGTypes`
 capture data for the commands above, `SGCheckRegistration` checks item
 registration during `just game-update`, and `SGConstraintCheck` covers the
 engine checks that need a person at the keyboard.
+
+## Roadmap
+
+- A first release of SGMod and the `sgmod` tool on the releases page.
+- Publishing and installing mods through
+  [Thunderstore](https://thunderstore.io/) and r2modman, once Serpent's Gaze has
+  a community there.
+- Mods made of data files alone, such as new items described in JSON, with no
+  Lua needed.
+- New items that work fully on their first launch, without a restart.
+- Support for more of the game: enemies, rooms and new deities.
