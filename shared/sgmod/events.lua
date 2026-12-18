@@ -15,6 +15,50 @@ Events.HUD_WAIT_FRAMES = 600
 --- Frames a newly constructed game state has for the local pawn to appear in its world before it is ignored.
 Events.MAP_WAIT_FRAMES = 600
 
+---@alias SG.EventName
+---| "catalog_ready" SGMod has read the game's items.
+---| "hud_ready" The HUD appears.
+---| "map_loaded" A new map has loaded and the player is in it.
+---| "level_shown" A new stage of a run has loaded and the player is placed.
+---| "item_equipped" A player gets an item.
+---| "loot_list_generated" A seed chest decides what to offer; host only.
+---| "statue_group_constructed" A pair of prayer statues is created.
+---| "statue_setup" One prayer statue is given its deity.
+
+---@class SG.CatalogReadyEvent
+---@field items SG.Item[]
+
+---@class SG.HudReadyEvent
+---@field root any The HUD's root widget.
+
+---@class SG.MapLoadedEvent
+---@field map string? The map's name, such as "L_Hub".
+---@field pawn any The local player's pawn.
+
+---@class SG.LevelShownEvent
+---@field game_state any
+
+---@class SG.ItemEquippedEvent
+---@field item SG.Item? Nil when the item is not in the catalog.
+---@field object any The game's item asset.
+---@field level integer
+---@field is_local boolean Whether the item went to this machine's player.
+---@field player_state any The receiving player's state.
+
+---@class SG.LootListGeneratedEvent
+---@field items SG.Item[] The offer, in the chest's order.
+---@field objects any[] The game's item assets behind items.
+---@field chest any
+
+---@class SG.StatueGroupConstructedEvent
+---@field group any The statue pair, before the game sets it up.
+
+---@class SG.StatueSetupEvent
+---@field deity SG.Deity?
+---@field deity_tag string? Such as "Gameplay.Prayer.Matriarch".
+---@field statue any
+---@field group any
+
 ---@class SG.EventHandle
 ---@field name string
 ---@field active boolean False once removed or refused.
@@ -244,7 +288,7 @@ local function emit(name, fields)
 end
 
 --- Every event name, sorted.
----@return string[]
+---@return SG.EventName[]
 function Events.names()
     local names = {}
     for name in pairs(DEFINITIONS) do
@@ -256,9 +300,17 @@ end
 
 --- Calls fn with the event's fields each time it fires. Hooks behind the event register on the first subscription.
 --- hud_ready and catalog_ready also call fn at once if they have already fired.
----@param name string One of sg.events.names().
----@param fn fun(fields: table)
+---@param name SG.EventName
+---@param fn fun(event: table)
 ---@return SG.EventHandle
+---@overload fun(name: "catalog_ready", fn: fun(event: SG.CatalogReadyEvent)): SG.EventHandle
+---@overload fun(name: "hud_ready", fn: fun(event: SG.HudReadyEvent)): SG.EventHandle
+---@overload fun(name: "map_loaded", fn: fun(event: SG.MapLoadedEvent)): SG.EventHandle
+---@overload fun(name: "level_shown", fn: fun(event: SG.LevelShownEvent)): SG.EventHandle
+---@overload fun(name: "item_equipped", fn: fun(event: SG.ItemEquippedEvent)): SG.EventHandle
+---@overload fun(name: "loot_list_generated", fn: fun(event: SG.LootListGeneratedEvent)): SG.EventHandle
+---@overload fun(name: "statue_group_constructed", fn: fun(event: SG.StatueGroupConstructedEvent)): SG.EventHandle
+---@overload fun(name: "statue_setup", fn: fun(event: SG.StatueSetupEvent)): SG.EventHandle
 function Events.on(name, fn)
     arguments.check("sg.events.on", "name", name, "string")
     if not DEFINITIONS[name] then

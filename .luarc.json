@@ -12,7 +12,8 @@
   ],
   "workspace.checkThirdParty": false,
   "diagnostics.globals": [
-    "SGMOD_ROOT"
+    "SGMOD_ROOT",
+    "DerefToInt32"
   ],
   "workspace.ignoreDir": [
     "types"

@@ -314,6 +314,14 @@ end
 ---@param kind SG.ItemKind
 ---@param id string
 ---@return SG.Item?
+---@overload fun(kind: "seed", id: SG.SeedId|string): SG.Item?
+---@overload fun(kind: "blessing", id: SG.BlessingId|string): SG.Item?
+---@overload fun(kind: "mushroom", id: SG.MushroomId|string): SG.Item?
+---@overload fun(kind: "ability_upgrade", id: SG.AbilityUpgradeId|string): SG.Item?
+---@overload fun(kind: "utility", id: SG.UtilityId|string): SG.Item?
+---@overload fun(kind: "weed", id: SG.WeedId|string): SG.Item?
+---@overload fun(kind: "weapon", id: SG.WeaponId|string): SG.Item?
+---@overload fun(kind: "class", id: SG.ClassId|string): SG.Item?
 function Items.get(kind, id)
     arguments.check("sg.content.items.get", "kind", kind, "string")
     arguments.check("sg.content.items.get", "id", id, "string")

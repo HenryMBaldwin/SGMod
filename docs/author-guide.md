@@ -192,9 +192,23 @@ An item has these fields:
 | `tag`         | `"Item.Seed.KillHeal"` | The game's gameplay tag for the item.      |
 | `object`      |                        | The game's own item object, for UE4SS use. |
 
-The kinds are `seed`, `blessing`, `ability_upgrade`, `utility`, `mushroom`,
-`weapon`, `class`, and `weed`, which is the game's internal name for the items
-that raise a stat such as Dexterity.
+Each kind matches a category the game shows, though not always by the same name:
+
+| Kind              | In the game      | Example                                       |
+| ----------------- | ---------------- | --------------------------------------------- |
+| `seed`            | Seeds            | `KillHeal`, "Blessed Seedling"                |
+| `blessing`        | Blessings        | `AttackSpeed`, from a deity's statue          |
+| `minor_blessing`  | Minor Blessings  | none in the current version of the game       |
+| `mushroom`        | Mushrooms        | `Hubris`, `SpeedFreak` ("Galesworn")          |
+| `ability_upgrade` | Weapon Masteries | `Mace.Special.Channel`                        |
+| `utility`         | Relics           | `Windform`, "Bottled Djinn"                   |
+| `weed`            | Attributes       | `Swiftness`, which the game calls "Dexterity" |
+| `weapon`          | Weapons          | `Broadsword`                                  |
+| `class`           | Classes          | `Caster`, "Aspect of the Dreamer"             |
+
+The ids are the game's internal names, which is why some differ from what the
+game displays. With editor support set up, your editor suggests ids as you type
+them.
 
 To find items:
 
@@ -273,6 +287,9 @@ A few things worth knowing:
 - Events tell you what happened; they can't change it. A seed chest's offer has
   already been decided when `loot_list_generated` fires. To change what the game
   does, see "Hooks" below.
+
+Your editor suggests event names as you type them, knows the fields each event
+passes, and warns about a misspelled name or field.
 
 `sg.events.on` returns a handle. Call `handle:remove()` to stop listening.
 
