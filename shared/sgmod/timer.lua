@@ -1,8 +1,8 @@
 --- Game-thread timers on UE4SS delayed actions. Errors in callbacks are reported and the timer keeps running.
 
-local arguments = require("sgmod.arguments")
+local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
-local report = require("sgmod.report")
+local report = require("sgmod.core.report")
 
 ---@class SG.TimerHandle
 ---@field active boolean True until removed or, for a one-shot timer, fired.

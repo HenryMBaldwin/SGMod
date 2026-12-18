@@ -1,7 +1,7 @@
 --- Finds live instances of a class by its short name, such as "NG_PlayerController".
 
-local arguments = require("sgmod.arguments")
-local util = require("sgmod.util")
+local arguments = require("sgmod.core.arguments")
+local util = require("sgmod.core.util")
 
 local Find = {}
 

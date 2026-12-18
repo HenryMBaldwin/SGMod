@@ -1,4 +1,4 @@
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 local function write(path, contents)
     os.execute("mkdir -p '" .. path:match("^(.*)/[^/]+$") .. "'")

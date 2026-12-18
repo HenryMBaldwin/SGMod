@@ -2,8 +2,8 @@ local NATIVE = "/Script/NinjaGarden.NG_ItemBlueprintFunctionLibrary:GetRandomIte
 local BLUEPRINT = "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C:GenerateLootList"
 
 local function enable_blueprint_hooks(enabled, with_signature)
-    local util = require("sgmod.util")
-    local paths = require("sgmod.paths")
+    local util = require("sgmod.core.util")
+    local paths = require("sgmod.core.paths")
     os.execute("mkdir -p '" .. paths.ue4ss_directory .. "/UE4SS_Signatures'")
     util.write_file(
         paths.ue4ss_directory .. "/UE4SS-settings.ini",
@@ -107,8 +107,8 @@ return {
     {
         "the Blueprint setting is read only from the [Hooks] section",
         function(stub)
-            local util = require("sgmod.util")
-            local paths = require("sgmod.paths")
+            local util = require("sgmod.core.util")
+            local paths = require("sgmod.core.paths")
             os.execute("mkdir -p '" .. paths.ue4ss_directory .. "/UE4SS_Signatures'")
             util.write_file(paths.ue4ss_directory .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua", "-- signature")
             util.write_file(

@@ -31,7 +31,7 @@ local function inside(copy, fn)
 end
 
 local function read(path)
-    return require("sgmod.util").read_file(path) or ""
+    return require("sgmod.core.util").read_file(path) or ""
 end
 
 return {

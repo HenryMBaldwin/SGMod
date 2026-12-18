@@ -1,8 +1,8 @@
 --- Loads assets and other objects by full path, caching the result.
 
-local arguments = require("sgmod.arguments")
+local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 local Assets = {}
 

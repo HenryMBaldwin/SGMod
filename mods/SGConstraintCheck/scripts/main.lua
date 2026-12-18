@@ -3,7 +3,7 @@
 -- Press F8 for a report.
 
 local sg = require("sgmod")
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 local mod = sg.mod({
     config = {

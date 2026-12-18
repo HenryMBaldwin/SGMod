@@ -1,7 +1,7 @@
 --- Which engine features this install supports, detected from UE4SS's globals and files.
 
-local paths = require("sgmod.paths")
-local util = require("sgmod.util")
+local paths = require("sgmod.core.paths")
+local util = require("sgmod.core.util")
 
 local Capabilities = {}
 

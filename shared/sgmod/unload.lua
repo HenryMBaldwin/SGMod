@@ -1,8 +1,8 @@
 --- Runs cleanup when UE4SS unloads the mod, through ModRef.OnUnload.
 
-local arguments = require("sgmod.arguments")
+local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
-local report = require("sgmod.report")
+local report = require("sgmod.core.report")
 local timer = require("sgmod.timer")
 
 local Unload = {}

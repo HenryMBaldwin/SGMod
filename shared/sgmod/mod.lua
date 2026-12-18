@@ -1,9 +1,9 @@
 --- Per-mod logger, config and saved state, found from the folder of the mod that calls in.
 
-local arguments = require("sgmod.arguments")
+local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
-local paths = require("sgmod.paths")
-local util = require("sgmod.util")
+local paths = require("sgmod.core.paths")
+local util = require("sgmod.core.util")
 
 ---@class SG.ModContext
 ---@field name string The mod's folder name under Mods.

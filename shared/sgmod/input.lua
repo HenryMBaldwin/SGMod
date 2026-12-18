@@ -1,7 +1,7 @@
 --- Key binds by name, such as sg.input.bind("F7", fn, { "ctrl" }).
 
-local arguments = require("sgmod.arguments")
-local report = require("sgmod.report")
+local arguments = require("sgmod.core.arguments")
+local report = require("sgmod.core.report")
 
 local Input = {}
 

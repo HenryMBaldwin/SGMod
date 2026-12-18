@@ -1,7 +1,7 @@
 --- Callbacks for newly constructed objects of a class, on UE4SS's NotifyOnNewObject.
 
-local arguments = require("sgmod.arguments")
-local report = require("sgmod.report")
+local arguments = require("sgmod.core.arguments")
+local report = require("sgmod.core.report")
 
 local Construct = {}
 

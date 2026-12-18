@@ -1,4 +1,4 @@
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 return {
     {

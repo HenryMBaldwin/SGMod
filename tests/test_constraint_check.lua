@@ -9,8 +9,8 @@ local ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymb
 local EQUIP_ITEM = "/Script/NinjaGarden.NG_PlayerState:EquipItem"
 
 local function enable_blueprint_hooks()
-    local util = require("sgmod.util")
-    local paths = require("sgmod.paths")
+    local util = require("sgmod.core.util")
+    local paths = require("sgmod.core.paths")
     os.execute("mkdir -p '" .. paths.ue4ss_directory .. "/UE4SS_Signatures'")
     util.write_file(paths.ue4ss_directory .. "/UE4SS-settings.ini", "[Hooks]\nHookProcessLocalScriptFunction = 1\n")
     util.write_file(paths.ue4ss_directory .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua", "-- signature")
@@ -200,7 +200,8 @@ return {
             assert(status_line(stub, "item_fields"):match("Blessed Seedling"))
             assert(status_line(stub, "loot_list"):match("1 items: Blessed Seedling"))
             assert(status_line(stub, "item_equipped"):match("level 1, host true"))
-            local catalog = require("sgmod.util").read_file(SGMOD_ROOT .. "/SGConstraintCheck/item_catalog_probe.tsv")
+            local catalog =
+                require("sgmod.core.util").read_file(SGMOD_ROOT .. "/SGConstraintCheck/item_catalog_probe.tsv")
             assert(catalog and catalog:match("Item%.Seed%.KillHeal\tBlessed Seedling\tGameplay%.Prayer%.Matriarch"))
         end,
     },

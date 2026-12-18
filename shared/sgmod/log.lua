@@ -1,6 +1,6 @@
 --- Named loggers that write each line to the UE4SS console and, when given a file, to that file.
 
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 ---@alias SG.LogLevel "debug"|"info"|"warn"|"error"
 

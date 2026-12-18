@@ -1,8 +1,8 @@
 --- Checks that classes and functions a mod depends on exist in this game build.
 
-local arguments = require("sgmod.arguments")
+local arguments = require("sgmod.core.arguments")
 local log = require("sgmod.log")
-local util = require("sgmod.util")
+local util = require("sgmod.core.util")
 
 local Selfcheck = {}
 

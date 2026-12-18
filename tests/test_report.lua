@@ -12,7 +12,7 @@ return {
     {
         "protect returns every result unchanged",
         function()
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local wrapped = report.protect(function(a, b)
                 return a, nil, b, false
             end, "test")
@@ -26,7 +26,7 @@ return {
     {
         "protect returns nothing on error",
         function()
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local wrapped = report.protect(function()
                 error("boom")
             end, "test")
@@ -37,7 +37,7 @@ return {
     {
         "an error is logged with its label and a traceback",
         function(stub)
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             report.protect(function()
                 error("boom")
             end, "timer (main.lua:3)")()
@@ -52,7 +52,7 @@ return {
     {
         "repeats are summarized once per interval while they continue",
         function(stub)
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local now = 1000
             report.clock = function()
                 return now
@@ -79,7 +79,7 @@ return {
     {
         "an error that returns after a gap flushes the old count and logs in full again",
         function(stub)
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local now = 1000
             report.clock = function()
                 return now
@@ -103,7 +103,7 @@ return {
     {
         "different errors are logged separately",
         function(stub)
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local message = "first"
             local wrapped = report.protect(function()
                 error(message)
@@ -118,7 +118,7 @@ return {
     {
         "label names the calling file and line",
         function()
-            local report = require("sgmod.report")
+            local report = require("sgmod.core.report")
             local function register()
                 local label = report.label("timer", 2)
                 return label
