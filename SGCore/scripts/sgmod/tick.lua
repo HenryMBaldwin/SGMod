@@ -1,71 +1,87 @@
 local guard = require("sgmod.guard")
 local log = require("sgmod.log")
 
-local M = {}
-M.BASE_MS = 50
-M.now = 0
-M.frame = 0
+local Tick = {}
+Tick.BASE_MS = 50
+Tick.now_ms = 0
+Tick.frame = 0
 
-local subs = {}
+local subscriptions = {}
 local started = false
 
-local function add(ms, fn, owner, once)
-    local s = { period = math.max(ms or 0, M.BASE_MS), fn = fn, owner = owner, once = once }
-    s.due = once and (M.now + (ms or 0)) or M.now
-    subs[#subs + 1] = s
-    return s
+local function subscribe(delay_ms, fn, owner, run_once)
+    local subscription = {
+        period_ms = math.max(delay_ms or 0, Tick.BASE_MS),
+        fn = fn,
+        owner = owner,
+        run_once = run_once,
+    }
+    if run_once then
+        subscription.due_ms = Tick.now_ms + (delay_ms or 0)
+    else
+        subscription.due_ms = Tick.now_ms
+    end
+    subscriptions[#subscriptions + 1] = subscription
+    return subscription
 end
 
 -- Period is rounded up to BASE_MS; fn(now_ms) runs on the game thread.
-function M.every(ms, fn, owner)
-    return add(ms, fn, owner, false)
+function Tick.every(period_ms, fn, owner)
+    return subscribe(period_ms, fn, owner, false)
 end
 
-function M.after(ms, fn, owner)
-    return add(ms, fn, owner, true)
+function Tick.after(delay_ms, fn, owner)
+    return subscribe(delay_ms, fn, owner, true)
 end
 
-function M.cancel(s)
-    if s then s.dead = true end
+function Tick.cancel(subscription)
+    if subscription then subscription.cancelled = true end
 end
 
-function M.step()
-    M.now = M.now + M.BASE_MS
-    M.frame = M.frame + 1
-    local n = #subs
-    for i = 1, n do
-        local s = subs[i]
-        if not s.dead and M.now >= s.due then
-            if s.once then s.dead = true else s.due = M.now + s.period end
-            guard.call(s.owner, "tick", s.fn, M.now)
+function Tick.step()
+    Tick.now_ms = Tick.now_ms + Tick.BASE_MS
+    Tick.frame = Tick.frame + 1
+
+    local count_before_step = #subscriptions
+    for i = 1, count_before_step do
+        local subscription = subscriptions[i]
+        local is_due = Tick.now_ms >= subscription.due_ms
+        if not subscription.cancelled and is_due then
+            if subscription.run_once then
+                subscription.cancelled = true
+            else
+                subscription.due_ms = Tick.now_ms + subscription.period_ms
+            end
+            guard.call(subscription.owner, "tick", subscription.fn, Tick.now_ms)
         end
     end
-    local live = {}
-    for _, s in ipairs(subs) do
-        if not s.dead then live[#live + 1] = s end
+
+    local still_active = {}
+    for _, subscription in ipairs(subscriptions) do
+        if not subscription.cancelled then still_active[#still_active + 1] = subscription end
     end
-    subs = live
+    subscriptions = still_active
 end
 
-function M.count()
-    return #subs
+function Tick.count()
+    return #subscriptions
 end
 
-function M.start()
+function Tick.start()
     if started then return true end
     if not EngineTickAvailable then
         log.core:error("EngineTick unavailable; shared tick not started")
         return false
     end
-    LoopInGameThreadWithDelay(M.BASE_MS, M.step)
+    LoopInGameThreadWithDelay(Tick.BASE_MS, Tick.step)
     started = true
     return true
 end
 
 guard.on_release(function(owner)
-    for _, s in ipairs(subs) do
-        if s.owner == owner then s.dead = true end
+    for _, subscription in ipairs(subscriptions) do
+        if subscription.owner == owner then subscription.cancelled = true end
     end
 end)
 
-return M
+return Tick

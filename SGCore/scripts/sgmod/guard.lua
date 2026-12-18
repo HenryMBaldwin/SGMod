@@ -1,40 +1,40 @@
 local log = require("sgmod.log")
 
-local M = {}
-M.MAX_ERRORS = 10
+local Guard = {}
+Guard.MAX_ERRORS = 10
 
-local releasers = {}
+local release_handlers = {}
 
 -- fn(owner) drops every subscription the owner holds in a module.
-function M.on_release(fn)
-    releasers[#releasers + 1] = fn
+function Guard.on_release(fn)
+    release_handlers[#release_handlers + 1] = fn
 end
 
-function M.release(owner)
-    for _, fn in ipairs(releasers) do pcall(fn, owner) end
+function Guard.release(owner)
+    for _, handler in ipairs(release_handlers) do pcall(handler, owner) end
 end
 
-local function logger(owner)
+local function logger_for(owner)
     return (owner and owner.log) or log.core
 end
 
-function M.call(owner, what, fn, ...)
+function Guard.call(owner, label, fn, ...)
     if owner and owner.disabled then return nil end
-    local ok, r = pcall(fn, ...)
-    if ok then return r end
-    logger(owner):error("%s: %s", what, tostring(r))
+    local ok, result = pcall(fn, ...)
+    if ok then return result end
+    logger_for(owner):error("%s: %s", label, tostring(result))
     if owner then
         owner.errors = (owner.errors or 0) + 1
-        if owner.errors >= M.MAX_ERRORS then M.disable(owner, "too many errors") end
+        if owner.errors >= Guard.MAX_ERRORS then Guard.disable(owner, "too many errors") end
     end
     return nil
 end
 
-function M.disable(owner, reason)
+function Guard.disable(owner, reason)
     if owner.disabled then return end
     owner.disabled = true
-    logger(owner):error("disabled: %s", reason)
-    M.release(owner)
+    logger_for(owner):error("disabled: %s", reason)
+    Guard.release(owner)
 end
 
-return M
+return Guard

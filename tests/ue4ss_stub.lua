@@ -1,37 +1,38 @@
 -- Fake UE4SS globals for running the SDK under plain Lua 5.4.
-local S = { printed = {}, loops = {} }
+local Stub = { printed = {}, loops = {} }
 
-function S.install()
-    S.printed = {}
-    S.loops = {}
+function Stub.install()
+    Stub.printed = {}
+    Stub.loops = {}
     EngineTickAvailable = true
-    print = function(s) S.printed[#S.printed + 1] = s end
-    LoopInGameThreadWithDelay = function(ms, fn)
-        S.loops[#S.loops + 1] = { ms = ms, fn = fn }
-        return #S.loops
+    print = function(text) Stub.printed[#Stub.printed + 1] = text end
+    LoopInGameThreadWithDelay = function(delay_ms, fn)
+        Stub.loops[#Stub.loops + 1] = { delay_ms = delay_ms, fn = fn }
+        return #Stub.loops
     end
 end
+
+local next_address = 0x1000
 
 -- Minimal UObject: IsValid, GetFName, GetAddress, GetClass, plus given fields.
-local next_addr = 0x1000
-function S.object(name, class, fields)
-    next_addr = next_addr + 0x10
-    local o = fields or {}
-    local addr, alive = next_addr, true
+function Stub.object(name, class_name, fields)
+    next_address = next_address + 0x10
+    local object = fields or {}
+    local address, alive = next_address, true
     local fname = { ToString = function() return name end }
-    local cls = { GetFName = function() return { ToString = function() return class or "Object" end } end }
-    function o:IsValid() return alive end
-    function o:GetFName() return fname end
-    function o:GetAddress() return addr end
-    function o:GetClass() return cls end
-    function o:Destroy() alive = false end
-    return o
+    local class = { GetFName = function() return { ToString = function() return class_name or "Object" end } end }
+    function object:IsValid() return alive end
+    function object:GetFName() return fname end
+    function object:GetAddress() return address end
+    function object:GetClass() return class end
+    function object:Destroy() alive = false end
+    return object
 end
 
-function S.run_loops(times)
+function Stub.run_loops(times)
     for _ = 1, times or 1 do
-        for _, l in ipairs(S.loops) do l.fn() end
+        for _, loop in ipairs(Stub.loops) do loop.fn() end
     end
 end
 
-return S
+return Stub

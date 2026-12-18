@@ -1,88 +1,88 @@
-local M = {}
+local Util = {}
 
-function M.safe(fn, ...)
-    local ok, r = pcall(fn, ...)
-    if ok then return r end
+function Util.safe(fn, ...)
+    local ok, result = pcall(fn, ...)
+    if ok then return result end
     return nil
 end
 
-function M.valid(o)
-    if o == nil then return false end
-    local ok, r = pcall(function() return o:IsValid() end)
-    return ok and r == true
+function Util.valid(object)
+    if object == nil then return false end
+    local ok, result = pcall(function() return object:IsValid() end)
+    return ok and result == true
 end
 
-function M.nameof(o)
-    return M.safe(function() return o:GetFName():ToString() end)
+function Util.nameof(object)
+    return Util.safe(function() return object:GetFName():ToString() end)
 end
 
-function M.classname(o)
-    return M.safe(function() return o:GetClass():GetFName():ToString() end)
+function Util.classname(object)
+    return Util.safe(function() return object:GetClass():GetFName():ToString() end)
 end
 
-function M.addr(o)
-    return M.safe(function() return o:GetAddress() end)
+function Util.addr(object)
+    return Util.safe(function() return object:GetAddress() end)
 end
 
 -- Address plus FName, so an object reusing a freed address gets a new key.
-function M.key(o)
-    local a = M.addr(o)
-    if not a then return nil end
-    return string.format("%x:%s", a, M.nameof(o) or "?")
+function Util.key(object)
+    local address = Util.addr(object)
+    if not address then return nil end
+    return string.format("%x:%s", address, Util.nameof(object) or "?")
 end
 
-function M.len(arr)
-    return M.safe(function() return #arr end) or 0
+function Util.len(array)
+    return Util.safe(function() return #array end) or 0
 end
 
-function M.list(arr)
-    local out = {}
-    for i = 1, M.len(arr) do
-        local v = M.safe(function() return arr[i] end)
-        if v ~= nil then out[#out + 1] = v end
+function Util.list(array)
+    local items = {}
+    for i = 1, Util.len(array) do
+        local item = Util.safe(function() return array[i] end)
+        if item ~= nil then items[#items + 1] = item end
     end
-    return out
+    return items
 end
 
-function M.read_file(path)
-    local f = io.open(path, "r")
-    if not f then return nil end
-    local s = f:read("a")
-    f:close()
-    return s
+function Util.read_file(path)
+    local file = io.open(path, "r")
+    if not file then return nil end
+    local contents = file:read("a")
+    file:close()
+    return contents
 end
 
-function M.write_file(path, s)
-    local f = io.open(path, "w")
-    if not f then return false end
-    f:write(s)
-    f:close()
+function Util.write_file(path, contents)
+    local file = io.open(path, "w")
+    if not file then return false end
+    file:write(contents)
+    file:close()
     return true
 end
 
-function M.append_file(path, s)
-    local f = io.open(path, "a")
-    if not f then return false end
-    f:write(s)
-    f:close()
+function Util.append_file(path, contents)
+    local file = io.open(path, "a")
+    if not file then return false end
+    file:write(contents)
+    file:close()
     return true
 end
 
-function M.trim(s)
-    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+function Util.trim(text)
+    return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-function M.merge(base, over)
-    local out = {}
-    for k, v in pairs(base or {}) do out[k] = v end
-    for k, v in pairs(over or {}) do
-        if type(v) == "table" and type(out[k]) == "table" then
-            out[k] = M.merge(out[k], v)
+function Util.merge(base, overrides)
+    local merged = {}
+    for k, v in pairs(base or {}) do merged[k] = v end
+    for k, v in pairs(overrides or {}) do
+        if type(v) == "table" and type(merged[k]) == "table" then
+            merged[k] = Util.merge(merged[k], v)
         else
-            out[k] = v
+            merged[k] = v
         end
     end
-    return out
+    return merged
 end
 
-return M
+return Util
