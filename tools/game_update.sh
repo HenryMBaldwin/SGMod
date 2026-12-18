@@ -8,7 +8,7 @@ Usage: tools/game_update.sh [--game DIR] [--timeout SECONDS] [--no-launch]
 
 Runs SGGameUpdate through tools/run_unattended.sh, then regenerates paths,
 deity data, LuaLS item aliases, and types/game from its capture, then runs
-SGVerifyNewSeed with SGNewSeed to check item registration. --no-launch prepares
+SGCheckRegistration with SGCheckRegistrationItem to check item registration. --no-launch prepares
 and restores the update mod without launching Steam.
 
 Environment: as for tools/run_unattended.sh.
@@ -86,13 +86,13 @@ echo "capture report: $destination/report.lua"
 git -C "$repo" diff --stat -- gamedata shared/sgmod/game/generated
 
 registration=0
-"$repo/tools/run_unattended.sh" --game "$game" --restore-saves --with SGNewSeed SGVerifyNewSeed || registration=1
+"$repo/tools/run_unattended.sh" --game "$game" --restore-saves --with SGCheckRegistrationItem SGCheckRegistration || registration=1
 
 if grep -q 'fixture_status = "fail"' "$destination/report.lua"; then
     echo "error: fixture checks failed; see $destination/report.lua" >&2
     exit 1
 fi
 if [[ $registration -ne 0 ]]; then
-    echo "error: the item registration check failed; see the SGVerifyNewSeed results above" >&2
+    echo "error: the item registration check failed; see the SGCheckRegistration results above" >&2
     exit 1
 fi

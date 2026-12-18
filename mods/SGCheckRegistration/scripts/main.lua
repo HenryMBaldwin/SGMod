@@ -1,5 +1,6 @@
--- SGVerifyNewSeed: run with SGNewSeed; checks its seed in this mod's catalog, in real seed chest offers, and when equipped.
--- Usage: just probe SGVerifyNewSeed --with SGNewSeed
+-- SGCheckRegistration: checks the seed SGCheckRegistrationItem registers: in this mod's catalog, in real seed chest
+-- offers, through item_equipped, and when equipped. Run by just game-update.
+-- Usage: just probe SGCheckRegistration --with SGCheckRegistrationItem
 
 ---@diagnostic disable: undefined-global, undefined-field, param-type-mismatch, need-check-nil
 
@@ -15,9 +16,9 @@ local complete_path = capture_directory .. "/complete"
 local NEW_SEED_CHEST = "/Game/Blueprints/Chests/BP_SeedChoice_NewSeed.BP_SeedChoice_NewSeed_C"
 -- Chest offers generated per condition.
 local OFFERS = 300
-local SEED_TAG = "Item.Seed.SGNewSeed_Quickening"
+local SEED_TAG = "Item.Seed.SGCheckRegistrationItem_TestSeed"
 local SOURCE_ID = "HealStatBuff"
--- Frames to wait for SGNewSeed to register its seed.
+-- Frames to wait for SGCheckRegistrationItem to register its seed.
 local REGISTER_WAIT_FRAMES = 600
 
 ---@type table<string, any>
@@ -111,6 +112,11 @@ local function verify(seed)
     save()
 
     report.swiftness_before = swiftness()
+    local equipped_event = sg.events.on("item_equipped", function(fields)
+        if fields.object and util.address(fields.object) == util.address(seed.object) then
+            report.item_equipped_event = true
+        end
+    end)
     equip(seed.object)
     sg.timer.after_frames(2, function()
         report.swiftness_equipped = swiftness()
@@ -121,6 +127,7 @@ local function verify(seed)
             pcall(function()
                 chest:K2_DestroyActor()
             end)
+            equipped_event:remove()
             local before = report.swiftness_before
             report.failures = {}
             local function expect(ok, name)
@@ -130,6 +137,7 @@ local function verify(seed)
             end
             expect(report.in_all and report.catalog_from_object, "seed missing from this mod's catalog")
             expect(report.none_owned.seed > 0, "seed never offered")
+            expect(report.item_equipped_event, "item_equipped did not fire for the seed")
             expect(before and report.swiftness_equipped == before + 1, "equipping did not raise Dexterity by 1")
             expect(report.swiftness_after == before, "unequipping did not restore Dexterity")
             expect(not report.tag_registered or report.seed_owned.seed == 0, "owned seed still offered")
@@ -154,7 +162,7 @@ local function run()
         wait:remove()
         report.frames_until_found = waited
         if not seed then
-            finish("SGNewSeed's seed was not found")
+            finish("SGCheckRegistrationItem's seed was not found")
             return
         end
         verify(seed)

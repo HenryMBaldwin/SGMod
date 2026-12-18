@@ -7,5 +7,5 @@ mods/SGGameUpdate/capture/*
 /types/game/
 mods/SGTypes/capture/*
 !mods/SGTypes/capture/.keep
-mods/SGVerifyNewSeed/capture/*
-!mods/SGVerifyNewSeed/capture/.keep
+mods/SGCheckRegistration/capture/*
+!mods/SGCheckRegistration/capture/.keep

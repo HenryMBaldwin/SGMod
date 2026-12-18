@@ -45,6 +45,36 @@ for _, name in ipairs(FIXTURE_EVENTS) do
     sg.events.on(name, count_event(name))
 end
 
+-- Engine and library constraints checked unattended; each entry is { pass = boolean, detail = string }.
+local checks = {}
+local function check(name, pass, detail)
+    checks[name] = { pass = pass == true, detail = detail }
+end
+
+-- Written at construction into the spawned statue group, read back after its setup.
+local CONSTRUCT_WRITE_TAG = "Gameplay.Prayer.Matriarch"
+local UNLOADED_ASSET = "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
+
+local native_calls = 0
+sg.hooks.native(sg.game.paths.functions.get_random_item, {
+    after = function()
+        native_calls = native_calls + 1
+    end,
+})
+
+local fixtures_running = false
+sg.events.on("statue_group_constructed", function(fields)
+    if not fixtures_running then
+        return
+    end
+    local ok, err = pcall(function()
+        fields.group.OverrideTag_Statue1.TagName = FName(CONSTRUCT_WRITE_TAG)
+    end)
+    if not ok then
+        check("construct_write", false, "write at construction raised: " .. tostring(err))
+    end
+end)
+
 local panel = mod.config.fixtures and sg.ui.panel({ anchor = "top_right" }) or nil
 if panel then
     panel:set_lines({ "SGGameUpdate", "fixture panel" })
@@ -152,6 +182,68 @@ local function capture_blessings()
     return entry_count
 end
 
+local function check_find_then_load()
+    local found_before = sg.assets.find(UNLOADED_ASSET) ~= nil
+    local loaded = sg.assets.load(UNLOADED_ASSET) ~= nil
+    if not loaded then
+        check("find_then_load", false, "LoadAsset did not make the asset findable")
+    elseif found_before then
+        check("find_then_load", false, "the asset was already loaded; LoadAsset path not exercised")
+    else
+        check("find_then_load", true, "not found before LoadAsset, found after")
+    end
+end
+
+local function check_game_paths()
+    local missing, total = {}, 0
+    for _, group in ipairs({ "classes", "functions", "objects" }) do
+        for key, path in pairs(sg.game.paths[group]) do
+            total = total + 1
+            if not util.valid(StaticFindObject(path)) then
+                missing[#missing + 1] = group .. "." .. key
+            end
+        end
+    end
+    table.sort(missing)
+    check(
+        "game_paths",
+        #missing == 0,
+        #missing == 0 and ("all " .. total .. " paths resolve") or ("unresolved: " .. table.concat(missing, ", "))
+    )
+end
+
+local function check_catalog()
+    local unknown, missing_icons = {}, {}
+    for _, item in ipairs(sg.content.items.all()) do
+        if item.deity_tag and not item.deity then
+            unknown[#unknown + 1] = item.deity_tag
+        end
+    end
+    for _, deity in ipairs(sg.content.deities.all()) do
+        for _, icon in ipairs({ deity.symbol, deity.blessing_icon }) do
+            if not sg.assets.load(icon) then
+                missing_icons[#missing_icons + 1] = icon
+            end
+        end
+    end
+    check(
+        "deities",
+        #unknown == 0 and #missing_icons == 0,
+        string.format(
+            "unknown deity tags: %d; icons that did not load: %s",
+            #unknown,
+            #missing_icons > 0 and table.concat(missing_icons, ", ") or "none"
+        )
+    )
+    local equipped = #sg.player.equipped_objects()
+    local found = #sg.player.equipped_items()
+    check(
+        "equipped_in_catalog",
+        found == equipped,
+        string.format("%d of %d equipped items in the catalog", found, equipped)
+    )
+end
+
 local function load_blueprint_classes(report)
     for name, path in pairs(sg.game.paths.classes) do
         if path:sub(1, 6) == "/Game/" then
@@ -244,10 +336,22 @@ local function spawn_fixtures(report)
     return actors
 end
 
+local function check_construct_write(group)
+    if checks.construct_write then
+        return
+    end
+    local tag = util.safe(function()
+        return group.Statue1.ChildActor.PrayerTag.TagName:ToString()
+    end)
+    check("construct_write", tag == CONSTRUCT_WRITE_TAG, "Statue1 received " .. tostring(tag))
+end
+
 local function run_fixtures(report)
     report.fixture_status = "spawning"
     util.save_table(report_path, report)
+    fixtures_running = true
     local actors = spawn_fixtures(report)
+    fixtures_running = false
     local waited = 0
     local wait
     wait = sg.timer.every_frames(1, function()
@@ -258,6 +362,12 @@ local function run_fixtures(report)
         end
         wait:remove()
         for _, actor in ipairs(actors) do
+            if util.class_name(actor) == sg.game.paths.short_name(sg.game.paths.classes.statue_group) then
+                check_construct_write(actor)
+            end
+        end
+        check("native_hook", native_calls > 0, native_calls .. " GetRandomItem calls")
+        for _, actor in ipairs(actors) do
             pcall(function()
                 actor:K2_DestroyActor()
             end)
@@ -267,7 +377,12 @@ local function run_fixtures(report)
         report.fixtures.missing = missing
         report.fixtures.frames = waited
         report.fixtures.panel = check_panel()
-        report.fixture_status = #missing == 0 and report.fixtures.panel == true and "pass" or "fail"
+        report.checks = checks
+        local all_pass = true
+        for _, result in pairs(checks) do
+            all_pass = all_pass and result.pass
+        end
+        report.fixture_status = #missing == 0 and report.fixtures.panel == true and all_pass and "pass" or "fail"
         finish(report)
     end)
 end
@@ -283,7 +398,13 @@ local function capture()
         loaded_classes = {},
     }
 
+    sg.timer.after_frames(1, function()
+        check("timer_thread", IsInGameThread(), IsInGameThread() and "on the game thread" or "off the game thread")
+    end)
+    check_find_then_load()
     load_blueprint_classes(report)
+    check_game_paths()
+    check_catalog()
     local catalog, catalog_error = sg.content.items.dump(catalog_path)
     report.catalog = catalog ~= nil
     report.catalog_error = catalog_error

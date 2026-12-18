@@ -7,7 +7,7 @@ usage() {
 Usage: tools/install.sh [--dry-run] [--game DIR] [--uninstall] [MOD...]
 
 Installs the SGMod library to ue4ss/Mods/shared/sgmod and each named mod from
-mods/ to ue4ss/Mods/<MOD>, adding it to mods.txt. On a supported game build it
+mods/ or examples/ to ue4ss/Mods/<MOD>, adding it to mods.txt. On a supported game build it
 also installs the Blueprint-hook signature and enables
 HookProcessLocalScriptFunction.
 
@@ -72,9 +72,18 @@ manifest="$repo/compat/manifest.lua"
 [[ -f "$exe" ]] || fail "game not found at $game (pass --game DIR or set SG_GAME_DIR)"
 [[ -f "$ue4ss/UE4SS.dll" && -f "$settings" && -f "$mods_txt" ]] || fail "UE4SS is not installed in $win64"
 
+# The repo folder a mod comes from: mods/ for development mods, examples/ for samples.
+mod_source() {
+    if [[ -d "$repo/examples/$1" ]]; then
+        echo "$repo/examples/$1"
+    else
+        echo "$repo/mods/$1"
+    fi
+}
+
 for mod in "${mods[@]}"; do
     [[ "$mod" =~ ^[A-Za-z0-9_-]+$ ]] || fail "mod names may contain only letters, digits, _ and -: $mod"
-    [[ $uninstall -eq 1 || -f "$repo/mods/$mod/scripts/main.lua" ]] || fail "no mod named $mod in $repo/mods"
+    [[ $uninstall -eq 1 || -f "$(mod_source "$mod")/scripts/main.lua" ]] || fail "no mod named $mod in mods/ or examples/"
 done
 
 manifest_value() {
@@ -266,7 +275,7 @@ if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
     [[ $dry_run -eq 1 ]] || mkdir -p "$tags_directory"
 fi
 for mod in "${mods[@]}"; do
-    sync_folder "$repo/mods/$mod" "$ue4ss/Mods/$mod"
+    sync_folder "$(mod_source "$mod")" "$ue4ss/Mods/$mod"
 done
 
 if [[ "$exe_hash" == "$supported_exe" ]]; then

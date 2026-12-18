@@ -28,10 +28,11 @@ no_leftovers() { [[ -z "$(find "$1" -name '*.sgmod-*' -print -quit)" ]]; }
 make_repo() {
     local fake_repo="$work/repo"
     rm -rf "$fake_repo"
-    mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts"
+    mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts" "$fake_repo/examples/SGInstallExample/scripts"
     cp "$repo/tools/install.sh" "$fake_repo/tools/"
     cp -r "$repo/shared" "$repo/compat" "$fake_repo/"
     echo 'local sg = require("sgmod")' >"$fake_repo/mods/SGInstallTest/scripts/main.lua"
+    echo 'local sg = require("sgmod")' >"$fake_repo/examples/SGInstallExample/scripts/main.lua"
     local exe_hash
     exe_hash="$(printf 'supported exe' | sha256sum | cut -d' ' -f1)"
     sed -i -E "s/(exe_sha256 = \")[0-9a-f]+/\1$exe_hash/" "$fake_repo/compat/manifest.lua"
@@ -151,6 +152,8 @@ check "unsafe mod name is an error" bash -c "! '$install' --game '$game' '../SGI
 check "regex characters in a mod name are an error" bash -c "! '$install' --game '$game' 'SG.*' 2>/dev/null"
 
 check "install creates the gameplay tag folder" test -d "$game/NinjaGarden/Config/Tags"
+"$install" --game "$game" SGInstallExample >/dev/null
+check "install finds a mod in examples" test -f "$ue4ss/Mods/SGInstallExample/scripts/main.lua"
 
 "$install" --game "$game" SGInstallTest >/dev/null
 printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
@@ -197,13 +200,13 @@ check "unattended run prepares a probe" contains "$out" "SGTypes/capture"
 check "unattended run restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
 check "unattended run removes a mod it installed" test ! -e "$ue4ss/Mods/SGTypes"
 tags="$game/NinjaGarden/Config/Tags"
-"$repo/tools/install.sh" --game "$game" SGBuildOverlay >/dev/null
-echo 'GameplayTagList=(Tag="Item.Seed.Kept")' >"$tags/SGMod_SGBuildOverlay.ini"
+"$repo/tools/install.sh" --game "$game" SGCheckRegistrationItem >/dev/null
+echo 'GameplayTagList=(Tag="Item.Seed.Kept")' >"$tags/SGMod_SGCheckRegistrationItem.ini"
 cp "$ue4ss/Mods/mods.txt" "$work/mods-before.txt"
-"$repo/tools/run_unattended.sh" --game "$game" --no-launch --with SGBuildOverlay --with SGGameUpdate SGTypes >"$out"
+"$repo/tools/run_unattended.sh" --game "$game" --no-launch --with SGCheckRegistrationItem --with SGGameUpdate SGTypes >"$out"
 check "a --with run restores mods.txt" cmp -s "$work/mods-before.txt" "$ue4ss/Mods/mods.txt"
-check "a --with run keeps a --with mod that was installed" test -f "$ue4ss/Mods/SGBuildOverlay/scripts/main.lua"
-check "a --with run restores that mod's tag file" contains "$tags/SGMod_SGBuildOverlay.ini" "Item.Seed.Kept"
+check "a --with run keeps a --with mod that was installed" test -f "$ue4ss/Mods/SGCheckRegistrationItem/scripts/main.lua"
+check "a --with run restores that mod's tag file" contains "$tags/SGMod_SGCheckRegistrationItem.ini" "Item.Seed.Kept"
 check "a --with run removes a --with mod it installed" test ! -e "$ue4ss/Mods/SGGameUpdate"
 check "a --with mod must exist" bash -c "! '$repo/tools/run_unattended.sh' --game '$game' --no-launch --with NoSuchMod SGTypes 2>/dev/null"
 "$repo/tools/gen_game_types.sh" --game "$game" --no-launch >"$out"
