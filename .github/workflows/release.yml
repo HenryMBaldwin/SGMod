@@ -74,6 +74,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir binaries
+          cp artifacts/tool-Linux/sgmod binaries/sgmod-linux
+          cp artifacts/tool-Linux/sgmod-manager binaries/sgmod-manager-linux
+          cp artifacts/tool-Windows/sgmod.exe binaries/sgmod-windows.exe
+          cp artifacts/tool-Windows/sgmod-manager.exe binaries/sgmod-manager-windows.exe
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "SGMod $GITHUB_REF_NAME" --generate-notes \
-            artifacts/packages/*.zip artifacts/tool-Linux/sgmod artifacts/tool-Linux/sgmod-manager \
-            artifacts/tool-Windows/sgmod.exe artifacts/tool-Windows/sgmod-manager.exe
+            artifacts/packages/*.zip binaries/*

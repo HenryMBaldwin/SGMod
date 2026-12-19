@@ -11,8 +11,10 @@ You need:
    [README](../README.md#installing). You'll test your mod in it.
 2. The `sgmod` tool, which creates mod projects, copies them into the game while
    you work, and packages them for release. Download it from the
-   [releases page](https://github.com/HenryMBaldwin/sgmod/releases), or build it
-   with [Rust](https://rustup.rs/)'s package manager:
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases)
+   (`sgmod-windows.exe` or `sgmod-linux`) and rename it to `sgmod.exe` or
+   `sgmod`, as this guide calls it, or build it with
+   [Rust](https://rustup.rs/)'s package manager:
 
    ```sh
    cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod

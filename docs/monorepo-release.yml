@@ -21,7 +21,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$HOME/.local/bin"
-          if gh release download --repo HenryMBaldwin/sgmod --pattern sgmod --dir "$HOME/.local/bin"; then
+          if gh release download --repo HenryMBaldwin/sgmod --pattern sgmod-linux --dir "$HOME/.local/bin"; then
+            mv "$HOME/.local/bin/sgmod-linux" "$HOME/.local/bin/sgmod"
             chmod +x "$HOME/.local/bin/sgmod"
           else
             cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod --locked --root "$HOME/.local"

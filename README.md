@@ -18,9 +18,21 @@ which lacks a fix SGMod relies on to add items.
 
 ### With the mod manager
 
-Download `sgmod-manager.exe` on Windows or `sgmod-manager` on Linux from the
-[releases page](https://github.com/HenryMBaldwin/sgmod/releases) and open it. It
-finds the game in your Steam libraries and offers to install UE4SS and SGMod.
+Download `sgmod-manager-windows.exe` on Windows or `sgmod-manager-linux` on
+Linux from the [releases page](https://github.com/HenryMBaldwin/sgmod/releases)
+and open it. It finds the game in your Steam libraries and offers to install
+UE4SS and SGMod.
+
+On Linux, a downloaded program can't run until you mark it as a program. In a
+terminal in the folder you downloaded it to, run:
+
+```sh
+chmod +x sgmod-manager-linux
+./sgmod-manager-linux
+```
+
+After that you can also start it from the file manager: right-click it and
+choose **Run as a Program**.
 
 - **Installed** lists your mods in load order. Drag a mod, or use its arrows, to
   change the order, and untick it to switch it off. A mod can't be moved above a
@@ -36,8 +48,9 @@ On Linux, Steam also needs the launch option in step 3 below.
 ### With the command line
 
 1. Download the `sgmod` tool from the
-   [releases page](https://github.com/HenryMBaldwin/sgmod/releases): `sgmod.exe`
-   on Windows, `sgmod` on Linux.
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases):
+   `sgmod-windows.exe` on Windows, `sgmod-linux` on Linux. On Linux, allow it to
+   run with `chmod +x sgmod-linux`.
 2. In a terminal in the folder you downloaded it to, install SGMod into the
    game:
 
@@ -45,7 +58,8 @@ On Linux, Steam also needs the launch option in step 3 below.
    sgmod setup
    ```
 
-   On Windows, type `.\sgmod.exe` in place of `sgmod`.
+   The commands here write `sgmod`. Type `./sgmod-linux` in its place on Linux,
+   or `.\sgmod-windows.exe` on Windows.
 
    If the game doesn't have UE4SS yet, `setup` offers to install UE4SS's current
    build from its
@@ -144,7 +158,10 @@ engine checks that need a person at the keyboard.
 
 ## Roadmap
 
-- [ ] A first release of SGMod and the `sgmod` tool on the releases page.
+- [x] A first release of SGMod, the `sgmod` tool and the mod manager on the
+      releases page.
+- [ ] A Linux manager that opens with a double-click and appears in the app
+      menu.
 - [ ] Publishing and installing mods through
       [Thunderstore](https://thunderstore.io/) and
       [r2modman](https://github.com/ebkr/r2modmanPlus), once Serpent's Gaze has
