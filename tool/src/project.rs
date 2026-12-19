@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use walkdir::WalkDir;
 
 use crate::game::Game;
@@ -21,6 +22,8 @@ const BUILD_DIR: &str = "dist";
 pub const PAKS_DIR: &str = "paks";
 /// The mod's Unreal project, which sgmod pak builds paks from; never packaged.
 pub const UNREAL_DIR: &str = "unreal";
+/// Files at the project root whose patterns keep files out of the mod.
+const IGNORE_FILES: [&str; 2] = [".gitignore", ".sgmodignore"];
 /// Files UnrealPak writes for one pak.
 const PAK_EXTENSIONS: [&str; 3] = ["pak", "utoc", "ucas"];
 
@@ -28,6 +31,7 @@ const PAK_EXTENSIONS: [&str; 3] = ["pak", "utoc", "ucas"];
 pub struct Project {
     pub root: PathBuf,
     pub manifest: Manifest,
+    ignored: Gitignore,
 }
 
 impl Project {
@@ -40,6 +44,7 @@ impl Project {
                 return Ok(Self {
                     root: folder.to_path_buf(),
                     manifest,
+                    ignored: ignore_patterns(folder)?,
                 });
             }
         }
@@ -101,7 +106,7 @@ impl Project {
     }
 
     /// The mod's own files, relative to the project root and sorted: everything except package files, the build
-    /// folder, paks, the Unreal project and hidden files.
+    /// folder, paks, the Unreal project, hidden files and what .gitignore or .sgmodignore names.
     pub fn mod_files(&self) -> Result<Vec<PathBuf>> {
         let mut files = Vec::new();
         let walker = WalkDir::new(&self.root)
@@ -134,6 +139,10 @@ impl Project {
         ![BUILD_DIR, PAKS_DIR, UNREAL_DIR].contains(&first.as_str())
             && !package_file
             && !names.iter().any(|name| name.starts_with('.'))
+            && !self
+                .ignored
+                .matched_path_or_any_parents(relative, path.is_dir())
+                .is_ignore()
     }
 
     /// Writes .luarc.json so lua-language-server reads SGMod's and UE4SS's types from the game.
@@ -146,6 +155,21 @@ impl Project {
         std::fs::write(&path, serde_json::to_string_pretty(&settings)? + "\n")
             .with_context(|| format!("could not write {}", path.display()))
     }
+}
+
+fn ignore_patterns(root: &Path) -> Result<Gitignore> {
+    let mut builder = GitignoreBuilder::new(root);
+    for name in IGNORE_FILES {
+        let path = root.join(name);
+        if path.is_file()
+            && let Some(err) = builder.add(&path)
+        {
+            bail!("could not read {}: {err}", path.display());
+        }
+    }
+    builder
+        .build()
+        .with_context(|| format!("could not read the ignore files in {}", root.display()))
 }
 
 #[cfg(test)]
@@ -196,6 +220,27 @@ mod tests {
                 "scripts/main.lua"
             ]
         );
+    }
+
+    #[test]
+    fn mod_files_leave_out_what_the_ignore_files_name() {
+        let (folder, _project) = project_with(&[
+            "content.json",
+            "tools/build.sh",
+            "build/SK_Hat.fbx",
+            "notes/todo.txt",
+        ]);
+        std::fs::write(folder.path().join(".gitignore"), "/build/\n").unwrap();
+        std::fs::write(folder.path().join(".sgmodignore"), "tools/\n*.txt\n").unwrap();
+        let project = Project::find(folder.path()).unwrap();
+        let files: Vec<String> = project
+            .mod_files()
+            .unwrap()
+            .iter()
+            .map(|path| path.to_string_lossy().replace('\\', "/"))
+            .collect();
+        assert_eq!(files, ["content.json"]);
+        assert!(!project.is_mod_path(&folder.path().join("tools/build.sh")));
     }
 
     #[test]

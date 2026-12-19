@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeCosmetics",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Grants SGHeadwear's unlocks, reloads the hub and checks SGCosmeticsFramework puts the equipped hat on.",
+  "dependencies": []
+}

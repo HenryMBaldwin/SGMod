@@ -8,6 +8,7 @@ license = "MIT"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
+ignore = "0.4"
 imagesize = "0.13"
 notify = "8"
 semver = "1"

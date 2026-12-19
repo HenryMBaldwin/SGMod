@@ -52,7 +52,7 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Write the gameplay tags for the items in content.json, which dev also does
+    /// Write the gameplay tags for the items and unlocks in content.json, which dev also does
     Tags {
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
@@ -143,11 +143,11 @@ fn print_outcome(outcome: actions::InstallOutcome) {
     }
 }
 
-/// Declares the project's item tags and says so when the game needs a restart to read new ones.
+/// Declares the project's item and unlock tags and says so when the game needs a restart to read new ones.
 fn declare_tags(project: &Project, game: &Game) {
     match tags::declare(project, game) {
         Ok(Some(declared)) if declared.added > 0 => println!(
-            "{}: {} new item tags; the game reads them when it next starts",
+            "{}: {} new gameplay tags; the game reads them when it next starts",
             declared.file.display(),
             declared.added
         ),
@@ -209,7 +209,7 @@ fn main() -> Result<()> {
             let game = Game::locate(game.as_deref())?;
             match tags::declare(&project, &game)? {
                 Some(declared) => println!(
-                    "{}: {} new item tags",
+                    "{}: {} new gameplay tags",
                     declared.file.display(),
                     declared.added
                 ),

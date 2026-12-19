@@ -121,12 +121,12 @@ impl InstallOutcome {
             }
             match &installed.tags {
                 Ok(Some(declared)) if declared.added > 0 => lines.push(format!(
-                    "wrote {} new item tags for {}",
+                    "wrote {} new gameplay tags for {}",
                     declared.added, installed.name
                 )),
                 Ok(_) => {}
                 Err(error) => lines.push(format!(
-                    "error: could not write the item tags for {}: {error:#}",
+                    "error: could not write the gameplay tags for {}: {error:#}",
                     installed.name
                 )),
             }

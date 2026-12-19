@@ -158,6 +158,11 @@ This writes `dist/HelloBuild-<version>.zip` in the format
 problems if anything in the manifest, README or icon breaks Thunderstore's
 rules.
 
+The package holds your mod's files and paks. It leaves out `unreal`, `dist`,
+hidden files and anything your `.gitignore` names. To leave out more, such as
+build scripts, list them in a `.sgmodignore` file, written like a `.gitignore`.
+`sgmod dev` copies the same files into the game.
+
 To share it, attach the zip to a release of your mod's GitHub repository. Keep
 the file name `sgmod package` gives it, `<ModName>-<version>.zip`: that is how
 `sgmod install` finds your mod. Players then install it, and later upgrade it,
