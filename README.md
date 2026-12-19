@@ -18,21 +18,33 @@ which lacks a fix SGMod relies on to add items.
 
 ### With the mod manager
 
-Download `sgmod-manager-windows.exe` on Windows or `sgmod-manager-linux` on
-Linux from the [releases page](https://github.com/HenryMBaldwin/sgmod/releases)
-and open it. It finds the game in your Steam libraries and offers to install
-UE4SS and SGMod.
+#### Windows
 
-On Linux, a downloaded program can't run until you mark it as a program. In a
-terminal in the folder you downloaded it to, run:
+Download `sgmod-manager-windows.exe` from the
+[releases page](https://github.com/HenryMBaldwin/sgmod/releases) and open it. If
+Windows says it protected your PC, choose **More info**, then **Run anyway**.
+
+#### Linux
+
+Run this in a terminal:
 
 ```sh
-chmod +x sgmod-manager-linux
-./sgmod-manager-linux
+curl -fsSL https://raw.githubusercontent.com/HenryMBaldwin/SGMod/main/install-linux.sh | sh
 ```
 
-After that you can also start it from the file manager: right-click it and
-choose **Run as a Program**.
+It installs the manager and the `sgmod` tool in `~/.local/bin` and adds
+**SGMod Manager** to your app menu. Run it again to upgrade. To uninstall, delete
+`~/.local/bin/sgmod-manager`, `~/.local/bin/sgmod` and
+`~/.local/share/applications/sgmod-manager.desktop`.
+
+Steam runs the game through Proton, which only loads UE4SS with a launch option.
+Right-click the game in Steam, choose **Properties**, and set **Launch Options**
+to `WINEDLLOVERRIDES="dwmapi=n,b" %command%`.
+
+#### Using it
+
+The manager finds the game in your Steam libraries and offers to install UE4SS
+and SGMod.
 
 - **Installed** lists your mods in load order. Drag a mod, or use its arrows, to
   change the order, and untick it to switch it off. A mod can't be moved above a
@@ -43,23 +55,19 @@ choose **Run as a Program**.
 - **Settings** sets the game folder if the manager can't find it, and an
   optional GitHub token.
 
-On Linux, Steam also needs the launch option in step 3 below.
-
 ### With the command line
 
-1. Download the `sgmod` tool from the
-   [releases page](https://github.com/HenryMBaldwin/sgmod/releases):
-   `sgmod-windows.exe` on Windows, `sgmod-linux` on Linux. On Linux, allow it to
-   run with `chmod +x sgmod-linux`.
-2. In a terminal in the folder you downloaded it to, install SGMod into the
-   game:
+1. On Linux, run the install command above, which also installs `sgmod`. On
+   Windows, download `sgmod-windows.exe` from the
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases).
+2. Install SGMod into the game:
 
    ```sh
    sgmod setup
    ```
 
-   The commands here write `sgmod`. Type `./sgmod-linux` in its place on Linux,
-   or `.\sgmod-windows.exe` on Windows.
+   On Windows, open the terminal in the folder you downloaded it to and type
+   `.\sgmod-windows.exe` in place of `sgmod`.
 
    If the game doesn't have UE4SS yet, `setup` offers to install UE4SS's current
    build from its
@@ -160,8 +168,6 @@ engine checks that need a person at the keyboard.
 
 - [x] A first release of SGMod, the `sgmod` tool and the mod manager on the
       releases page.
-- [ ] A Linux manager that opens with a double-click and appears in the app
-      menu.
 - [ ] Publishing and installing mods through
       [Thunderstore](https://thunderstore.io/) and
       [r2modman](https://github.com/ebkr/r2modmanPlus), once Serpent's Gaze has
