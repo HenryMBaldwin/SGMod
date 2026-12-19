@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeHub",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Lists the hub's NPC actors and tests what the game shows when a progression tag is added.",
+  "dependencies": []
+}

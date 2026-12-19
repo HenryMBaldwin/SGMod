@@ -1,4 +1,5 @@
-//! Gameplay tags for the items a mod declares in content.json, written where the game reads them at startup.
+//! Gameplay tags for the items and unlocks a mod declares in content.json, written where the game reads them at
+//! startup.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,6 +17,8 @@ const TAGS_HEADER: &str = "[/Script/GameplayTags.GameplayTagsList]";
 struct Content {
     #[serde(default)]
     items: Vec<ContentItem>,
+    #[serde(default)]
+    unlocks: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -31,7 +34,7 @@ pub struct Declared {
     pub added: usize,
 }
 
-/// Lists the tag of every item in the project's content.json in the game's tag file for the mod, keeping lines
+/// Lists the tag of every item and unlock in the project's content.json in the game's tag file for the mod, keeping lines
 /// already there; returns None when the project has no content.json.
 pub fn declare(project: &Project, game: &Game) -> Result<Option<Declared>> {
     declare_for(project.name(), &project.root, game)
@@ -76,6 +79,11 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
         lines.push(format!(
             "GameplayTagList=(Tag=\"Item.{family}.{owner}_{}\",DevComment=\"SGMod {}\")",
             item.id, name
+        ));
+    }
+    for id in &content.unlocks {
+        lines.push(format!(
+            "GameplayTagList=(Tag=\"Progression.Mod.{owner}.{id}\",DevComment=\"SGMod {name}\")"
         ));
     }
 
@@ -171,6 +179,17 @@ mod tests {
              GameplayTagList=(Tag=\"Item.Seed.MyMod_Quickening\",DevComment=\"SGMod MyMod\")\n\
              GameplayTagList=(Tag=\"Item.Tree.MyMod_Blade\",DevComment=\"SGMod MyMod\")\n"
         );
+    }
+
+    #[test]
+    fn writes_a_progression_tag_per_unlock() {
+        let (_folder, project, game) = setup(Some(r#"{ "unlocks": ["Crown"] }"#));
+        let declared = declare(&project, &game).unwrap().unwrap();
+        assert_eq!(declared.added, 1);
+        let written = std::fs::read_to_string(&declared.file).unwrap();
+        assert!(written.contains(
+            "GameplayTagList=(Tag=\"Progression.Mod.MyMod.Crown\",DevComment=\"SGMod MyMod\")"
+        ));
     }
 
     #[test]

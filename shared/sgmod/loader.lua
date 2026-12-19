@@ -1,4 +1,4 @@
---- Adds the items in every enabled mod's content.json, in the order their manifests' dependencies set.
+--- Adds what every enabled mod's content.json declares, in the order their manifests' dependencies set.
 
 local from_file = require("sgmod.register.from_file")
 local json = require("sgmod.core.json")
@@ -219,7 +219,8 @@ function Loader.order(mods)
     return ordered, #cycle > 0 and table.concat(cycle, ", ") or nil
 end
 
---- Reads every enabled mod's content.json now and adds the items once the catalog is ready.
+--- Reads every enabled mod's content.json now: declares its unlocks, adds its drops, and adds its items once the
+--- catalog is ready.
 ---@param listing table? A UE4SS listing of the Mods folder; defaults to the real one.
 ---@return SG.ContentMod[] loaded The mods whose files passed their checks, in load order.
 function Loader.run(listing)
@@ -234,9 +235,14 @@ function Loader.run(listing)
     local batches, loaded = {}, {}
     for _, mod in ipairs(ordered) do
         local path = paths.mods_directory .. "/" .. mod.folder .. "/content.json"
-        local entries, err = from_file.read(path)
-        if entries then
-            batches[#batches + 1] = { mod = mod, path = path, entries = entries }
+        local sections = {}
+        for _, dependency in ipairs(mod.dependencies) do
+            sections[dependency] = true
+        end
+        local content, err = from_file.read(path, sections)
+        if content then
+            from_file.register_unlocks_and_drops(mod.name, content)
+            batches[#batches + 1] = { mod = mod, path = path, entries = content.items }
             loaded[#loaded + 1] = mod
         else
             log.core:error("%s", err)

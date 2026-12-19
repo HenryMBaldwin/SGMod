@@ -13,6 +13,8 @@ assumes you can read and write a little Lua.
 - [The player](#the-player)
 - [Events](#events)
 - [Adding new items](#adding-new-items)
+- [Unlocks and drops](#unlocks-and-drops)
+- [Data for other mods](#data-for-other-mods)
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
 - [Hooks](#hooks)
 - [Other tools](#other-tools)
@@ -549,6 +551,82 @@ New items have some limits:
   effects, models and abilities need Unreal Editor, and SGMod can't add them.
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
+
+## Unlocks and drops
+
+An unlock is something a player earns once and keeps, such as a hat they can
+wear from then on. SGMod stores unlocks the way the game stores its own: as
+progression tags in the player's save, which Steam Cloud syncs. List your
+unlocks in `content.json`:
+
+```json
+{
+  "unlocks": ["ValiCirclet"],
+  "drops": [
+    { "enemy": "BP_BerserkerBoss", "chance": 0.1, "unlock": "ValiCirclet" },
+    { "enemy_tag": "Character.Type.Elite", "chance": 0.05, "item": "relic:Windform" }
+  ]
+}
+```
+
+Each unlock's tag is `Progression.Mod.<your mod>.<id>`. Like item tags, the game
+learns them when it starts. `sgmod dev` and `sgmod install` write them before it
+does.
+
+A drop gives an enemy a chance to give an unlock or drop an item when it dies:
+
+| Field       | Meaning                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `enemy`     | The enemy's class, such as `BP_BerserkerBoss`. Subclasses count too.           |
+| `enemy_tag` | A tag the enemy has, such as `Character.Type.Boss` or `Character.Type.Elite`.  |
+| `chance`    | From 0 to 1.                                                                   |
+| `unlock`    | One of your unlocks, or any unlock's full tag.                                 |
+| `item`      | An item to drop as a pickup, as `<kind>:<id>`.                                 |
+
+A drop needs `enemy`, `enemy_tag` or both, and `unlock`, `item` or both. Bosses
+have no tag of their own, so name a boss by its class. Each player rolls for an
+unlock separately, and a player who already has it doesn't roll. An item drops
+once, as the game's own pickup. Drops run on the host.
+
+In Lua, the same things are `sg.register.unlock(id)`, which returns the tag, and
+`sg.register.drop(options)`, which takes the fields above. To check or give an
+unlock yourself:
+
+```lua
+if not sg.unlocks.has("ValiCirclet") then
+    sg.unlocks.grant("ValiCirclet")
+end
+```
+
+Both take an optional `PlayerState` for another player, and a bare id means your
+own mod's unlock. `sg.unlocks.grant` only works on the host and returns false
+and a reason when it gives nothing.
+
+## Data for other mods
+
+A mod can read its own section from other mods' `content.json` files. This lets
+a framework mod, such as a cosmetics mod, take data from mods that have no Lua.
+The section goes under the framework mod's name, and the framework mod must be
+in your manifest's `dependencies`:
+
+```json
+{
+  "SGCosmeticsFramework": {
+    "cosmetics": [{ "id": "ValiCirclet", "slot": "head" }]
+  }
+}
+```
+
+The framework mod reads every enabled mod's section, in load order:
+
+```lua
+for _, section in ipairs(sg.content.section("SGCosmeticsFramework")) do
+    mod.log:info("%s has %d cosmetics", section.mod, #section.value.cosmetics)
+end
+```
+
+`section.mod` is the mod's name and `section.folder` its folder under `Mods`.
+SGMod doesn't check a section's contents. That's up to the mod that reads it.
 
 ## Meshes, textures and other assets
 

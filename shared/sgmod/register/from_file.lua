@@ -1,4 +1,4 @@
---- New items declared in a mod's content.json.
+--- What a mod declares in its content.json: new items, unlocks and drops.
 
 local game_paths = require("sgmod.game.paths")
 local json = require("sgmod.core.json")
@@ -8,6 +8,7 @@ local util = require("sgmod.core.util")
 local FromFile = {}
 
 local RARITIES = { common = true, rare = true, legendary = true }
+local DROP_FIELDS = { enemy = true, enemy_tag = true, chance = true, item = true, unlock = true }
 local ITEM_FIELDS = {
     id = true,
     from = true,
@@ -64,11 +65,70 @@ local function check_entry(entry, label, problems)
     end
 end
 
---- Reads and checks a content file, returning its item entries or every problem found.
+local function check_drop(entry, label, problems)
+    local function problem(format, ...)
+        problems[#problems + 1] = label .. ": " .. string.format(format, ...)
+    end
+    if type(entry) ~= "table" then
+        problem("must be an object")
+        return
+    end
+    for key in pairs(entry) do
+        if not DROP_FIELDS[key] then
+            problem("unknown field %q", tostring(key))
+        end
+    end
+    for _, field in ipairs({ "enemy", "enemy_tag", "unlock" }) do
+        if entry[field] ~= nil and type(entry[field]) ~= "string" then
+            problem("%s must be a string", field)
+        end
+    end
+    if entry.enemy == nil and entry.enemy_tag == nil then
+        problem("needs enemy, enemy_tag or both")
+    end
+    if type(entry.chance) ~= "number" or entry.chance < 0 or entry.chance > 1 then
+        problem("chance must be a number from 0 to 1")
+    end
+    if entry.item == nil and entry.unlock == nil then
+        problem("needs item, unlock or both")
+    end
+    if entry.item ~= nil and not item_reference(entry.item) then
+        problem('item must be "<kind>:<id>", such as "relic:Lantern"')
+    end
+end
+
+local function check_list(document, field, check, problems)
+    local list = document[field]
+    if list == nil then
+        return
+    end
+    if type(list) ~= "table" then
+        problems[#problems + 1] = field .. " must be a list"
+        return
+    end
+    for index, entry in ipairs(list) do
+        check(entry, string.format("%s[%d]", field, index), problems)
+    end
+end
+
+local function check_unlock(entry, label, problems)
+    if type(entry) ~= "string" or not entry:match("^[%w_]+$") then
+        problems[#problems + 1] = label .. ": must be an id of letters, digits and underscores"
+    end
+end
+
+---@class SG.ContentFile
+---@field items table[]
+---@field unlocks string[]
+---@field drops table[]
+
+--- Reads and checks a content file, returning what it declares or every problem found.
+--- Besides items, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
 ---@param path string
----@return table[]? entries
+---@param sections table<string, true>? Names of the mods this one depends on.
+---@return SG.ContentFile? content
 ---@return string? err
-function FromFile.read(path)
+function FromFile.read(path, sections)
     local text = util.read_file(path)
     if not text then
         return nil, "could not read " .. path
@@ -77,17 +137,24 @@ function FromFile.read(path)
     if decode_error then
         return nil, path .. ": " .. decode_error
     end
-    if type(document) ~= "table" or type(document.items) ~= "table" then
-        return nil, path .. ': expected an object with an "items" list'
+    if type(document) ~= "table" or #document > 0 then
+        return nil, path .. ": expected an object"
     end
     local problems = {}
     for key in pairs(document) do
-        if key ~= "items" then
-            problems[#problems + 1] = string.format("unknown field %q", tostring(key))
+        local known = key == "items" or key == "unlocks" or key == "drops"
+        if not known and not (sections and sections[key]) then
+            problems[#problems + 1] = string.format(
+                "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
+                tostring(key)
+            )
         end
     end
+    if document.items ~= nil and type(document.items) ~= "table" then
+        problems[#problems + 1] = "items must be a list"
+    end
     local seen = {}
-    for index, entry in ipairs(document.items) do
+    for index, entry in ipairs(type(document.items) == "table" and document.items or {}) do
         local label = string.format("items[%d]", index)
         if type(entry) == "table" and type(entry.id) == "string" then
             label = label .. " (" .. entry.id .. ")"
@@ -98,10 +165,16 @@ function FromFile.read(path)
         end
         check_entry(entry, label, problems)
     end
+    check_list(document, "unlocks", check_unlock, problems)
+    check_list(document, "drops", check_drop, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
-    return document.items
+    return {
+        items = type(document.items) == "table" and document.items or {},
+        unlocks = document.unlocks or {},
+        drops = document.drops or {},
+    }
 end
 
 -- The catalog item a checked "<kind>:<id>" reference names, or nil and the reference's description.
@@ -140,6 +213,18 @@ local function register_entry(owner, entry, path)
         return false, string.format("%s: %s: %s", path, entry.id, register_error)
     end
     return true
+end
+
+--- Declares the unlocks and adds the drops from FromFile.read for the named mod.
+---@param owner string
+---@param content SG.ContentFile
+function FromFile.register_unlocks_and_drops(owner, content)
+    for _, id in ipairs(content.unlocks) do
+        require("sgmod.unlocks").declare(id, owner)
+    end
+    for _, drop in ipairs(content.drops) do
+        require("sgmod.register.drops").add(owner, drop)
+    end
 end
 
 --- Adds checked entries from FromFile.read to the game as the named mod's items, logging each that fails.

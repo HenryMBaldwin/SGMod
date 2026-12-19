@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeDrops",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Spawns an enemy in the hub, kills it, and checks that sg.register.drop gives an unlock and drops an item.",
+  "dependencies": []
+}

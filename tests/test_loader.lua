@@ -165,4 +165,51 @@ return {
             assert(logged)
         end,
     },
+    {
+        "sg.content.section reads one mod's section from every enabled mod, in load order",
+        function()
+            write(SGMOD_ROOT .. "/Framework/content.json", "{}")
+            write(
+                SGMOD_ROOT .. "/HatA/manifest.json",
+                '{ "name": "HatA", "dependencies": ["someone-Framework-0.1.0", "someone-HatB-0.1.0"] }'
+            )
+            write(SGMOD_ROOT .. "/HatA/content.json", '{ "Framework": { "hats": ["a"] } }')
+            write(SGMOD_ROOT .. "/HatB/content.json", '{ "Framework": { "hats": ["b"] } }')
+            write(SGMOD_ROOT .. "/Other/content.json", '{ "items": [] }')
+            local sections = require("sgmod").content.section(
+                "Framework",
+                listing({
+                    Framework = { "content.json", "enabled.txt" },
+                    HatA = { "content.json", "manifest.json", "enabled.txt" },
+                    HatB = { "content.json", "enabled.txt" },
+                    Other = { "content.json", "enabled.txt" },
+                })
+            )
+            assert(#sections == 2, #sections)
+            assert(sections[1].mod == "HatB" and sections[1].value.hats[1] == "b")
+            assert(sections[2].mod == "HatA" and sections[2].folder == "HatA")
+        end,
+    },
+
+    {
+        "declares a data-only mod's unlocks and accepts sections for the mods it depends on",
+        function()
+            write(
+                SGMOD_ROOT .. "/Hats/manifest.json",
+                '{ "name": "Hats", "dependencies": ["someone-Framework-0.1.0"] }'
+            )
+            write(
+                SGMOD_ROOT .. "/Hats/content.json",
+                [[{ "unlocks": ["Crown"],
+                    "drops": [{ "enemy": "BP_BerserkerBoss", "chance": 0.1, "unlock": "Crown" }],
+                    "Framework": {} }]]
+            )
+            local loaded =
+                require("sgmod.loader").run(listing({ Hats = { "content.json", "manifest.json", "enabled.txt" } }))
+            assert(names(loaded) == "Hats", names(loaded))
+            local core_paths = require("sgmod.core.paths")
+            local tags = require("sgmod.core.util").read_file(core_paths.tags_directory .. "/SGMod_Hats.ini")
+            assert(tags and tags:find("Progression.Mod.Hats.Crown", 1, true), tags)
+        end,
+    },
 }

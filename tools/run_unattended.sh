@@ -8,8 +8,9 @@ Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [-
 
 Installs MOD from mods/, enables it alone in mods.txt, backs up saves, launches
 Serpent's Gaze through Steam, and waits for MOD to write capture/complete. The
-capture folder is copied to --out (default: a new folder under $TMPDIR). The
-previous mods.txt and any installed copy of MOD are restored on exit. Exits 1
+capture folder and the mod's log are copied to --out (default: a new folder
+under $TMPDIR), also when MOD times out. The previous mods.txt and any
+installed copy of MOD are restored on exit. Exits 1
 if MOD times out or reports a status other than "complete". --no-launch
 prepares and restores without launching Steam. --restore-saves waits for the
 game to exit and puts the backed-up saves back. The game renders off-screen with
@@ -205,8 +206,13 @@ while [[ ! -f "$capture/complete" && $SECONDS -lt $deadline ]]; do
     sleep 1
 done
 
+[[ -n "$out" ]] || out="${TMPDIR:-/tmp}/sgmod-$mod_name-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$out"
+cp -a "$capture/." "$out/"
+cp -a "$mods_directory/$mod_name/$mod_name.log" "$out/" 2>/dev/null || true
+
 if [[ ! -f "$capture/complete" ]]; then
-    echo "error: $mod_name did not finish within ${timeout_seconds}s" >&2
+    echo "error: $mod_name did not finish within ${timeout_seconds}s; partial results in $out" >&2
     pids="$(pgrep -f '[N]injaGarden-Win64-Shipping\.exe' || true)"
     if [[ -n "$pids" ]]; then
         echo "terminating timed-out game process(es): $pids" >&2
@@ -215,9 +221,6 @@ if [[ ! -f "$capture/complete" ]]; then
     exit 1
 fi
 
-[[ -n "$out" ]] || out="${TMPDIR:-/tmp}/sgmod-$mod_name-$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$out"
-cp -a "$capture/." "$out/"
 status="$(tr -d '\r\n' <"$capture/complete")"
 echo "$mod_name finished: $status; results in $out"
 [[ "$status" == complete ]]

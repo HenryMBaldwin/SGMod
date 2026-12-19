@@ -21,10 +21,19 @@ Sgmod.ui = require("sgmod.ui")
 Sgmod.content = {
     items = require("sgmod.content.items"),
     deities = require("sgmod.content.deities"),
+    section = require("sgmod.content.sections").read,
 }
 Sgmod.register = {
     clone = require("sgmod.register.clone").item,
     item = require("sgmod.register.items").item,
+    unlock = require("sgmod.unlocks").declare,
+    drop = require("sgmod.register.drops").drop,
+}
+Sgmod.unlocks = {
+    tag = require("sgmod.unlocks").tag,
+    has = require("sgmod.unlocks").has,
+    grant = require("sgmod.unlocks").grant,
+    players = require("sgmod.unlocks").players,
 }
 
 --- Returns the calling mod's logger, config and saved state, creating them on first use.

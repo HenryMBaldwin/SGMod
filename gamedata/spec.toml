@@ -12,6 +12,8 @@ text_block = "TextBlock"
 game_state = "GameStateBase"
 asset_manager = "NG_AssetManager"
 player_character = "NG_Player_Character"
+enemy_character = "BP_Enemy_Character_Base_C"
+loot_manager = "NG_LootManager"
 
 [functions]
 setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
@@ -21,11 +23,16 @@ get_equipped_items = "NG_PlayerState:GetEquippedItems"
 level_shown = "NG_Run_GameState:OnLevelShown"
 get_random_item = "NG_ItemBlueprintFunctionLibrary:GetRandomItem"
 get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
+try_spawn_loot = "BP_Enemy_Character_Base_C:TrySpawnLoot"
+spawn_loot = "NG_LootManager:SpawnLoot"
+get_loot_manager = "NG_LootManager:GetLootManager"
+add_progression_tag = "NG_PlayerState:ServerAddProgressionTag"
 
 [objects]
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"
 tag_library = "Default__BlueprintGameplayTagLibrary"
 system_library = "Default__KismetSystemLibrary"
+loot_manager_class = "Default__NG_LootManager"
 
 [maps]
 startup = "L_Startup"
