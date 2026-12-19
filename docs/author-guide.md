@@ -653,6 +653,22 @@ Both take an optional `PlayerState` for another player, and a bare id means your
 own mod's unlock. `sg.unlocks.grant` only works on the host and returns false
 and a reason when it gives nothing.
 
+To tell the player, pass a message. The game shows it in the pickup list on the
+right of the screen, the same way it shows its own rewards:
+
+```lua
+sg.unlocks.grant("ValiCirclet", nil, { message = "Vali's Circlet" })
+```
+
+The game's unlock screen at the end of a run lists only unlocks that belong to
+one of its items, so a mod's unlock doesn't appear there.
+
+If the game starts while a mod's tag file is missing, it drops that mod's
+unlocks from the save the next time it writes it. SGMod keeps its own record of
+the unlocks it has given the local player, in `sgmod_unlocks.sav` next to the
+game's saves, and gives them back once the tags are there again. Resetting
+progression in the game clears the record too. `sg.unlocks.recorded()` lists it.
+
 ## Data for other mods
 
 A mod can read its own section from other mods' `content.json` files. This lets

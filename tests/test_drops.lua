@@ -95,6 +95,20 @@ local function die(stub, killed)
 end
 
 local TAG = "Progression.Mod.Hats.ValiCirclet"
+local CROWN = "Progression.Mod.Hats.Crown"
+local REWARD_CLASS = paths.assets.add_progression_tags_reward
+
+-- Lets the state take the game's progression reward, granting its tag as the game does.
+local function accept_rewards(stub, state, unlocked)
+    stub.loadable[REWARD_CLASS] = stub.object("R_AddProgressionTags_C", "BlueprintGeneratedClass")
+    state.rewards = {}
+    function state:ServerGiveReward(rewards, ignore_conditions)
+        assert(ignore_conditions == true)
+        local definition = rewards[1]
+        self.rewards[#self.rewards + 1] = definition
+        unlocked[definition.Reward.Tag.TagName:ToString()] = true
+    end
+end
 
 return {
     {
@@ -231,6 +245,70 @@ return {
                 assert(not ok and tostring(err):find("test_drops.lua:%d+: sg.register.drop: "), tostring(err))
                 assert(tostring(err):find(message, 1, true), tostring(err))
             end
+        end,
+    },
+
+    {
+        "sg.unlocks.grant with a message grants through the game's reward, which shows its toast",
+        function(stub)
+            local unlocked = {}
+            local state = player_state(stub, "PlayerState_0", unlocked)
+            accept_rewards(stub, state, unlocked)
+            session(stub, { state })
+            tag_library(stub, { [TAG] = true })
+            local unlocks = require("sgmod").unlocks
+            assert(unlocks.grant(TAG, nil, { message = "Vali's Circlet" }))
+            local definition = state.rewards[1]
+            assert(#state.granted == 0 and definition.Text:ToString() == "Vali's Circlet")
+            assert(definition.Reward.Tag.TagName:ToString() == TAG and definition.Reward.Limit == 1)
+            assert(definition.Tags.GameplayTags[1].TagName:ToString() == TAG)
+            assert(unlocks.has(TAG))
+            ---@diagnostic disable-next-line: assign-type-mismatch
+            local ok, err = pcall(unlocks.grant, CROWN, nil, { message = 3 })
+            assert(not ok and err:find("options.message", 1, true), err)
+        end,
+    },
+
+    {
+        "the local player's unlocks are recorded, merged with other mods' records and restored when dropped",
+        function(stub)
+            local unlocked = {}
+            local state = player_state(stub, "PlayerState_0", unlocked)
+            local other = player_state(stub, "PlayerState_1", {})
+            session(stub, { state, other })
+            tag_library(stub, { [TAG] = true, [CROWN] = true })
+            local unlocks = require("sgmod.unlocks")
+            assert(unlocks.grant(TAG) and unlocks.grant(CROWN, other))
+            assert(table.concat(unlocks.recorded(), ",") == TAG)
+            local ledger = SGMOD_SAVES .. "/sgmod_unlocks.sav"
+            local written = util.load_table(ledger)
+            written.unlocks["Progression.Mod.Other.Cape"] = true
+            util.save_table(ledger, written)
+            assert(unlocks.grant(CROWN))
+            assert(table.concat(unlocks.recorded(), ",") == CROWN .. "," .. TAG .. ",Progression.Mod.Other.Cape")
+            unlocked[TAG], unlocked[CROWN] = nil, nil
+            state.granted = {}
+            assert(unlocks.restore() == 2)
+            assert(table.concat(state.granted, ",") == CROWN .. "," .. TAG)
+            assert(unlocks.restore() == 0)
+        end,
+    },
+
+    {
+        "a progression reset of the local player forgets the recorded unlocks",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local state = player_state(stub, "PlayerState_0", {})
+            local other = player_state(stub, "PlayerState_1", {})
+            session(stub, { state, other })
+            tag_library(stub, { [TAG] = true })
+            local unlocks = require("sgmod.unlocks")
+            unlocks.keep_ledger()
+            assert(unlocks.grant(TAG))
+            stub.call_hook(paths.functions.reset_progression, nil, stub.param(other))
+            assert(#unlocks.recorded() == 1)
+            stub.call_hook(paths.functions.reset_progression, nil, stub.param(state))
+            assert(#unlocks.recorded() == 0)
         end,
     },
 }

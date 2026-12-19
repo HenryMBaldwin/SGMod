@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeLedger",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks sg.unlocks.grant's reward toast, that the unlock lasts across restarts, and that SGMod restores it after the game drops it.",
+  "dependencies": []
+}

@@ -26,6 +26,7 @@ local function reset_sdk()
         end
     end
     stub.install()
+    os.remove(SGMOD_SAVES .. "/sgmod_unlocks.sav")
     os.remove(ue4ss_root .. "/UE4SS-settings.ini")
     os.remove(ue4ss_root .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua")
 end

@@ -23,7 +23,7 @@ STEAM_GAME = Path.home() / ".steam/steam/steamapps/common/Serpent's Gaze"
 DUMP_LINE = re.compile(r"^\[[0-9A-Fa-f]+\] (\S+) (\S+)")
 SPEC_HASH_LINE = re.compile(r"^-- spec sha256: ([0-9a-f]{64})$", re.M)
 GROUPS = ("classes", "functions", "objects")
-COPIED = ("maps", "item_families")
+COPIED = ("maps", "assets", "item_families")
 
 
 def default_dump():

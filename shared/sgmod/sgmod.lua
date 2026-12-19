@@ -34,6 +34,7 @@ Sgmod.unlocks = {
     tag = require("sgmod.unlocks").tag,
     has = require("sgmod.unlocks").has,
     grant = require("sgmod.unlocks").grant,
+    recorded = require("sgmod.unlocks").recorded,
     players = require("sgmod.unlocks").players,
 }
 

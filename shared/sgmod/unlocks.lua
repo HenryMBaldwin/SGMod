@@ -9,7 +9,9 @@ local util = require("sgmod.core.util")
 local Unlocks = {}
 
 local PARENT = "Progression.Mod"
+local LEDGER_FILE = "sgmod_unlocks.sav"
 local warned_restart = false
+local rewards_made = 0
 
 local function calling_mod(function_name)
     local name = require("sgmod.mod").find_name()
@@ -105,13 +107,75 @@ function Unlocks.has(unlock, player)
     end) == true
 end
 
+local function ledger_path()
+    local directory = require("sgmod.core.paths").cloud_saves_directory()
+    return directory and (directory .. "/" .. LEDGER_FILE)
+end
+
+local function read_ledger(path)
+    local ledger = util.load_table(path)
+    if type(ledger) ~= "table" or type(ledger.unlocks) ~= "table" then
+        return { unlocks = {} }
+    end
+    return ledger
+end
+
+-- Reads the ledger again before each write so other mods' records are kept.
+local function update_ledger(change)
+    local path = ledger_path()
+    if not path then
+        return
+    end
+    local ledger = read_ledger(path)
+    change(ledger.unlocks)
+    local ok, err = util.save_table(path, ledger)
+    if not ok then
+        log.core:warn("could not write %s: %s", LEDGER_FILE, tostring(err))
+    end
+end
+
+local function is_local(player)
+    local local_state = require("sgmod.player").state()
+    return local_state ~= nil and util.address(local_state) == util.address(player)
+end
+
+-- Grants through the game's own reward, which also shows its reward toast.
+local function give_reward(player, tag, message)
+    local class = require("sgmod.assets").load(game_paths.assets.add_progression_tags_reward)
+    if not class then
+        error("the game's progression reward class did not load")
+    end
+    rewards_made = rewards_made + 1
+    local reward = StaticConstructObject(class, player, FName("SGModUnlockReward_" .. rewards_made))
+    reward.Tag = tags.struct(tag)
+    reward.Count = 1
+    reward.Limit = 1
+    player:ServerGiveReward({
+        {
+            Reward = reward,
+            Conditions = {},
+            Tags = { GameplayTags = { tags.struct(tag) } },
+            Text = FText(message),
+            OrderedTextFormatArguments = {},
+        },
+    }, true)
+end
+
+---@class SG.GrantOptions
+---@field message string? Shown in the game's reward toast. Without it the unlock is silent.
+
 --- Gives the player the unlock and saves it with the game, unless they have it. Host only.
+--- SGMod also records the local player's unlocks and grants them again if the game drops them.
 ---@param unlock string A bare id is the calling mod's, a full tag any unlock.
 ---@param player any? A PlayerState; defaults to the local player.
+---@param options SG.GrantOptions?
 ---@return boolean granted
 ---@return string? reason Why it was not granted.
-function Unlocks.grant(unlock, player)
+function Unlocks.grant(unlock, player, options)
     local tag = resolve("sg.unlocks.grant", unlock)
+    arguments.check("sg.unlocks.grant", "options", options, "table", true)
+    local message = options and options.message
+    arguments.check("sg.unlocks.grant", "options.message", message, "string", true)
     player = player or require("sgmod.player").state()
     if not util.valid(player) then
         return false, "no player"
@@ -126,13 +190,86 @@ function Unlocks.grant(unlock, player)
         return false, "already unlocked"
     end
     local ok, err = pcall(function()
-        player:ServerAddProgressionTag(tags.struct(tag), 1, 1, true)
+        if message then
+            give_reward(player, tag, message)
+        else
+            player:ServerAddProgressionTag(tags.struct(tag), 1, 1, true)
+        end
     end)
     if not ok then
         return false, tostring(err)
     end
+    if is_local(player) then
+        update_ledger(function(unlocks)
+            unlocks[tag] = true
+        end)
+    end
     log.core:info("unlocked %s", tag)
     return true
+end
+
+--- The unlocks SGMod has recorded for the local player, sorted.
+---@return string[]
+function Unlocks.recorded()
+    local path = ledger_path()
+    local names = {}
+    for tag in pairs(path and read_ledger(path).unlocks or {}) do
+        names[#names + 1] = tag
+    end
+    table.sort(names)
+    return names
+end
+
+--- Grants the local player each recorded unlock they lack whose tag is registered. Host only.
+---@return integer restored
+function Unlocks.restore()
+    local player = require("sgmod.player").state()
+    if not util.valid(player) or not require("sgmod.player").is_host() then
+        return 0
+    end
+    local restored = 0
+    for _, tag in ipairs(Unlocks.recorded()) do
+        if tags.registered(tag, tag) and not Unlocks.has(tag, player) then
+            local ok, err = pcall(function()
+                player:ServerAddProgressionTag(tags.struct(tag), 1, 1, true)
+            end)
+            if ok then
+                restored = restored + 1
+                log.core:info("restored %s, which the game had dropped", tag)
+            else
+                log.core:warn("could not restore %s: %s", tag, tostring(err))
+            end
+        end
+    end
+    return restored
+end
+
+--- Forgets every recorded unlock, as the game's progression reset does.
+function Unlocks.forget()
+    update_ledger(function(unlocks)
+        for tag in pairs(unlocks) do
+            unlocks[tag] = nil
+        end
+    end)
+end
+
+-- Keeps the ledger in step with the game: restores on the first map, forgets on a reset of the local player.
+function Unlocks.keep_ledger()
+    local restored_once = false
+    require("sgmod.events").on("map_loaded", function()
+        if not restored_once and util.valid(require("sgmod.player").state()) then
+            restored_once = true
+            Unlocks.restore()
+        end
+    end)
+    require("sgmod.hooks").native(game_paths.functions.reset_progression, {
+        before = function(state)
+            if is_local(util.unwrap(state)) then
+                Unlocks.forget()
+                log.core:info("progression reset; forgot SGMod's recorded unlocks")
+            end
+        end,
+    })
 end
 
 return Unlocks
