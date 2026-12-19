@@ -1,7 +1,9 @@
-//! sgmod: create, test and package Serpent's Gaze mods built on SGMod.
+//! sgmod: create, test, package and install Serpent's Gaze mods built on SGMod.
 
 mod deploy;
+mod fetch;
 mod game;
+mod install;
 mod manifest;
 mod new;
 mod package;
@@ -13,6 +15,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
+use crate::fetch::Source;
 use crate::game::Game;
 use crate::project::Project;
 
@@ -50,7 +53,40 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
+    /// Install or upgrade SGMod in the game
+    Setup {
+        /// A release zip, a link to one, or a GitHub repository
+        #[arg(default_value = SGMOD_REPOSITORY)]
+        source: String,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// Install or upgrade a mod from a zip, a link, or a GitHub repository's latest release
+    Install {
+        /// A mod zip, a link to one, or owner/repo, optionally with @version
+        source: String,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// List the installed mods
+    List {
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// Remove an installed mod
+    Remove {
+        /// The mod's name, as sgmod list shows it
+        name: String,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
 }
+
+const SGMOD_REPOSITORY: &str = "HenryMBaldwin/sgmod";
 
 /// Declares the project's item tags and says so when the game needs a restart to read new ones.
 fn declare_tags(project: &Project, game: &Game) {
@@ -115,6 +151,69 @@ fn main() -> Result<()> {
                 ),
                 None => println!("no content.json in {}", project.root.display()),
             }
+        }
+        Command::Setup { source, game } => {
+            let game = Game::locate(game.as_deref())?;
+            let previous = install::library_version(&game);
+            let fetched = fetch::fetch(&Source::parse(&source)?, Some("SGMod"))?;
+            let version = install::install_library(&fetched.bytes, &game)?;
+            match previous {
+                Some(previous) if previous != version => {
+                    println!(
+                        "upgraded SGMod {previous} to {version} from {}",
+                        fetched.from
+                    )
+                }
+                Some(_) => println!("reinstalled SGMod {version} from {}", fetched.from),
+                None => println!("installed SGMod {version} from {}", fetched.from),
+            }
+        }
+        Command::Install { source, game } => {
+            let game = Game::locate(game.as_deref())?;
+            if install::library_version(&game).is_none() {
+                println!("warning: SGMod is not installed; run sgmod setup");
+            }
+            let fetched = fetch::fetch(&Source::parse(&source)?, None)?;
+            let installed = install::install_mod(&fetched.bytes, &game)?;
+            match &installed.previous {
+                Some(previous) => println!(
+                    "upgraded {} {previous} to {} from {}",
+                    installed.name, installed.version, fetched.from
+                ),
+                None => println!(
+                    "installed {} {} from {}",
+                    installed.name, installed.version, fetched.from
+                ),
+            }
+            for dependency in &installed.missing {
+                println!(
+                    "warning: {} needs {dependency}, which is not installed",
+                    installed.name
+                );
+            }
+            match installed.tags {
+                Ok(Some(declared)) if declared.added > 0 => {
+                    println!("wrote {} new item tags", declared.added)
+                }
+                Ok(_) => {}
+                Err(error) => eprintln!("error: could not write the item tags: {error:#}"),
+            }
+        }
+        Command::List { game } => {
+            let game = Game::locate(game.as_deref())?;
+            match install::library_version(&game) {
+                Some(version) => println!("SGMod {version}"),
+                None => println!("SGMod is not installed; run sgmod setup"),
+            }
+            for info in install::list(&game)? {
+                let state = if info.enabled { "" } else { " (off)" };
+                println!("{} {}{state}", info.name, info.version);
+            }
+        }
+        Command::Remove { name, game } => {
+            let game = Game::locate(game.as_deref())?;
+            install::remove(&name, &game)?;
+            println!("removed {name}");
         }
         Command::Package => {
             let project = Project::find(&current)?;

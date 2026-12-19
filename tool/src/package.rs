@@ -79,6 +79,8 @@ pub fn build(project: &Project) -> Result<PathBuf> {
         archive.start_file(name, options)?;
         archive.write_all(&std::fs::read(project.root.join(&relative))?)?;
     }
+    archive.start_file(format!("{MOD_DIR}/manifest.json"), options)?;
+    archive.write_all(&std::fs::read(project.root.join("manifest.json"))?)?;
     archive.start_file(format!("{MOD_DIR}/enabled.txt"), options)?;
     archive.finish()?;
     Ok(path)
@@ -109,6 +111,7 @@ mod tests {
                 "icon.png",
                 "manifest.json",
                 "mod/enabled.txt",
+                "mod/manifest.json",
                 "mod/scripts/main.lua"
             ]
         );

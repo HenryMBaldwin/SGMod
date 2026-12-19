@@ -38,6 +38,23 @@ jobs:
           python3 tests/test_gen_types.py
           python3 -c 'from tools.gen_paths import check; raise SystemExit(check())'
       - name: Check Lua formatting
-        run: stylua --check shared tests mods compat
+        run: stylua --check shared core tests mods compat
       - name: Check Lua diagnostics
         run: /tmp/lua-language-server/bin/lua-language-server --check="$GITHUB_WORKSPACE" --checklevel=Hint --logpath=/tmp/sgmod-luals
+
+  tool:
+    name: sgmod tool
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Test
+        run: cargo test --manifest-path tool/Cargo.toml
+      - name: Lint and check formatting
+        run: |
+          cargo clippy --manifest-path tool/Cargo.toml --all-targets -- -D warnings
+          cargo fmt --manifest-path tool/Cargo.toml --check
+      - name: Package tests
+        run: python3 tests/test_package.py

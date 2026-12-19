@@ -2,7 +2,7 @@
 name = "sgmod"
 version = "0.1.0"
 edition = "2024"
-description = "Create, test and package Serpent's Gaze mods built on SGMod"
+description = "Create, test, package and install Serpent's Gaze mods built on SGMod"
 license = "MIT"
 
 [dependencies]
@@ -13,6 +13,7 @@ notify = "8"
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ureq = "3"
 walkdir = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 

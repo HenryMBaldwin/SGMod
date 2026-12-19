@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  tool:
+    name: sgmod for ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            binary: sgmod
+          - name: Windows
+            os: windows-2022
+            binary: sgmod.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --manifest-path tool/Cargo.toml --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tool-${{ matrix.name }}
+          path: tool/target/release/${{ matrix.binary }}
+
+  packages:
+    name: SGMod and example packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check the tag matches the library version
+        run: |
+          version="$(sed -n 's/^Sgmod.VERSION = "\(.*\)"$/\1/p' shared/sgmod/sgmod.lua)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match SGMod $version"; exit 1; }
+      - name: Build packages
+        run: |
+          mkdir -p dist
+          python3 tools/package.py --out dist
+          cargo build --manifest-path tool/Cargo.toml --release --locked
+          for example in examples/*/; do
+            (cd "$example" && ../../tool/target/release/sgmod package)
+            cp "$example"dist/*.zip dist/
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/*.zip
+
+  release:
+    name: Publish the release
+    needs: [tool, packages]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "SGMod $GITHUB_REF_NAME" --generate-notes \
+            artifacts/packages/*.zip artifacts/tool-Linux/sgmod artifacts/tool-Windows/sgmod.exe

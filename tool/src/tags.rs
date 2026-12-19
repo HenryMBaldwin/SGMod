@@ -34,15 +34,19 @@ pub struct Declared {
 /// Lists the tag of every item in the project's content.json in the game's tag file for the mod, keeping lines
 /// already there; returns None when the project has no content.json.
 pub fn declare(project: &Project, game: &Game) -> Result<Option<Declared>> {
-    let content_path = project.root.join(CONTENT_FILE);
+    declare_for(project.name(), &project.root, game)
+}
+
+/// declare for the mod called name whose content.json, if any, is in folder.
+pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Declared>> {
+    let content_path = folder.join(CONTENT_FILE);
     if !content_path.is_file() {
         return Ok(None);
     }
     let content: Content = serde_json::from_str(&read(&content_path)?)
         .with_context(|| format!("{} is not valid content", content_path.display()))?;
     let families = families(&game.shared_dir())?;
-    let owner: String = project
-        .name()
+    let owner: String = name
         .chars()
         .map(|character| {
             if character.is_ascii_alphanumeric() || character == '_' {
@@ -71,14 +75,11 @@ pub fn declare(project: &Project, game: &Game) -> Result<Option<Declared>> {
         };
         lines.push(format!(
             "GameplayTagList=(Tag=\"Item.{family}.{owner}_{}\",DevComment=\"SGMod {}\")",
-            item.id,
-            project.name()
+            item.id, name
         ));
     }
 
-    let file = game
-        .tags_dir()
-        .join(format!("SGMod_{}.ini", project.name()));
+    let file = game.tags_dir().join(format!("SGMod_{name}.ini"));
     let mut contents =
         std::fs::read_to_string(&file).unwrap_or_else(|_| format!("{TAGS_HEADER}\n"));
     let mut added = 0;

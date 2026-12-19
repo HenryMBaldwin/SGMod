@@ -13,8 +13,9 @@ use crate::game::Game;
 use crate::project::Project;
 
 /// Files the player or the mod creates in the installed folder, which a deploy keeps.
-const KEPT_FILES: [&str; 3] = ["config.lua", "state.lua", "state.lua.tmp"];
+pub const KEPT_FILES: [&str; 3] = ["config.lua", "state.lua", "state.lua.tmp"];
 /// How long to wait for an editor to finish writing before copying, since one save can touch several files.
+const MANIFEST_FILE: &str = "manifest.json";
 const SETTLE_TIME: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Default, PartialEq)]
@@ -31,7 +32,7 @@ pub fn deploy(project: &Project, game: &Game) -> Result<DeployReport> {
     let wanted: BTreeSet<PathBuf> = files
         .iter()
         .cloned()
-        .chain([PathBuf::from("enabled.txt")])
+        .chain([PathBuf::from("enabled.txt"), PathBuf::from(MANIFEST_FILE)])
         .collect();
 
     for relative in &files {
@@ -48,6 +49,12 @@ pub fn deploy(project: &Project, game: &Game) -> Result<DeployReport> {
                 .with_context(|| format!("could not write {}", destination.display()))?;
             report.copied += 1;
         }
+    }
+    let manifest = std::fs::read(project.root.join(MANIFEST_FILE))?;
+    if std::fs::read(target.join(MANIFEST_FILE)).ok().as_deref() != Some(manifest.as_slice()) {
+        std::fs::write(target.join(MANIFEST_FILE), manifest)
+            .with_context(|| format!("could not write {}", target.display()))?;
+        report.copied += 1;
     }
     let enabled = target.join("enabled.txt");
     if !enabled.exists() {
@@ -137,10 +144,11 @@ mod tests {
         assert_eq!(
             report,
             DeployReport {
-                copied: 1,
+                copied: 2,
                 removed: 0
             }
         );
+        assert!(installed.join("manifest.json").is_file());
         assert_eq!(
             std::fs::read_to_string(installed.join("scripts/main.lua")).unwrap(),
             "-- v1"

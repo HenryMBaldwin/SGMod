@@ -36,6 +36,11 @@ impl Game {
         }
     }
 
+    /// The folder that contains NinjaGarden.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn mods_dir(&self) -> PathBuf {
         self.root.join(UE4SS).join("Mods")
     }
@@ -51,17 +56,41 @@ impl Game {
     }
 }
 
+const GAME_FOLDER: &str = "steamapps/common/Serpent's Gaze";
+
 fn default_locations() -> Vec<PathBuf> {
-    let mut locations = Vec::new();
+    let mut steam_roots = Vec::new();
     if let Some(home) = std::env::var_os("HOME") {
         let home = PathBuf::from(home);
-        locations.push(home.join(".steam/steam/steamapps/common/Serpent's Gaze"));
-        locations.push(home.join(".local/share/Steam/steamapps/common/Serpent's Gaze"));
+        steam_roots.push(home.join(".steam/steam"));
+        steam_roots.push(home.join(".local/share/Steam"));
     }
-    locations.push(PathBuf::from(
-        r"C:\Program Files (x86)\Steam\steamapps\common\Serpent's Gaze",
-    ));
+    steam_roots.push(PathBuf::from(r"C:\Program Files (x86)\Steam"));
+    let mut locations = Vec::new();
+    for root in steam_roots {
+        locations.push(root.join(GAME_FOLDER));
+        if let Ok(text) = std::fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
+            locations.extend(
+                library_folders(&text)
+                    .into_iter()
+                    .map(|library| library.join(GAME_FOLDER)),
+            );
+        }
+    }
     locations
+}
+
+/// The Steam library folders listed in libraryfolders.vdf.
+fn library_folders(vdf: &str) -> Vec<PathBuf> {
+    vdf.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('"').filter(|part| !part.trim().is_empty());
+            match (parts.next(), parts.next()) {
+                (Some("path"), Some(path)) => Some(PathBuf::from(path.replace("\\\\", "\\"))),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,0 +1,423 @@
+//! Installing, listing and removing mods and SGMod itself in the game.
+
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use zip::ZipArchive;
+
+use crate::deploy::KEPT_FILES;
+use crate::game::Game;
+use crate::manifest::{Manifest, is_valid_name};
+use crate::tags::{self, Declared};
+
+const MOD_DIR: &str = "mod";
+const MANIFEST_FILE: &str = "manifest.json";
+const LIBRARY_DIR: &str = "shared/sgmod";
+const LOADER_DIR: &str = "SGModLoader";
+const LIBRARY_ENTRY: &str = "NinjaGarden/Binaries/Win64/ue4ss/Mods/shared/sgmod/sgmod.lua";
+/// The name SGMod's own package will have on Thunderstore.
+const LIBRARY_NAME: &str = "SGMod";
+
+/// What installing a mod did.
+#[derive(Debug)]
+pub struct Installed {
+    pub name: String,
+    pub version: String,
+    pub previous: Option<String>,
+    /// Dependencies, as the manifest names them, that aren't installed.
+    pub missing: Vec<String>,
+    pub tags: Result<Option<Declared>>,
+}
+
+/// An installed mod.
+#[derive(Debug, PartialEq)]
+pub struct ModInfo {
+    pub name: String,
+    pub version: String,
+    pub enabled: bool,
+}
+
+/// Installs a package built by sgmod package into Mods/<name>, keeping the player's config and saved state.
+pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).context("not a zip file")?;
+    let manifest = read_manifest(&mut archive)?;
+    if !is_valid_name(&manifest.name) {
+        bail!(
+            "the package's manifest has an invalid name {:?}",
+            manifest.name
+        );
+    }
+    let mods_dir = game.mods_dir();
+    let staging = mods_dir.join(format!(".sgmod-install-{}", manifest.name));
+    remove_dir_if_present(&staging)?;
+    let written = extract(&mut archive, &staging, |path| {
+        path.strip_prefix(MOD_DIR)
+            .ok()
+            .filter(|relative| !relative.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+    })?;
+    if written == 0 {
+        remove_dir_if_present(&staging)?;
+        bail!("not a mod package: it has no {MOD_DIR} folder");
+    }
+    std::fs::write(staging.join(MANIFEST_FILE), manifest.to_json())?;
+    std::fs::write(staging.join("enabled.txt"), "")?;
+
+    let target = mods_dir.join(&manifest.name);
+    let previous = Manifest::load(&target.join(MANIFEST_FILE))
+        .ok()
+        .map(|old| old.version_number);
+    if target.exists() {
+        for kept in KEPT_FILES {
+            let path = target.join(kept);
+            if path.is_file() {
+                std::fs::rename(&path, staging.join(kept))
+                    .with_context(|| format!("could not keep {}", path.display()))?;
+            }
+        }
+        std::fs::remove_dir_all(&target)
+            .with_context(|| format!("could not replace {}", target.display()))?;
+    }
+    std::fs::rename(&staging, &target)
+        .with_context(|| format!("could not move the mod into {}", target.display()))?;
+
+    let missing = manifest
+        .dependencies
+        .iter()
+        .filter(|dependency| !is_installed(game, dependency_name(dependency)))
+        .cloned()
+        .collect();
+    Ok(Installed {
+        tags: tags::declare_for(&manifest.name, &target, game),
+        name: manifest.name,
+        version: manifest.version_number,
+        previous,
+        missing,
+    })
+}
+
+/// Installs an SGMod release zip into the game folder, replacing the installed library and loader; returns the
+/// installed version.
+pub fn install_library(bytes: &[u8], game: &Game) -> Result<String> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).context("not a zip file")?;
+    if archive.by_name(LIBRARY_ENTRY).is_err() {
+        bail!("not an SGMod release: it has no {LIBRARY_ENTRY}");
+    }
+    let mods_dir = game.mods_dir();
+    remove_dir_if_present(&mods_dir.join(LIBRARY_DIR))?;
+    remove_dir_if_present(&mods_dir.join(LOADER_DIR))?;
+    extract(&mut archive, game.root(), |path| Some(path.to_path_buf()))?;
+    library_version(game).context("the release has no version in sgmod.lua")
+}
+
+/// The installed SGMod's version, or None when SGMod isn't installed.
+pub fn library_version(game: &Game) -> Option<String> {
+    let text = std::fs::read_to_string(game.mods_dir().join(LIBRARY_DIR).join("sgmod.lua")).ok()?;
+    text.lines().find_map(|line| {
+        line.strip_prefix("Sgmod.VERSION = \"")?
+            .strip_suffix('"')
+            .map(str::to_string)
+    })
+}
+
+/// The mods in the game that have a manifest, by name.
+pub fn list(game: &Game) -> Result<Vec<ModInfo>> {
+    let mods_dir = game.mods_dir();
+    let switched = mods_txt(&mods_dir);
+    let mut mods = Vec::new();
+    for entry in std::fs::read_dir(&mods_dir)
+        .with_context(|| format!("could not read {}", mods_dir.display()))?
+    {
+        let path = entry?.path();
+        let Ok(manifest) = Manifest::load(&path.join(MANIFEST_FILE)) else {
+            continue;
+        };
+        let folder = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let enabled = path.join("enabled.txt").is_file()
+            || switched.iter().any(|(name, on)| *name == folder && *on);
+        mods.push(ModInfo {
+            name: manifest.name,
+            version: manifest.version_number,
+            enabled,
+        });
+    }
+    mods.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(mods)
+}
+
+/// Deletes an installed mod's folder and its gameplay tag file.
+pub fn remove(name: &str, game: &Game) -> Result<()> {
+    if !is_valid_name(name) {
+        bail!("{name:?} is not a mod name");
+    }
+    let target = game.mods_dir().join(name);
+    if !target.join(MANIFEST_FILE).is_file() {
+        bail!("{name} is not installed, or wasn't installed by sgmod");
+    }
+    std::fs::remove_dir_all(&target)
+        .with_context(|| format!("could not remove {}", target.display()))?;
+    let tag_file = game.tags_dir().join(format!("SGMod_{name}.ini"));
+    if tag_file.is_file() {
+        std::fs::remove_file(&tag_file)
+            .with_context(|| format!("could not remove {}", tag_file.display()))?;
+    }
+    Ok(())
+}
+
+fn read_manifest(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Result<Manifest> {
+    let mut text = String::new();
+    archive
+        .by_name(MANIFEST_FILE)
+        .context("not a mod package: it has no manifest.json")?
+        .read_to_string(&mut text)?;
+    serde_json::from_str(&text).context("the package's manifest.json is not valid")
+}
+
+/// Writes each archive file that place maps to a path into target; returns how many it wrote.
+fn extract(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    target: &Path,
+    place: impl Fn(&Path) -> Option<PathBuf>,
+) -> Result<usize> {
+    let mut written = 0;
+    for index in 0..archive.len() {
+        let mut file = archive.by_index(index)?;
+        let Some(inside) = file.enclosed_name() else {
+            bail!("the zip has an unsafe path: {}", file.name());
+        };
+        let Some(relative) = place(&inside) else {
+            continue;
+        };
+        let destination = target.join(relative);
+        if file.is_dir() {
+            std::fs::create_dir_all(&destination)?;
+            continue;
+        }
+        if let Some(parent) = destination.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("could not create {}", parent.display()))?;
+        }
+        let mut contents = Vec::new();
+        file.read_to_end(&mut contents)?;
+        std::fs::write(&destination, contents)
+            .with_context(|| format!("could not write {}", destination.display()))?;
+        written += 1;
+    }
+    Ok(written)
+}
+
+fn remove_dir_if_present(path: &Path) -> Result<()> {
+    if path.exists() {
+        std::fs::remove_dir_all(path)
+            .with_context(|| format!("could not remove {}", path.display()))?;
+    }
+    Ok(())
+}
+
+/// The mod name in a Thunderstore dependency, Owner-Name-1.2.3.
+fn dependency_name(dependency: &str) -> &str {
+    dependency.split('-').nth(1).unwrap_or(dependency)
+}
+
+fn is_installed(game: &Game, name: &str) -> bool {
+    if name == LIBRARY_NAME {
+        return library_version(game).is_some();
+    }
+    game.mods_dir().join(name).join(MANIFEST_FILE).is_file()
+}
+
+/// mods.txt's entries as UE4SS reads them: name and whether it's switched on.
+fn mods_txt(mods_dir: &Path) -> Vec<(String, bool)> {
+    let text = std::fs::read_to_string(mods_dir.join("mods.txt")).unwrap_or_default();
+    text.lines()
+        .filter(|line| !line.contains(';') && line.len() > 4)
+        .filter_map(|line| {
+            let stripped: String = line.chars().filter(|character| *character != ' ').collect();
+            let (name, rest) = stripped.split_once(':')?;
+            let value = rest.rsplit(':').next()?;
+            Some((name.to_string(), value.starts_with('1')))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use super::*;
+    use crate::project::Project;
+    use crate::{new, package};
+
+    const UE4SS: &str = "NinjaGarden/Binaries/Win64/ue4ss";
+
+    fn game() -> (tempfile::TempDir, Game) {
+        let folder = tempfile::tempdir().unwrap();
+        let generated = folder
+            .path()
+            .join(UE4SS)
+            .join("Mods/shared/sgmod/game/generated");
+        std::fs::create_dir_all(&generated).unwrap();
+        std::fs::write(generated.join("item_families.json"), r#"{"seed": "Seed"}"#).unwrap();
+        let game = Game::locate(Some(folder.path())).unwrap();
+        (folder, game)
+    }
+
+    fn packaged(name: &str, version: &str, dependencies: &[&str], content: bool) -> Vec<u8> {
+        let folder = tempfile::tempdir().unwrap();
+        let root = new::create(folder.path(), name).unwrap();
+        let mut manifest = Manifest::load(&root.join(MANIFEST_FILE)).unwrap();
+        manifest.version_number = version.to_string();
+        manifest.dependencies = dependencies.iter().map(|d| d.to_string()).collect();
+        std::fs::write(root.join(MANIFEST_FILE), manifest.to_json()).unwrap();
+        if content {
+            std::fs::write(
+                root.join("content.json"),
+                r#"{ "items": [ { "id": "Fast", "from": "seed:HealStatBuff" } ] }"#,
+            )
+            .unwrap();
+        }
+        let path = package::build(&Project::find(&root).unwrap()).unwrap();
+        std::fs::read(path).unwrap()
+    }
+
+    #[test]
+    fn installs_a_package_with_its_manifest_and_tags() {
+        let (_folder, game) = game();
+        let installed = install_mod(&packaged("Speedy", "1.0.0", &[], true), &game).unwrap();
+        assert_eq!(
+            (installed.name.as_str(), installed.version.as_str()),
+            ("Speedy", "1.0.0")
+        );
+        assert!(installed.previous.is_none() && installed.missing.is_empty());
+        assert_eq!(installed.tags.unwrap().unwrap().added, 1);
+        let target = game.mods_dir().join("Speedy");
+        for file in [
+            "scripts/main.lua",
+            "content.json",
+            "manifest.json",
+            "enabled.txt",
+        ] {
+            assert!(target.join(file).is_file(), "{file}");
+        }
+        assert!(!target.join("icon.png").exists());
+    }
+
+    #[test]
+    fn an_upgrade_keeps_config_and_state_and_drops_old_files() {
+        let (_folder, game) = game();
+        install_mod(&packaged("Speedy", "1.0.0", &[], false), &game).unwrap();
+        let target = game.mods_dir().join("Speedy");
+        std::fs::write(target.join("config.lua"), "return { key = 'F6' }").unwrap();
+        std::fs::write(target.join("state.lua"), "return {}").unwrap();
+        std::fs::write(target.join("scripts/old.lua"), "").unwrap();
+        let installed = install_mod(&packaged("Speedy", "1.1.0", &[], false), &game).unwrap();
+        assert_eq!(installed.previous.as_deref(), Some("1.0.0"));
+        assert!(target.join("config.lua").is_file() && target.join("state.lua").is_file());
+        assert!(!target.join("scripts/old.lua").exists());
+        assert!(!game.mods_dir().join(".sgmod-install-Speedy").exists());
+    }
+
+    #[test]
+    fn reports_dependencies_that_are_not_installed() {
+        let (_folder, game) = game();
+        std::fs::write(
+            game.mods_dir().join("shared/sgmod/sgmod.lua"),
+            "Sgmod.VERSION = \"0.1.0\"\n",
+        )
+        .unwrap();
+        install_mod(&packaged("Base", "1.0.0", &[], false), &game).unwrap();
+        let installed = install_mod(
+            &packaged(
+                "Addon",
+                "1.0.0",
+                &[
+                    "someone-SGMod-0.1.0",
+                    "someone-Base-1.0.0",
+                    "someone-Gone-2.0.0",
+                ],
+                false,
+            ),
+            &game,
+        )
+        .unwrap();
+        assert_eq!(installed.missing, vec!["someone-Gone-2.0.0".to_string()]);
+    }
+
+    #[test]
+    fn refuses_zips_that_are_not_mod_packages() {
+        let (_folder, game) = game();
+        let mut bytes = Vec::new();
+        {
+            let mut archive = zip::ZipWriter::new(Cursor::new(&mut bytes));
+            let options = zip::write::SimpleFileOptions::default();
+            archive.start_file("manifest.json", options).unwrap();
+            archive
+                .write_all(Manifest::new("Empty").to_json().as_bytes())
+                .unwrap();
+            archive.start_file("../escape.txt", options).unwrap();
+            archive.finish().unwrap();
+        }
+        let error = install_mod(&bytes, &game).unwrap_err().to_string();
+        assert!(error.contains("unsafe path"), "{error}");
+        assert!(install_mod(b"not a zip", &game).is_err());
+    }
+
+    #[test]
+    fn installs_the_library_over_an_old_one() {
+        let (folder, game) = game();
+        let old = game.mods_dir().join("shared/sgmod/removed.lua");
+        std::fs::write(&old, "").unwrap();
+        let mut bytes = Vec::new();
+        {
+            let mut archive = zip::ZipWriter::new(Cursor::new(&mut bytes));
+            let options = zip::write::SimpleFileOptions::default();
+            archive.start_file(LIBRARY_ENTRY, options).unwrap();
+            archive.write_all(b"Sgmod.VERSION = \"0.2.0\"\n").unwrap();
+            archive
+                .start_file(format!("{UE4SS}/Mods/SGModLoader/enabled.txt"), options)
+                .unwrap();
+            archive.finish().unwrap();
+        }
+        assert_eq!(install_library(&bytes, &game).unwrap(), "0.2.0");
+        assert!(!old.exists());
+        assert!(
+            folder
+                .path()
+                .join(UE4SS)
+                .join("Mods/SGModLoader/enabled.txt")
+                .is_file()
+        );
+        let error = install_library(&packaged("Speedy", "1.0.0", &[], false), &game)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not an SGMod release"), "{error}");
+    }
+
+    #[test]
+    fn lists_and_removes_installed_mods() {
+        let (_folder, game) = game();
+        install_mod(&packaged("Speedy", "1.0.0", &[], true), &game).unwrap();
+        install_mod(&packaged("Other", "0.2.0", &[], false), &game).unwrap();
+        std::fs::remove_file(game.mods_dir().join("Other/enabled.txt")).unwrap();
+        std::fs::write(game.mods_dir().join("mods.txt"), "Other : 0\n").unwrap();
+        let names: Vec<(String, bool)> = list(&game)
+            .unwrap()
+            .into_iter()
+            .map(|info| (info.name, info.enabled))
+            .collect();
+        assert_eq!(
+            names,
+            vec![("Other".to_string(), false), ("Speedy".to_string(), true)]
+        );
+        remove("Speedy", &game).unwrap();
+        assert!(!game.mods_dir().join("Speedy").exists());
+        assert!(!game.tags_dir().join("SGMod_Speedy.ini").exists());
+        assert!(remove("shared", &game).is_err());
+        assert!(remove("../x", &game).is_err());
+    }
+}
