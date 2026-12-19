@@ -537,12 +537,12 @@ New items have some limits:
 
 ## Meshes, textures and other assets
 
-A mod can bring its own meshes, textures and physics assets. You build them in
+A mod can bring its own meshes, textures and physics assets. You make them in
 Unreal Engine 5.8, the version the game uses, and `sgmod` packs them into paks
-that the game loads at startup.
+that the game loads when it starts.
 
-You need Unreal Engine 5.8: on Windows, from the Epic Games Launcher; on Linux,
-built from source. `sgmod` looks in the standard install locations. If yours is
+On Windows, install Unreal Engine 5.8 from the Epic Games Launcher. On Linux,
+build it from source. `sgmod` looks for it in the usual places. If yours is
 somewhere else, pass `--engine <folder>` or set `UE_ROOT` to the folder that
 contains `Engine`.
 
@@ -552,16 +552,17 @@ In your mod project, run:
 sgmod unreal
 ```
 
-This creates an Unreal project in `unreal/`. It's named `NinjaGarden`, like the
-game's, so your assets get the same kind of paths as the game's. Open
+This creates an Unreal project in `unreal/`. It's called `NinjaGarden`, like the
+game's project, so your assets end up with paths the game understands. Open
 `unreal/NinjaGarden.uproject` in the editor and put your assets in
 `Content/Mods/<YourMod>/`. Only that folder goes into the pak.
 
-To use one of the game's own assets, such as a material, make a stand-in at the
-same path in your project and use it. A stand-in for
-`/Game/Characters/Enemies/Majin/BerserkerBoss/Materials/MI_BerserkerBoss_Armor`
-is a material instance with that name in that folder. The pak leaves stand-ins
-out, so in the game your asset uses the real one.
+You can use the game's own materials. Make a stand-in in your project with the
+same name and folder as the game's material, and use that. For example, the
+game's `MI_BerserkerBoss_Armor` lives in
+`/Game/Characters/Enemies/Majin/BerserkerBoss/Materials/`, so you'd make a
+material instance with that name in that folder. The stand-in stays out of the
+pak, and in the game your mesh uses the real material.
 
 When your assets are ready, run:
 
@@ -569,20 +570,17 @@ When your assets are ready, run:
 sgmod pak
 ```
 
-It cooks `Content/Mods/<YourMod>/` and writes the paks into `paks/`. The logs
-are in `unreal/Saved/sgmod/`. `sgmod dev` copies the paks into the game's
-`Content/Paks/~mods/<YourMod>/` folder. Restart the game after a pak changes,
-because the game only loads paks when it starts. `sgmod package` includes the
-paks in your release, and installing or removing your mod installs or removes
-them.
+This cooks `Content/Mods/<YourMod>/` and writes the paks into `paks/`. If
+something goes wrong, the logs are in `unreal/Saved/sgmod/`. `sgmod dev` copies
+the paks into the game, and `sgmod package` puts them in your release. The game
+only loads paks when it starts, so restart it after a pak changes.
 
-On Linux, the editor can't compile shaders for the Windows game, so a pak cooked
-on Linux works only if it needs no new shaders. Meshes, skeletal meshes,
-textures, physics assets, and material instances of the game's materials all
-work. A new material has to be cooked on Windows.
+On Linux, the editor can't compile shaders for the game, which runs on Windows.
+Meshes, textures and physics assets are fine, and so are material instances of
+the game's materials. A new material has to be cooked on Windows.
 
-In Lua, an asset's path is its folder, then the asset name twice, separated by
-a dot, such as `/Game/Mods/MyHat/SM_Hat.SM_Hat`. `sg.assets.load(path)` loads
+An asset's path is its folder followed by its name twice, with a dot between
+them, such as `/Game/Mods/MyHat/SM_Hat.SM_Hat`. `sg.assets.load(path)` loads
 it.
 
 To put a mesh on the player, use `sg.player.attach`:
@@ -594,27 +592,24 @@ local hat = sg.player.attach("/Game/Mods/MyHat/SK_Hat.SK_Hat", {
 })
 ```
 
-The mesh goes on the player as soon as there is one, and again on every new
-map, until you call `hat:remove()` or your mod unloads. Model the mesh on the
-game's character in its reference pose, then put the mesh's origin at the
-bone's rest position: in the game it then sits where you modelled it. To nudge
-it, add an `offset` with a `location` in cm, a `rotation` in degrees or a
-`scale`.
+The mesh appears on the player and comes back on every new map, until you call
+`hat:remove()` or your mod unloads. Model it on the game's character in its
+reference pose, and put its origin at the bone's rest position. It then sits on
+the player where you modelled it. To adjust it, pass an `offset` with a
+`location` in cm, a `rotation` in degrees or a `scale`.
 
-`bone` is one of the character's bones; `sg.player.bones` lists them, and your
-editor completes them. Bone names ignore case. Without a bone, the mesh follows
-the character's origin, at its feet.
+`sg.player.bones` lists the character's bones. Bone names ignore case. Without
+a `bone`, the mesh follows the character's origin, which is at its feet.
 
-`physics = true` simulates a skeletal mesh's physics asset, so chains, cloth
-strips or tassels swing as the player moves. Bodies set to kinematic in the
-physics asset, such as a root bone holding the rest of the mesh, stay fixed to
-the bone. The `SGModKit` plugin in your Unreal project builds a physics asset
-with springs that pull each joint back to rest: call
-`unreal.SGModKitLibrary.create_physics_asset` from an editor Python script.
+With `physics = true`, a skeletal mesh's physics asset is simulated, so chains
+or tassels swing as the player moves. Bodies marked kinematic in the physics
+asset stay fixed to the bone, which is how you hold the rest of the mesh in
+place. To build a physics asset with springs that pull each joint back to rest,
+call `unreal.SGModKitLibrary.create_physics_asset` from a Python script in the
+editor.
 
-If the mesh can't be attached, `hat.reason` says why, and SGMod logs it once in
-your mod's log: the mesh wasn't found, the bone doesn't exist, or physics was asked of a
-static mesh. `hat.component` is the mesh's component while it's attached.
+If the mesh can't be attached, `hat.reason` says why and your mod's log has a
+warning. `hat.component` is the mesh's component while it's on the player.
 
 ## Hooks
 

@@ -33,7 +33,7 @@ const KIT_FILES: [(&str, &[u8]); 11] = [
 ];
 const GITIGNORE: &[u8] = include_bytes!("../../modkit/template/gitignore");
 
-/// The folder, inside the Unreal project, that holds the mod's assets: the only one sgmod pak packs.
+/// The folder in the Unreal project that holds the mod's assets, which is all sgmod pak packs.
 pub fn mod_content_dir(unreal_dir: &Path, name: &str) -> PathBuf {
     unreal_dir.join("Content/Mods").join(name)
 }

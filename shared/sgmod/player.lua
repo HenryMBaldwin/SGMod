@@ -97,7 +97,7 @@ function Player.equipped_items()
     return entries
 end
 
---- The player character's bones in skeleton order, each { name, parent }; names are lowercase and match any case.
+--- The player character's bones in skeleton order, as { name, parent } with lowercase names.
 ---@type { name: SG.PlayerBone, parent: SG.PlayerBone? }[]
 Player.bones = require("sgmod.game.generated.bones")
 

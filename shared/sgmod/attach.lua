@@ -30,8 +30,8 @@ local IDENTITY = {
 ---@field scale { X: number, Y: number, Z: number }? Default 1.
 
 ---@class SG.AttachOptions
----@field bone SG.PlayerBone? Bone of the player's character. Default: the character's origin, no bone.
----@field physics boolean? Simulate a skeletal mesh's physics asset; its kinematic bodies stay fixed. Default false.
+---@field bone SG.PlayerBone? Bone of the player's character. Default none, which follows the character's origin.
+---@field physics boolean? Simulate a skeletal mesh's physics asset, keeping its kinematic bodies fixed. Default false.
 ---@field offset SG.AttachOffset? Moves the mesh in its own space before placing it.
 
 ---@class SG.Attachment
@@ -62,7 +62,7 @@ local function reference_pose(target, math_library, bone)
     return total
 end
 
--- Where the mesh sits relative to the bone: as modelled on the reference character, origin at the bone's rest position.
+-- The mesh's transform relative to the bone, which puts it where it was modelled on the reference character.
 local function relative_transform(target, math_library, options)
     local offset = options.offset or {}
     local placed = math_library:MakeTransform(
@@ -167,7 +167,7 @@ function Attachment:remove()
 end
 
 --- Shows mesh on the player's character, attached to options.bone, now if the player exists and again on every map.
---- Model the mesh on the reference character with its origin at the bone's rest position; it then sits as modelled.
+--- The mesh should be modelled on the reference character with its origin at the bone's rest position.
 ---@param mesh string|any A mesh's full path, such as "/Game/Mods/MyHat/SM_Hat.SM_Hat", or a loaded mesh.
 ---@param options SG.AttachOptions?
 ---@return SG.Attachment

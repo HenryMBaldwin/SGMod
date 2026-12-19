@@ -38,7 +38,7 @@ mod host {
     pub const BUILD_FLAGS: &[&str] = &["-NoUBA"];
 }
 
-/// An Unreal Engine install: the folder that holds Engine/.
+/// An Unreal Engine install, found by the folder that holds Engine/.
 #[derive(Debug)]
 pub struct Engine {
     root: PathBuf,
@@ -167,7 +167,7 @@ pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -
     let files = cooked_files(&cooked_assets)?;
     if files.is_empty() {
         bail!(
-            "nothing to pack: the cook wrote nothing for {}; put the mod's assets there",
+            "the cook wrote nothing for {}; put the mod's assets in that folder",
             assets.display()
         );
     }
@@ -271,7 +271,7 @@ fn cooked_files(folder: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
-/// UnrealPak's response file: each cooked file and where the game mounts it.
+/// UnrealPak's response file, listing each cooked file with the path the game mounts it at.
 fn response_file(folder: &Path, name: &str, files: &[String]) -> String {
     files
         .iter()
