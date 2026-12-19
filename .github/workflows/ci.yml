@@ -58,3 +58,9 @@ jobs:
           cargo fmt --manifest-path tool/Cargo.toml --check
       - name: Package tests
         run: python3 tests/test_package.py
+      - name: End-to-end test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+          cargo build --manifest-path tool/Cargo.toml --release --locked
+          LUA=lua5.4 tests/end_to_end.sh

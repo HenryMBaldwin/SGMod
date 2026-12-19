@@ -18,7 +18,7 @@ dry-run *mods=default_mods:
     tools/install.sh --dry-run {{ mods }}
 
 # Run every test and check that generated game data matches its spec
-test: test-lua test-install test-gen test-tool
+test: test-lua test-install test-gen test-tool test-end-to-end
 
 # Run the Lua unit tests
 test-lua:
@@ -66,6 +66,11 @@ probe mod *args:
 # Regenerate game paths from a UE4SS object dump (default: the game's ue4ss folder)
 gen-paths *dump:
     python3 tools/gen_paths.py {{ if dump == "" { "" } else { "--dump " + dump } }}
+
+# Install SGMod and two mods into a mock game with the sgmod tool and run the installed loader
+test-end-to-end:
+    cargo build --manifest-path tool/Cargo.toml --release --quiet
+    nix-shell -p lua5_4 --run 'tests/end_to_end.sh'
 
 # Run the sgmod tool's tests
 test-tool:
