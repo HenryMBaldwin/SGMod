@@ -219,8 +219,8 @@ function Loader.order(mods)
     return ordered, #cycle > 0 and table.concat(cycle, ", ") or nil
 end
 
---- Reads every enabled mod's content.json now: declares its unlocks, adds its drops, and adds its items once the
---- catalog is ready.
+--- Reads every enabled mod's content.json now: declares its unlocks, adds its drops, and adds its items and edits
+--- once the catalog is ready.
 ---@param listing table? A UE4SS listing of the Mods folder; defaults to the real one.
 ---@return SG.ContentMod[] loaded The mods whose files passed their checks, in load order.
 function Loader.run(listing)
@@ -242,7 +242,7 @@ function Loader.run(listing)
         local content, err = from_file.read(path, sections)
         if content then
             from_file.register_unlocks_and_drops(mod.name, content)
-            batches[#batches + 1] = { mod = mod, path = path, entries = content.items }
+            batches[#batches + 1] = { mod = mod, path = path, entries = content.items, edits = content.edits }
             loaded[#loaded + 1] = mod
         else
             log.core:error("%s", err)
@@ -258,6 +258,7 @@ function Loader.run(listing)
     require("sgmod.events").on("catalog_ready", function()
         for _, batch in ipairs(batches) do
             from_file.register(batch.mod.name, batch.path, batch.entries)
+            from_file.edit(batch.mod.name, batch.path, batch.edits)
         end
     end)
     return loaded

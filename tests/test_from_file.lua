@@ -120,6 +120,48 @@ return {
     },
 
     {
+        "reads edits and lists their problems",
+        function()
+            local content, err = read(
+                [[
+{ "edits": [ { "item": "seed:TemporaryHeals", "price": 40, "can_drop": false, "effect_from": "attribute:Swiftness" } ] }]]
+            )
+            assert(content, err)
+            assert(#content.edits == 1 and content.edits[1].price == 40 and content.edits[1].can_drop == false)
+            local _, problems = read([[
+{ "edits": [ { "item": "TemporaryHeals", "cost": 1, "can_drop": "no", "price": 1.5 } ] }]])
+            for _, expected in ipairs({
+                'edits[1]: item must be "<kind>:<id>"',
+                'edits[1]: unknown field "cost"',
+                "edits[1]: can_drop must be true or false",
+                "edits[1]: price must be a whole number",
+            }) do
+                assert(problems:find(expected, 1, true), problems)
+            end
+        end,
+    },
+
+    {
+        "edit applies each entry to the catalog's item and logs the ones it cannot find",
+        function(stub)
+            local fixtures = require("game_fixtures")
+            local item, donor = fixtures.seed(stub), fixtures.attribute(stub)
+            fixtures.catalog_with(stub, { item.object, donor.object })
+            local applied = require("sgmod.register.from_file").edit("SomeMod", "content.json", {
+                { item = "seed:" .. item.id, price = 40, effect_from = "attribute:" .. donor.id },
+                { item = "seed:NoSuchSeed", price = 1 },
+            })
+            assert(applied == 1 and item.object.Price == 40)
+            assert(item.object.GameplayEffect == "GE_Weed_StatSwiftness_C")
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("edit of seed:NoSuchSeed: no seed named NoSuchSeed", 1, true) ~= nil
+            end
+            assert(logged)
+        end,
+    },
+
+    {
         "register logs each entry it cannot add",
         function(stub)
             local added = require("sgmod.register.from_file").register(

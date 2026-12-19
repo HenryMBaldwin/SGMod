@@ -13,6 +13,7 @@ assumes you can read and write a little Lua.
 - [The player](#the-player)
 - [Events](#events)
 - [Adding new items](#adding-new-items)
+- [Changing the game's items](#changing-the-games-items)
 - [Unlocks and drops](#unlocks-and-drops)
 - [Data for other mods](#data-for-other-mods)
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
@@ -173,9 +174,9 @@ sgmod install <your GitHub name>/<repository>
 ```
 
 They can also install the zip from a link or a file, as the
-[user guide](user-guide.md) describes. To have your mod show up under
-**Browse** in the mod manager, add the topic `serpents-gaze-mod` to your
-repository on GitHub.
+[user guide](user-guide.md) describes. To have your mod show up under **Browse**
+in the mod manager, add the topic `serpents-gaze-mod` to your repository on
+GitHub.
 
 The mod manager can also install your project straight from its folder: choose
 **Install from project folder…** or drop the folder on its window. It packages
@@ -299,17 +300,17 @@ An item has these fields:
 
 Each kind is a category the game shows:
 
-| Kind              | In the game      | Example                                       |
-| ----------------- | ---------------- | --------------------------------------------- |
-| `seed`            | Seeds            | `KillHeal`, "Blessed Seedling"                |
-| `blessing`        | Blessings        | `AttackSpeed`, from a deity's statue          |
-| `minor_blessing`  | Minor Blessings  | none in the current version of the game       |
-| `calling`         | Callings         | `Hubris`, `SpeedFreak` ("Galesworn")          |
-| `weapon_mastery`  | Weapon Masteries | `Mace.Special.Channel`                        |
-| `relic`           | Relics           | `Windform`, "Bottled Djinn"                   |
-| `attribute`       | Attributes       | `Swiftness`, which the game calls "Dexterity" |
-| `weapon`          | Weapons          | `Broadsword`                                  |
-| `class`           | Classes          | `Caster`, "Aspect of the Dreamer"             |
+| Kind             | In the game      | Example                                       |
+| ---------------- | ---------------- | --------------------------------------------- |
+| `seed`           | Seeds            | `KillHeal`, "Blessed Seedling"                |
+| `blessing`       | Blessings        | `AttackSpeed`, from a deity's statue          |
+| `minor_blessing` | Minor Blessings  | none in the current version of the game       |
+| `calling`        | Callings         | `Hubris`, `SpeedFreak` ("Galesworn")          |
+| `weapon_mastery` | Weapon Masteries | `Mace.Special.Channel`                        |
+| `relic`          | Relics           | `Windform`, "Bottled Djinn"                   |
+| `attribute`      | Attributes       | `Swiftness`, which the game calls "Dexterity" |
+| `weapon`         | Weapons          | `Broadsword`                                  |
+| `class`          | Classes          | `Caster`, "Aspect of the Dreamer"             |
 
 The ids are the game's internal names, which is why some differ from what the
 game displays. With editor support set up, your editor suggests ids as you type
@@ -557,6 +558,47 @@ New items have some limits:
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
 
+## Changing the game's items
+
+A mod can also change items the game already has. List the changes under `edits`
+in `content.json`:
+
+```json
+{
+  "edits": [
+    { "item": "seed:Wildfire", "price": 150, "rarity": "legendary" },
+    { "item": "relic:Taunt", "can_drop": false }
+  ]
+}
+```
+
+| Field         | Required | Meaning                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------- |
+| `item`        | yes      | The item to change, as `<kind>:<id>`.                                     |
+| `name`        |          | The name the game shows.                                                  |
+| `description` |          | Supports the game's markup, such as `<Math>1</>`.                         |
+| `rarity`      |          | `common`, `rare` or `legendary`.                                          |
+| `price`       |          | A whole number.                                                           |
+| `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item has instead of its own. |
+| `can_drop`    |          | `false` stops the game offering the item.                                 |
+
+In code, `sg.register.edit(item, fields)` takes an item from `sg.content.items`
+and the same fields, with an item in place of the `effect_from` string. It
+returns a handle whose `remove()` undoes the change:
+
+```lua
+sg.events.on("catalog_ready", function()
+    local wildfire = sg.content.items.get("seed", "Wildfire")
+    if wildfire then
+        sg.register.edit(wildfire, { price = 150 })
+    end
+end)
+```
+
+When two mods change the same field of an item, the one that loads later wins,
+and SGMod logs both names. Changes are undone when the mod unloads, and an
+item's other fields stay as they were.
+
 ## Unlocks and drops
 
 An unlock is something a player earns once and keeps, such as a hat they can
@@ -569,7 +611,11 @@ unlocks in `content.json`:
   "unlocks": ["ValiCirclet"],
   "drops": [
     { "enemy": "BP_BerserkerBoss", "chance": 0.1, "unlock": "ValiCirclet" },
-    { "enemy_tag": "Character.Type.Elite", "chance": 0.05, "item": "relic:Windform" }
+    {
+      "enemy_tag": "Character.Type.Elite",
+      "chance": 0.05,
+      "item": "relic:Windform"
+    }
   ]
 }
 ```
@@ -580,13 +626,13 @@ does.
 
 A drop gives an enemy a chance to give an unlock or drop an item when it dies:
 
-| Field       | Meaning                                                                        |
-| ----------- | ------------------------------------------------------------------------------ |
-| `enemy`     | The enemy's class, such as `BP_BerserkerBoss`. Subclasses count too.           |
-| `enemy_tag` | A tag the enemy has, such as `Character.Type.Boss` or `Character.Type.Elite`.  |
-| `chance`    | From 0 to 1.                                                                   |
-| `unlock`    | One of your unlocks, or any unlock's full tag.                                 |
-| `item`      | An item to drop as a pickup, as `<kind>:<id>`.                                 |
+| Field       | Meaning                                                                       |
+| ----------- | ----------------------------------------------------------------------------- |
+| `enemy`     | The enemy's class, such as `BP_BerserkerBoss`. Subclasses count too.          |
+| `enemy_tag` | A tag the enemy has, such as `Character.Type.Boss` or `Character.Type.Elite`. |
+| `chance`    | From 0 to 1.                                                                  |
+| `unlock`    | One of your unlocks, or any unlock's full tag.                                |
+| `item`      | An item to drop as a pickup, as `<kind>:<id>`.                                |
 
 A drop needs `enemy`, `enemy_tag` or both, and `unlock`, `item` or both. Bosses
 have no tag of their own, so name a boss by its class. Each player rolls for an
@@ -678,8 +724,7 @@ Meshes, textures and physics assets are fine, and so are material instances of
 the game's materials. A new material has to be cooked on Windows.
 
 An asset's path is its folder followed by its name twice, with a dot between
-them, such as `/Game/Mods/MyHat/SM_Hat.SM_Hat`. `sg.assets.load(path)` loads
-it.
+them, such as `/Game/Mods/MyHat/SM_Hat.SM_Hat`. `sg.assets.load(path)` loads it.
 
 To put a mesh on the player, use `sg.player.attach`:
 
@@ -696,8 +741,8 @@ reference pose, and put its origin at the bone's rest position. It then sits on
 the player where you modelled it. To adjust it, pass an `offset` with a
 `location` in cm, a `rotation` in degrees or a `scale`.
 
-`sg.player.bones` lists the character's bones. Bone names ignore case. Without
-a `bone`, the mesh follows the character's origin, which is at its feet.
+`sg.player.bones` lists the character's bones. Bone names ignore case. Without a
+`bone`, the mesh follows the character's origin, which is at its feet.
 
 With `physics = true`, a skeletal mesh's physics asset is simulated, so chains
 or tassels swing as the player moves. Bodies marked kinematic in the physics
@@ -710,8 +755,8 @@ If the mesh can't be attached, `hat.reason` says why and your mod's log has a
 warning. `hat.component` is the mesh's component while it's on the player.
 
 To put a mesh on another player in an online game, pass their `PlayerState` as
-`player`. SGMod then follows that player's character from map to map, just as
-it does yours.
+`player`. SGMod then follows that player's character from map to map, just as it
+does yours.
 
 For anything else, such as an enemy, use `sg.attach`:
 
@@ -796,8 +841,8 @@ end
 - `sg.find.first(class)` and `sg.find.all(class)` find live objects by class
   name. `find.all` is slow, so avoid it in code that runs every frame.
 - `sg.assets.load(path)` loads an asset, such as a texture, from the game or
-  from a mod's pak.
-  `sg.assets.find(path)` returns it only if it's already loaded.
+  from a mod's pak. `sg.assets.find(path)` returns it only if it's already
+  loaded.
 - `sg.on_unload(fn)` runs `fn` when your mod is reloaded or switched off. Use it
   to undo changes your mod made to the game.
 

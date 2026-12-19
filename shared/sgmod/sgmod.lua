@@ -28,6 +28,7 @@ Sgmod.register = {
     item = require("sgmod.register.items").item,
     unlock = require("sgmod.unlocks").declare,
     drop = require("sgmod.register.drops").drop,
+    edit = require("sgmod.register.edits").edit,
 }
 Sgmod.unlocks = {
     tag = require("sgmod.unlocks").tag,

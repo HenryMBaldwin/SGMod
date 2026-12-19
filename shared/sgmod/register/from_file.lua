@@ -1,4 +1,4 @@
---- What a mod declares in its content.json: new items, unlocks and drops.
+--- What a mod declares in its content.json: new items, edits to the game's items, unlocks and drops.
 
 local game_paths = require("sgmod.game.paths")
 local json = require("sgmod.core.json")
@@ -9,6 +9,15 @@ local FromFile = {}
 
 local RARITIES = { common = true, rare = true, legendary = true }
 local DROP_FIELDS = { enemy = true, enemy_tag = true, chance = true, item = true, unlock = true }
+local EDIT_FIELDS = {
+    item = true,
+    name = true,
+    description = true,
+    rarity = true,
+    price = true,
+    effect_from = true,
+    can_drop = true,
+}
 local ITEM_FIELDS = {
     id = true,
     from = true,
@@ -111,6 +120,41 @@ local function check_list(document, field, check, problems)
     end
 end
 
+local function check_edit(entry, label, problems)
+    local function problem(format, ...)
+        problems[#problems + 1] = label .. ": " .. string.format(format, ...)
+    end
+    if type(entry) ~= "table" then
+        problem("must be an object")
+        return
+    end
+    for key in pairs(entry) do
+        if not EDIT_FIELDS[key] then
+            problem("unknown field %q", tostring(key))
+        end
+    end
+    if not item_reference(entry.item) then
+        problem('item must be "<kind>:<id>", such as "seed:HealStatBuff"')
+    end
+    if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
+        problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
+    end
+    for _, field in ipairs({ "name", "description" }) do
+        if entry[field] ~= nil and type(entry[field]) ~= "string" then
+            problem("%s must be a string", field)
+        end
+    end
+    if entry.rarity ~= nil and not RARITIES[entry.rarity] then
+        problem('rarity must be "common", "rare" or "legendary"')
+    end
+    if entry.price ~= nil and math.type(entry.price) ~= "integer" then
+        problem("price must be a whole number")
+    end
+    if entry.can_drop ~= nil and type(entry.can_drop) ~= "boolean" then
+        problem("can_drop must be true or false")
+    end
+end
+
 local function check_unlock(entry, label, problems)
     if type(entry) ~= "string" or not entry:match("^[%w_]+$") then
         problems[#problems + 1] = label .. ": must be an id of letters, digits and underscores"
@@ -121,9 +165,10 @@ end
 ---@field items table[]
 ---@field unlocks string[]
 ---@field drops table[]
+---@field edits table[]
 
 --- Reads and checks a content file, returning what it declares or every problem found.
---- Besides items, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
+--- Besides items, edits, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
 ---@param path string
 ---@param sections table<string, true>? Names of the mods this one depends on.
 ---@return SG.ContentFile? content
@@ -142,7 +187,7 @@ function FromFile.read(path, sections)
     end
     local problems = {}
     for key in pairs(document) do
-        local known = key == "items" or key == "unlocks" or key == "drops"
+        local known = key == "items" or key == "edits" or key == "unlocks" or key == "drops"
         if not known and not (sections and sections[key]) then
             problems[#problems + 1] = string.format(
                 "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
@@ -167,6 +212,7 @@ function FromFile.read(path, sections)
     end
     check_list(document, "unlocks", check_unlock, problems)
     check_list(document, "drops", check_drop, problems)
+    check_list(document, "edits", check_edit, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
@@ -174,6 +220,7 @@ function FromFile.read(path, sections)
         items = type(document.items) == "table" and document.items or {},
         unlocks = document.unlocks or {},
         drops = document.drops or {},
+        edits = document.edits or {},
     }
 end
 
@@ -213,6 +260,47 @@ local function register_entry(owner, entry, path)
         return false, string.format("%s: %s: %s", path, entry.id, register_error)
     end
     return true
+end
+
+local function edit_entry(owner, entry, path)
+    local item, missing = find_item(entry.item)
+    if not item then
+        return false, string.format("%s: edit of %s: %s in this game version", path, entry.item, missing)
+    end
+    local fields = {}
+    for key, value in pairs(entry) do
+        if key ~= "item" then
+            fields[key] = value
+        end
+    end
+    if entry.effect_from then
+        local effect_missing
+        fields.effect_from, effect_missing = find_item(entry.effect_from)
+        if not fields.effect_from then
+            return false, string.format("%s: edit of %s: effect_from: %s", path, entry.item, effect_missing)
+        end
+    end
+    require("sgmod.register.edits").add(owner, item, fields)
+    return true
+end
+
+--- Applies checked edits from FromFile.read as the named mod's, logging each that fails. Call it once the catalog
+--- is ready.
+---@param owner string
+---@param path string The file the edits came from, for messages.
+---@param edits table[]
+---@return integer applied
+function FromFile.edit(owner, path, edits)
+    local applied = 0
+    for _, entry in ipairs(edits) do
+        local ok, err = edit_entry(owner, entry, path)
+        if ok then
+            applied = applied + 1
+        else
+            log.core:error("%s", err)
+        end
+    end
+    return applied
 end
 
 --- Declares the unlocks and adds the drops from FromFile.read for the named mod.

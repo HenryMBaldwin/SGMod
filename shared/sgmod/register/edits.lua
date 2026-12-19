@@ -1,0 +1,184 @@
+--- Changes to the game's own items, undone when the mod that made them unloads.
+
+local arguments = require("sgmod.core.arguments")
+local log = require("sgmod.log")
+local util = require("sgmod.core.util")
+
+local Edits = {}
+
+local RARITY_VALUES = { common = 0, rare = 1, legendary = 2 }
+local FIELDS = {
+    name = {
+        property = "ItemName",
+        value = function(text)
+            return FText(text)
+        end,
+    },
+    description = {
+        property = "ItemDescription",
+        value = function(text)
+            return FText(text)
+        end,
+    },
+    rarity = {
+        property = "ItemRarity",
+        value = function(rarity)
+            return RARITY_VALUES[rarity]
+        end,
+    },
+    price = {
+        property = "Price",
+        value = function(price)
+            return price
+        end,
+    },
+    effect_from = {
+        property = "GameplayEffect",
+        value = function(item)
+            return item.object.GameplayEffect
+        end,
+    },
+    can_drop = {
+        property = "bCanDrop",
+        value = function(can_drop)
+            return can_drop
+        end,
+    },
+}
+local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "can_drop" }
+
+---@class SG.ItemEdit
+---@field name string?
+---@field description string? Supports the game's markup, such as <Math>1</>.
+---@field rarity "common"|"rare"|"legendary"?
+---@field price integer?
+---@field effect_from SG.Item? An item whose gameplay effect this item applies instead of its own.
+---@field can_drop boolean? false stops the game offering the item.
+
+---@class SG.EditHandle
+---@field item SG.Item
+---@field owner string
+---@field fields SG.ItemEdit
+---@field active boolean
+local EditHandle = {}
+EditHandle.__index = EditHandle
+
+-- Item object address to { object, originals = field to { value }, edits = handles in the order they were made }.
+local by_item = {}
+local unload_added = false
+
+local function apply(entry)
+    local winners = {}
+    for _, handle in ipairs(entry.edits) do
+        for field in pairs(handle.fields) do
+            winners[field] = handle
+        end
+    end
+    for _, field in ipairs(FIELD_ORDER) do
+        local spec = FIELDS[field]
+        if winners[field] then
+            entry.object[spec.property] = spec.value(winners[field].fields[field])
+        elseif entry.originals[field] then
+            entry.object[spec.property] = entry.originals[field].value
+            entry.originals[field] = nil
+        end
+    end
+end
+
+local function check(item, fields, level)
+    local name = "sg.register.edit"
+    if type(item) ~= "table" or item.object == nil then
+        error(name .. ": item must be an item from sg.content.items", level)
+    end
+    arguments.check(name, "fields", fields, "table", false, level + 1)
+    for key in pairs(fields) do
+        if not FIELDS[key] then
+            error(string.format("%s: unknown field %q", name, tostring(key)), level)
+        end
+    end
+    arguments.check(name, "fields.name", fields.name, "string", true, level + 1)
+    arguments.check(name, "fields.description", fields.description, "string", true, level + 1)
+    arguments.check(name, "fields.can_drop", fields.can_drop, "boolean", true, level + 1)
+    if fields.rarity ~= nil and RARITY_VALUES[fields.rarity] == nil then
+        error(name .. ': fields.rarity must be "common", "rare" or "legendary"', level)
+    end
+    if fields.price ~= nil and math.type(fields.price) ~= "integer" then
+        error(name .. ": fields.price must be an integer", level)
+    end
+    if fields.effect_from ~= nil and (type(fields.effect_from) ~= "table" or fields.effect_from.object == nil) then
+        error(name .. ": fields.effect_from must be an item from sg.content.items", level)
+    end
+end
+
+--- Changes fields of one of the game's items until the handle is removed or the mod unloads.
+--- When mods change the same field, the latest change wins, and removing it brings back the one before.
+---@param item SG.Item
+---@param fields SG.ItemEdit
+---@return SG.EditHandle
+function Edits.edit(item, fields)
+    check(item, fields, 3)
+    return Edits.add(require("sgmod.mod").find_name() or "unknown", item, fields)
+end
+
+--- Edits.edit for a named mod, with fields already checked.
+---@param owner string
+---@param item SG.Item
+---@param fields SG.ItemEdit
+---@return SG.EditHandle
+function Edits.add(owner, item, fields)
+    local key = util.address(item.object) or tostring(item.object)
+    local entry = by_item[key]
+    if not entry then
+        entry = { object = item.object, originals = {}, edits = {} }
+        by_item[key] = entry
+    end
+    for field in pairs(fields) do
+        if not entry.originals[field] then
+            entry.originals[field] = { value = item.object[FIELDS[field].property] }
+        end
+        for _, earlier in ipairs(entry.edits) do
+            if earlier.fields[field] ~= nil and earlier.owner ~= owner then
+                log.core:warn("%s's %s for %s replaces %s's", owner, field, tostring(item.id), earlier.owner)
+            end
+        end
+    end
+    local handle = setmetatable({ item = item, owner = owner, fields = fields, active = true }, EditHandle)
+    entry.edits[#entry.edits + 1] = handle
+    apply(entry)
+    if not unload_added then
+        unload_added = true
+        require("sgmod.unload").add(function()
+            for _, each in pairs(by_item) do
+                for i = #each.edits, 1, -1 do
+                    each.edits[i]:remove()
+                end
+            end
+        end)
+    end
+    return handle
+end
+
+--- Undoes the edit. Safe to call more than once.
+function EditHandle:remove()
+    if not self.active then
+        return
+    end
+    self.active = false
+    local key = util.address(self.item.object) or tostring(self.item.object)
+    local entry = by_item[key]
+    if not entry then
+        return
+    end
+    for i, handle in ipairs(entry.edits) do
+        if handle == self then
+            table.remove(entry.edits, i)
+            break
+        end
+    end
+    apply(entry)
+    if #entry.edits == 0 then
+        by_item[key] = nil
+    end
+end
+
+return Edits

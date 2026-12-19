@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeEdits",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Edits one of the game's items, reads the fields back, removes the edit and checks the originals return.",
+  "dependencies": []
+}

@@ -52,6 +52,7 @@ local test_files = {
     "test_ui",
     "test_attach",
     "test_drops",
+    "test_edits",
     "test_build_overlay",
     "test_constraint_check",
     "test_validation",
