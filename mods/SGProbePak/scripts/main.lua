@@ -12,6 +12,8 @@ local mod = sg.mod({
         mesh_path = "/Game/Mods/SGValiHatPhysics/SK_Vali_Hat.SK_Vali_Hat",
         bone = "head",
         physics = true,
+        -- "local" uses sg.player.attach, "player" passes the local PlayerState, "actor" uses sg.attach.
+        attach_mode = "local",
     },
 })
 
@@ -136,9 +138,24 @@ local function track_veil(component, label, move_frames, move, frames, done)
     sample()
 end
 
-local hat = sg.player.attach(mod.config.mesh_path, { bone = mod.config.bone, physics = mod.config.physics })
+local attach_options = { bone = mod.config.bone, physics = mod.config.physics }
+local hat
+if mod.config.attach_mode == "local" then
+    hat = sg.player.attach(mod.config.mesh_path, attach_options)
+end
+
+local function attach_after_load(pawn)
+    if mod.config.attach_mode == "player" then
+        attach_options.player = sg.player.state()
+        hat = sg.player.attach(mod.config.mesh_path, attach_options)
+    elseif mod.config.attach_mode == "actor" then
+        hat = sg.attach(pawn, mod.config.mesh_path, attach_options)
+    end
+    step("attach mode", mod.config.attach_mode)
+end
 
 local function measure(pawn)
+    attach_after_load(pawn)
     local component = hat.component
     step("attached", component ~= nil)
     if not component then

@@ -8,11 +8,12 @@ local Arguments = {}
 ---@param value any
 ---@param expected type
 ---@param optional boolean? Accept nil as well.
-function Arguments.check(function_name, name, value, expected, optional)
+---@param level integer? Stack level for the error. Default 3, the caller of the function that calls check.
+function Arguments.check(function_name, name, value, expected, optional, level)
     if type(value) == expected or (optional and value == nil) then
         return
     end
-    error(string.format("%s: %s must be a %s, got %s", function_name, name, expected, type(value)), 3)
+    error(string.format("%s: %s must be a %s, got %s", function_name, name, expected, type(value)), level or 3)
 end
 
 return Arguments

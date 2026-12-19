@@ -11,6 +11,7 @@ class_asset = "NG_ClassAsset"
 text_block = "TextBlock"
 game_state = "GameStateBase"
 asset_manager = "NG_AssetManager"
+player_character = "NG_Player_Character"
 
 [functions]
 setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"

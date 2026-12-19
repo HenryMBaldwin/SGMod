@@ -611,6 +611,19 @@ editor.
 If the mesh can't be attached, `hat.reason` says why and your mod's log has a
 warning. `hat.component` is the mesh's component while it's on the player.
 
+To put a mesh on another player in an online game, pass their `PlayerState` as
+`player`. SGMod then follows that player's character from map to map, just as
+it does yours.
+
+For anything else, such as an enemy, use `sg.attach`:
+
+```lua
+sg.attach(enemy, "/Game/Mods/MyHat/SM_Hat.SM_Hat", { bone = "head" })
+```
+
+It takes the same options as `sg.player.attach` (except `player`), attaches to
+the actor's mesh, and is gone when the actor is.
+
 ## Hooks
 
 A hook runs your code whenever one of the game's functions runs:

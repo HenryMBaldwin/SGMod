@@ -217,6 +217,83 @@ return {
     },
 
     {
+        "sg.attach attaches once to an actor's mesh, or its root component without one",
+        function(stub)
+            setup(stub)
+            local enemy, added = pawn(stub, "BP_Enemy_C_0")
+            local sg = require("sgmod")
+            local hat = sg.attach(enemy, "/Game/Mods/MyHat/SM_Hat.SM_Hat", { bone = "head" })
+            assert(hat.reason == nil and hat.component == added[1])
+            assert(added[1].calls.K2_AttachToComponent[1] == enemy.Mesh)
+
+            local crate, crate_added = pawn(stub, "BP_Crate_C_0")
+            local root = stub.object("DefaultSceneRoot", "SceneComponent")
+            crate.Mesh = nil
+            function crate:K2_GetRootComponent()
+                return root
+            end
+            sg.attach(crate, "/Game/Mods/MyHat/SM_Hat.SM_Hat")
+            assert(crate_added[1].calls.K2_AttachToComponent[1] == root)
+            hat:remove()
+            assert(added[1].destroyed)
+        end,
+    },
+
+    {
+        "sg.player.attach with a player follows that player's characters only",
+        function(stub)
+            setup(stub)
+            local function player_state(id)
+                return stub.object("BP_PlayerState_C_" .. id, "BP_PlayerState_C", {
+                    GetPlayerId = function()
+                        return id
+                    end,
+                })
+            end
+            local friend = player_state(7)
+            local current, current_added = pawn(stub, "BP_Player_Character_C_0")
+            current.PlayerState = friend
+            stub.instances.NG_Player_Character = { current }
+            local hat = require("sgmod").player.attach("/Game/Mods/MyHat/SM_Hat.SM_Hat", {
+                bone = "head",
+                player = friend,
+            })
+            assert(hat.component == current_added[1])
+            local baseline = stub.active_actions()
+
+            local stranger, stranger_added = pawn(stub, "BP_Player_Character_C_1")
+            stub.construct(paths.classes.player_character, stranger)
+            stranger.PlayerState = player_state(3)
+            stub.advance_frames(1)
+            assert(#stranger_added == 0)
+
+            local next_map, next_added = pawn(stub, "BP_Player_Character_C_2")
+            stub.construct(paths.classes.player_character, next_map)
+            stub.advance_frames(2)
+            assert(#next_added == 0)
+            next_map.PlayerState = player_state(7)
+            stub.advance_frames(1)
+            assert(hat.component == next_added[1])
+            hat:remove()
+            stub.advance_frames(1)
+            assert(stub.active_actions() == baseline)
+        end,
+    },
+
+    {
+        "argument errors point at the mod's call",
+        function()
+            local ok, err = pcall(function()
+                ---@diagnostic disable-next-line: assign-type-mismatch
+                require("sgmod").player.attach("/Game/Mods/MyHat/SM_Hat.SM_Hat", { bone = 5 })
+            end)
+            assert(
+                not ok and tostring(err):match("test_attach.lua:%d+: sg.player.attach: options.bone must be a string")
+            )
+        end,
+    },
+
+    {
         "rejects a mesh that is neither a path nor an object",
         function()
             local ok, err = pcall(require("sgmod").player.attach, 42)

@@ -36,5 +36,6 @@ end
 
 Sgmod.on_construct = require("sgmod.construct").on_construct
 Sgmod.on_unload = require("sgmod.unload").add
+Sgmod.attach = require("sgmod.attach").actor
 
 return Sgmod

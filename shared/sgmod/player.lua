@@ -101,6 +101,6 @@ end
 ---@type { name: SG.PlayerBone, parent: SG.PlayerBone? }[]
 Player.bones = require("sgmod.game.generated.bones")
 
-Player.attach = require("sgmod.attach").attach
+Player.attach = require("sgmod.attach").player
 
 return Player
