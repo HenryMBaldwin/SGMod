@@ -11,8 +11,8 @@ local PROMPT_FRAMES = 90
 local SPAWN_DISTANCE_CM = 150
 local PROMPT_TEXT = "Change cosmetics"
 local INTERACTABLE_CLASS = "/Game/Blueprints/Chests/BP_Interactable_Base.BP_Interactable_Base_C"
-local INTERACT_ABILITY =
-    "/Game/Characters/Player/Abilities/Interaction/GA_Player_InteractActive.GA_Player_InteractActive_C"
+local INTERACT_ACTION = "/Game/Input/Actions/IA_Interact.IA_Interact"
+local INTERACT_HOLD_FRAMES = 10
 local report = { steps = {}, status = "partial" }
 local npc
 local info_calls, interact_calls = 0, 0
@@ -184,20 +184,24 @@ sg.events.on("map_loaded", function()
                 end
                 return #found > 0 and table.concat(found, "; ") or "none live"
             end)
-            local controller = sg.player.controller()
-            attempt("activate interact ability", function()
-                local component_class = sg.assets.find("/Script/GameplayAbilities.AbilitySystemComponent")
-                ---@type any
-                local owner = sg.player.state()
-                local abilities = owner:GetComponentByClass(component_class)
-                if not util.valid(abilities) then
-                    owner = controller.Pawn
-                    abilities = owner:GetComponentByClass(component_class)
+            local input = FindFirstOf("EnhancedInputLocalPlayerSubsystem")
+            local interact = sg.assets.load(INTERACT_ACTION)
+            step("input subsystem", util.valid(input) and input:GetFullName() or "none")
+            local held = 0
+            local function press()
+                held = held + 1
+                local ok, err = pcall(function()
+                    ---@diagnostic disable-next-line: undefined-field
+                    input:InjectInputVectorForAction(interact, { X = 1, Y = 0, Z = 0 }, {}, {})
+                end)
+                if held == 1 then
+                    step("inject interact", ok and "done" or ("error: " .. tostring(err)))
                 end
-                return util.name(owner:GetClass())
-                    .. ": "
-                    .. tostring(abilities:TryActivateAbilityByClass(sg.assets.load(INTERACT_ABILITY), true))
-            end)
+                if ok and held < INTERACT_HOLD_FRAMES then
+                    sg.timer.after_frames(1, press)
+                end
+            end
+            press()
             sg.timer.after_frames(PROMPT_FRAMES, finish)
         end)
     end)
