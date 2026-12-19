@@ -54,7 +54,8 @@ return {
         function()
             write(SGMOD_ROOT .. "/mods.txt", "; comment : 1\nOn : 1\nOff : 0\n  Spaced  :  1  \nx:1\n")
             local switched = require("sgmod.loader").mods_txt()
-            assert(switched.On == true and switched.Off == false and switched.Spaced == true)
+            assert(switched.On.enabled and not switched.Off.enabled and switched.Spaced.enabled)
+            assert(switched.On.position == 1 and switched.Off.position == 2 and switched.Spaced.position == 3)
             assert(switched.x == nil and switched[";comment"] == nil)
         end,
     },
@@ -74,11 +75,11 @@ return {
                     NoContent = { "enabled.txt" },
                     Broken = { "content.json", "enabled.txt" },
                 })),
-                { Listed = true, Off = false }
+                { Listed = { enabled = true, position = 1 }, Off = { enabled = false, position = 2 } }
             )
             assert(names(mods) == "Alpha Listed", names(mods))
             assert(mods[1].folder == "FolderA" and mods[1].dependencies[1] == "Beta" and not mods[1].data_only)
-            assert(mods[2].data_only)
+            assert(mods[2].data_only and mods[2].position == 1 and mods[1].position == nil)
             assert(#problems == 1 and problems[1]:find("Broken/manifest.json", 1, true), problems[1])
         end,
     },
@@ -112,6 +113,24 @@ return {
             })
             assert(names(ordered) == "Beta Zeta Alpha Gamma", names(ordered))
             assert(cycle == nil)
+        end,
+    },
+
+    {
+        "orders mods that don't depend on each other by mods.txt position, unlisted ones last",
+        function()
+            local function listed(name, position, dependencies)
+                local entry = mod(name, dependencies)
+                entry.position = position
+                return entry
+            end
+            local ordered = require("sgmod.loader").order({
+                listed("Alpha", 3),
+                listed("Zeta", 1),
+                mod("Beta"),
+                listed("Gamma", 2, { "Alpha" }),
+            })
+            assert(names(ordered) == "Zeta Alpha Gamma Beta", names(ordered))
         end,
     },
 

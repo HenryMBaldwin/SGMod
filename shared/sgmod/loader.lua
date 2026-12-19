@@ -18,6 +18,11 @@ local Loader = {}
 ---@field name string The manifest's name, or the folder's when it has no manifest.
 ---@field dependencies string[] Names of the mods it depends on.
 ---@field data_only boolean
+---@field position integer? Its line in mods.txt, which orders mods that don't depend on each other.
+
+---@class SG.ModsTxtEntry
+---@field enabled boolean
+---@field position integer
 
 -- UE4SS's listing of the Mods folder: entries keyed by name, with __files lists.
 local function mods_listing()
@@ -69,17 +74,19 @@ function Loader.mod_folders(listing)
     return folders
 end
 
---- Which mods mods.txt switches on (true) or off (false), as UE4SS reads it.
----@return table<string, boolean>
+--- The mods mods.txt lists, by folder name: whether it switches each on, and its position, as UE4SS reads it.
+---@return table<string, SG.ModsTxtEntry>
 function Loader.mods_txt()
     local states = {}
+    local position = 0
     local text = util.read_file(paths.mods_directory .. "/mods.txt") or ""
     for line in text:gmatch("[^\r\n]+") do
         local stripped = line:gsub(" ", "")
         if not line:find(";", 1, true) and #line > 4 then
             local name, value = stripped:match("^([^:]*)"), stripped:match(":([^:]*)$")
-            if name and value then
-                states[name] = value:sub(1, 1) == "1"
+            if name and value and not states[name] then
+                position = position + 1
+                states[name] = { enabled = value:sub(1, 1) == "1", position = position }
             end
         end
     end
@@ -106,13 +113,14 @@ end
 
 --- The enabled folders with a content.json: switched on in mods.txt or holding an enabled.txt.
 ---@param folders SG.ModFolder[]
----@param switched table<string, boolean> From Loader.mods_txt.
+---@param switched table<string, SG.ModsTxtEntry> From Loader.mods_txt.
 ---@return SG.ContentMod[] mods
 ---@return string[] problems
 function Loader.content_mods(folders, switched)
     local mods, problems, seen = {}, {}, {}
     for _, folder in ipairs(folders) do
-        local enabled = switched[folder.folder] == true or folder.files["enabled.txt"] == true
+        local listed = switched[folder.folder]
+        local enabled = (listed and listed.enabled) or folder.files["enabled.txt"] == true
         if enabled and folder.files["content.json"] then
             local manifest, err = read_manifest(folder.folder)
             if not manifest then
@@ -138,6 +146,7 @@ function Loader.content_mods(folders, switched)
                         name = name,
                         dependencies = dependencies,
                         data_only = not folder.has_scripts,
+                        position = listed and listed.position,
                     }
                 end
             end
@@ -146,7 +155,7 @@ function Loader.content_mods(folders, switched)
     return mods, problems
 end
 
---- Sorts mods so each comes after the mods it depends on, breaking ties by name.
+--- Sorts mods so each comes after the mods it depends on, breaking ties by mods.txt position, then name.
 --- Dependencies on mods without content are ignored; mods in a dependency cycle go last, by name.
 ---@param mods SG.ContentMod[]
 ---@return SG.ContentMod[] ordered
@@ -174,9 +183,18 @@ function Loader.order(mods)
         end
     end
     local ordered, placed = {}, {}
+    -- Unlisted mods come after listed ones.
+    local function before(a, b)
+        local position_a = by_name[a].position or math.huge
+        local position_b = by_name[b].position or math.huge
+        if position_a ~= position_b then
+            return position_a < position_b
+        end
+        return a < b
+    end
     while #ready > 0 do
         table.sort(ready, function(a, b)
-            return a > b
+            return before(b, a)
         end)
         local name = table.remove(ready)
         ordered[#ordered + 1] = by_name[name]
