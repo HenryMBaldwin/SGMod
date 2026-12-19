@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeUnlockView",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Finds which ways of granting an unlock reach the pending unlocks, the reward toast and the unlock screen.",
+  "dependencies": []
+}
