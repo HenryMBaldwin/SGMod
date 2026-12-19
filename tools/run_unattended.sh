@@ -14,8 +14,8 @@ times out. The previous mods.txt (with MOD disabled), enabled.txt files and any
 installed copy of MOD are restored on exit. Exits 1 if MOD times out or reports
 a status other than "complete". --no-launch prepares and restores without
 launching Steam. --restore-saves waits for the game to exit and puts the
-backed-up saves back. The game renders off-screen with no window (SG_LAUNCH_ARGS), and its
-GameUserSettings.ini is restored afterwards.
+backed-up saves back. The game renders off-screen with no window
+(SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
 --with MOD installs and enables another mod for the run; repeatable. Each run
 mod's folder and gameplay tag file are restored afterwards.
 --keep MOD leaves an installed mod (such as one from sgmod dev) enabled for the
