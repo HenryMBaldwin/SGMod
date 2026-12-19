@@ -1,6 +1,6 @@
 [package]
 name = "sgmod-manager"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Install, update and order Serpent's Gaze mods built on SGMod"
 license = "MIT"

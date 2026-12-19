@@ -1,6 +1,6 @@
 [package]
 name = "sgmod"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Create, test, package and install Serpent's Gaze mods built on SGMod"
 license = "MIT"
