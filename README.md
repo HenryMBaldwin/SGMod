@@ -38,10 +38,13 @@ which lacks a fix SGMod relies on to add items.
 3. On Linux, Steam runs the game through Proton, which only loads UE4SS with a
    launch option. Right-click the game in Steam, choose **Properties**, and set
    **Launch Options** to `WINEDLLOVERRIDES="dwmapi=n,b" %command%`.
-4. Install mods by GitHub repository, by link, or from a zip you downloaded:
+4. Install mods by GitHub repository, by link, or from a zip you downloaded. For
+   a repository that holds several mods, add `:` and the mod's name.
+   Dependencies come along when they're on GitHub:
 
    ```sh
    sgmod install someone/SomeMod
+   sgmod install someone/their-mods:SomeMod
    sgmod install https://example.com/SomeMod-1.0.0.zip
    sgmod install SomeMod-1.0.0.zip
    ```

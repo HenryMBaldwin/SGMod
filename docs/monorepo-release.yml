@@ -1,0 +1,45 @@
+# Publishes the mods in a repository that holds several, one release per mod version.
+# Copy it into your repository as .github/workflows/release.yml. On every push to main, each mod whose
+# manifest.json version has no <ModName>-v<version> release yet is packaged and released with its zip.
+name: Release mods
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get sgmod
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if gh release download --repo HenryMBaldwin/sgmod --pattern sgmod --dir "$HOME/.local/bin"; then
+            chmod +x "$HOME/.local/bin/sgmod"
+          else
+            cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod --locked --root "$HOME/.local"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Release new mod versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find . -name manifest.json -not -path '*/dist/*' -not -path './.git/*' | sort | while read -r manifest; do
+            folder="$(dirname "$manifest")"
+            name="$(jq -r .name "$manifest")"
+            version="$(jq -r .version_number "$manifest")"
+            tag="$name-v$version"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag is already released"
+              continue
+            fi
+            (cd "$folder" && sgmod package)
+            gh release create "$tag" "$folder/dist/$name-$version.zip" --title "$name $version" --notes "$name $version"
+          done

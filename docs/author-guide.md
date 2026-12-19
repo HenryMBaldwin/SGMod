@@ -126,18 +126,42 @@ This writes `dist/HelloBuild-<version>.zip` in the format
 problems if anything in the manifest, README or icon breaks Thunderstore's
 rules.
 
-To share it, attach the zip to a release of your mod's GitHub repository.
-Players then install it, and later upgrade it, with:
+To share it, attach the zip to a release of your mod's GitHub repository. Keep
+the file name `sgmod package` gives it, `<ModName>-<version>.zip`: that is how
+`sgmod install` finds your mod. Players then install it, and later upgrade it,
+with:
 
 ```sh
 sgmod install <your GitHub name>/<repository>
 ```
 
 They can also install the zip from a link or a file, as the
-[README](../README.md#installing) describes. List other mods your mod needs in
-`dependencies` in `manifest.json`, as `<owner>-<name>-<version>`, such as
-`someone-SomeMod-1.0.0`. `sgmod install` warns when one isn't installed, and
-SGMod adds your items after theirs.
+[README](../README.md#installing) describes.
+
+List other mods your mod needs in `dependencies` in `manifest.json`, as
+`<owner>-<name>-<version>`, such as `someone-SomeMod-1.0.0`. When a player
+installs your mod from GitHub, `sgmod install` installs the ones they're
+missing, looking in your repository first and then at
+`github.com/<owner>/<name>`. SGMod adds your items after theirs.
+
+### Several mods in one repository
+
+Give each mod its own folder with its own `manifest.json`. `sgmod dev` and
+`sgmod package` work in each folder, and `sgmod package --all` in the
+repository's top folder packages every mod into `dist`.
+
+Players name the mod after the repository:
+
+```sh
+sgmod install <your GitHub name>/<repository>:<ModName>
+```
+
+`sgmod install` takes the newest release that has `<ModName>-<version>.zip`, so
+you can release one mod at a time or several together. To release each mod when
+its version changes, copy [monorepo-release.yml](monorepo-release.yml) into your
+repository as `.github/workflows/release.yml`. On every push to `main` it
+packages each mod whose version has no release yet and publishes it as
+`<ModName>-v<version>`.
 
 Versions follow [semantic versioning](https://semver.org/): `1.2.3`, where you
 raise the last number for fixes, the middle one for new features, and the first
@@ -357,7 +381,7 @@ an underscore, such as `SGNewSeed_Quickening`. Other mods can find it with
 
 Mods' items are added in dependency order: a mod's items come after those of the
 mods listed in its manifest's `dependencies`. Mods that don't depend on each
-other go in order of name.
+other go in the order UE4SS's `mods.txt` lists them, then by name.
 
 To build items in code instead, for example to compute their values, use
 `sg.register.clone(source, options)` to make the copy and
