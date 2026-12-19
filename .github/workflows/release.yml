@@ -8,8 +8,13 @@ permissions:
   contents: write
 
 jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
   tool:
     name: sgmod for ${{ matrix.name }}
+    needs: checks
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -32,6 +37,7 @@ jobs:
 
   packages:
     name: SGMod and example packages
+    needs: checks
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
