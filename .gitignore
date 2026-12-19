@@ -11,3 +11,5 @@ mods/SGCheckRegistration/capture/*
 /target/
 /examples/*/dist/
 /examples/*/.luarc.json
+mods/SGProbePak/capture/*
+!mods/SGProbePak/capture/.keep

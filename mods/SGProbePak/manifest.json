@@ -1,0 +1,7 @@
+{
+  "name": "SGProbePak",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Loads a mesh from a mod pak, attaches it to the player's head in the hub, and reports each step.",
+  "dependencies": []
+}
