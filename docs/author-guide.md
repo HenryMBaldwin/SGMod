@@ -581,16 +581,40 @@ on Linux works only if it needs no new shaders. Meshes, skeletal meshes,
 textures, physics assets, and material instances of the game's materials all
 work. A new material has to be cooked on Windows.
 
-In Lua, load an asset by its path. The path is the folder, then the asset name
-twice, separated by a dot:
+In Lua, an asset's path is its folder, then the asset name twice, separated by
+a dot, such as `/Game/Mods/MyHat/SM_Hat.SM_Hat`. `sg.assets.load(path)` loads
+it.
+
+To put a mesh on the player, use `sg.player.attach`:
 
 ```lua
-local hat = sg.assets.load("/Game/Mods/MyHat/SM_Hat.SM_Hat")
+local hat = sg.player.attach("/Game/Mods/MyHat/SK_Hat.SK_Hat", {
+    bone = "head",
+    physics = true,
+})
 ```
 
-To show a mesh on a character, add a component with UE4SS's
-`AddComponentByClass`, set its mesh with `SetStaticMesh` or
-`SetSkeletalMeshAsset`, and attach it to a bone with `K2_AttachToComponent`.
+The mesh goes on the player as soon as there is one, and again on every new
+map, until you call `hat:remove()` or your mod unloads. Model the mesh on the
+game's character in its reference pose, then put the mesh's origin at the
+bone's rest position: in the game it then sits where you modelled it. To nudge
+it, add an `offset` with a `location` in cm, a `rotation` in degrees or a
+`scale`.
+
+`bone` is one of the character's bones; `sg.player.bones` lists them, and your
+editor completes them. Bone names ignore case. Without a bone, the mesh follows
+the character's origin, at its feet.
+
+`physics = true` simulates a skeletal mesh's physics asset, so chains, cloth
+strips or tassels swing as the player moves. Bodies set to kinematic in the
+physics asset, such as a root bone holding the rest of the mesh, stay fixed to
+the bone. The `SGModKit` plugin in your Unreal project builds a physics asset
+with springs that pull each joint back to rest: call
+`unreal.SGModKitLibrary.create_physics_asset` from an editor Python script.
+
+If the mesh can't be attached, `hat.reason` says why, and SGMod logs it once in
+your mod's log: the mesh wasn't found, the bone doesn't exist, or physics was asked of a
+static mesh. `hat.component` is the mesh's component while it's attached.
 
 ## Hooks
 
