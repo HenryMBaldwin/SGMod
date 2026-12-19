@@ -192,12 +192,9 @@ return {
     },
 
     {
-        "on_unload runs callbacks in reverse and keeps an existing OnUnload",
+        "on_unload runs callbacks in reverse",
         function(stub)
             local order = {}
-            ModRef.OnUnload = function()
-                order[#order + 1] = "original"
-            end
             local sgmod = require("sgmod")
             sgmod.on_unload(function()
                 order[#order + 1] = "first"
@@ -206,7 +203,7 @@ return {
                 order[#order + 1] = "second"
             end)
             stub.unload()
-            assert(table.concat(order, ",") == "second,first,original", table.concat(order, ","))
+            assert(table.concat(order, ",") == "second,first", table.concat(order, ","))
         end,
     },
 

@@ -77,7 +77,7 @@ return {
             assert(not refused.active and refused.reason:match("ClaimHolder"))
 
             inside(holder, function()
-                holder.mod_ref.OnUnload()
+                holder.mod_ref.unload()
             end)
             assert(stub.shared_variables["sgmod.claim:" .. NATIVE] == nil)
             local reloaded = load_copy(stub, "ClaimHolder")
@@ -90,23 +90,18 @@ return {
     },
 
     {
-        "a claim is released even when the mod replaced ModRef.OnUnload",
+        "SGMod sets ModRef.OnUnload once and never warns about it",
         function(stub)
             stub.loaded_functions[NATIVE] = true
-            local copy = load_copy(stub, "Overwriter")
+            local copy = load_copy(stub, "Quiet")
             inside(copy, function()
                 copy.sgmod.hooks.native(NATIVE, { after = function() end, mutates = true })
             end)
-            local own_cleanup_ran = false
-            copy.mod_ref.OnUnload = function()
-                own_cleanup_ran = true
-            end
-            stub.advance_frames(1)
-            assert(read(SGMOD_ROOT .. "/Overwriter/Overwriter.log"):match("ModRef%.OnUnload was replaced"))
+            stub.advance_frames(5)
+            assert(not (read(SGMOD_ROOT .. "/Quiet/Quiet.log") or ""):match("OnUnload"))
             inside(copy, function()
-                copy.mod_ref.OnUnload()
+                copy.mod_ref.unload()
             end)
-            assert(own_cleanup_ran)
             assert(stub.shared_variables["sgmod.claim:" .. NATIVE] == nil)
         end,
     },

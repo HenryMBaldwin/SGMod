@@ -217,15 +217,29 @@ function Stub.active_actions()
 end
 
 -- A ModRef for one mod's Lua state. Every ModRef shares the process-wide shared variables.
+-- Like UE4SS, it keeps an assigned OnUnload but reads it back as nil.
 function Stub.new_mod_ref()
-    return {
+    local on_unload
+    local mod_ref = {
         SetSharedVariable = function(_, name, value)
             Stub.shared_variables[name] = value
         end,
         GetSharedVariable = function(_, name)
             return Stub.shared_variables[name]
         end,
+        unload = function()
+            if on_unload then
+                on_unload()
+            end
+        end,
     }
+    return setmetatable(mod_ref, {
+        __newindex = function(_, key, value)
+            if key == "OnUnload" then
+                on_unload = value
+            end
+        end,
+    })
 end
 
 -- Wraps a value the way UE4SS passes hook arguments.
@@ -299,9 +313,7 @@ function Stub.construct(class_path, object)
 end
 
 function Stub.unload()
-    if type(ModRef.OnUnload) == "function" then
-        ModRef.OnUnload()
-    end
+    ModRef.unload()
 end
 
 function Stub.invalid_object()

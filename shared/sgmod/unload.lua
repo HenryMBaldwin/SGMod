@@ -1,13 +1,12 @@
 --- Runs cleanup when UE4SS unloads the mod, through ModRef.OnUnload.
 
 local arguments = require("sgmod.core.arguments")
-local log = require("sgmod.log")
 local report = require("sgmod.core.report")
 
 local Unload = {}
 
 local callbacks = {}
-local installed_runner
+local installed = false
 
 local function run_all()
     for i = #callbacks, 1, -1 do
@@ -15,37 +14,15 @@ local function run_all()
     end
 end
 
--- Installs a runner that calls the SDK's callbacks, then whatever ModRef.OnUnload held before.
-local function install()
-    local previous = ModRef.OnUnload
-    installed_runner = function()
-        run_all()
-        if type(previous) == "function" then
-            previous()
-        end
-    end
-    ModRef.OnUnload = installed_runner
-end
-
-local function watch()
-    if ModRef.OnUnload ~= installed_runner then
-        log.core:warn("ModRef.OnUnload was replaced; use sg.on_unload instead. SGMod's cleanup still runs before it")
-        install()
-    end
-end
-
 --- Calls fn when the mod unloads, in reverse order of registration.
---- Assigning ModRef.OnUnload directly is unsupported: SGMod re-wraps it on the next frame, best effort.
+--- UE4SS keeps one ModRef.OnUnload per mod and SGMod sets it, so use this instead of assigning it.
 ---@param fn fun()
 function Unload.add(fn)
     arguments.check("sg.on_unload", "fn", fn, "function")
     callbacks[#callbacks + 1] = report.protect(fn, report.label("on_unload", 2))
-    if not rawget(_G, "ModRef") then
-        return
-    end
-    if not installed_runner then
-        install()
-        require("sgmod.core.frames").each(watch)
+    if not installed and rawget(_G, "ModRef") then
+        installed = true
+        ModRef.OnUnload = run_all
     end
 end
 
