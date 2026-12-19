@@ -24,6 +24,7 @@ get_items = "NG_ItemBlueprintFunctionLibrary:GetItems"
 [objects]
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"
 tag_library = "Default__BlueprintGameplayTagLibrary"
+system_library = "Default__KismetSystemLibrary"
 
 [maps]
 startup = "L_Startup"

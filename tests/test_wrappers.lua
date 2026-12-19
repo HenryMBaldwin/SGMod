@@ -114,6 +114,33 @@ return {
     },
 
     {
+        "assets.load finds assets in mod paks through the engine's blocking load",
+        function(stub)
+            local assets = require("sgmod.assets")
+            local path = "/Game/Mods/MyHat/SM_Hat.SM_Hat"
+            local hat = stub.object("SM_Hat", "StaticMesh")
+            local requested
+            stub.objects["/Script/Engine.Default__KismetSystemLibrary"] =
+                stub.object("Default__KismetSystemLibrary", "KismetSystemLibrary", {
+                    MakeSoftObjectPath = function(_, asked)
+                        return { path = asked }
+                    end,
+                    Conv_SoftObjPathToSoftObjRef = function(_, soft_path)
+                        return soft_path
+                    end,
+                    LoadAsset_Blocking = function(_, reference)
+                        requested = reference.path
+                        stub.objects[reference.path] = hat
+                        return hat
+                    end,
+                })
+            assert(assets.load(path) == hat)
+            assert(requested == path)
+            assert(stub.load_calls == 1)
+        end,
+    },
+
+    {
         "assets.load reports a missing asset once",
         function(stub)
             local assets = require("sgmod.assets")
