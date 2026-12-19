@@ -1,25 +1,15 @@
 //! sgmod: create, test, package and install Serpent's Gaze mods built on SGMod.
 
-mod deploy;
-mod fetch;
-mod game;
-mod install;
-mod manifest;
-mod new;
-mod package;
-mod project;
-mod tags;
-
-use std::path::PathBuf;
-
 use std::io::Write;
+use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 
-use crate::fetch::Source;
-use crate::game::Game;
-use crate::project::Project;
+use sgmod::actions::{self, UE4SS_RELEASE_PAGE};
+use sgmod::game::Game;
+use sgmod::project::Project;
+use sgmod::{deploy, install, new, package, tags};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -48,7 +38,11 @@ enum Command {
         game: Option<PathBuf>,
     },
     /// Build the mod's release zip into dist/
-    Package,
+    Package {
+        /// Package every mod project under the current folder into ./dist
+        #[arg(long)]
+        all: bool,
+    },
     /// Write the gameplay tags for the items in content.json, which dev also does
     Tags {
         /// The folder that contains NinjaGarden (default: the Steam install)
@@ -58,7 +52,7 @@ enum Command {
     /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
         /// A release zip, a link to one, or a GitHub repository
-        #[arg(default_value = SGMOD_REPOSITORY)]
+        #[arg(default_value = actions::SGMOD_SOURCE)]
         source: String,
         /// Install UE4SS without asking if it is missing
         #[arg(short, long)]
@@ -67,9 +61,9 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Install or upgrade a mod from a zip, a link, or a GitHub repository's latest release
+    /// Install or upgrade a mod and its dependencies from a zip, a link, or a GitHub repository's releases
     Install {
-        /// A mod zip, a link to one, or owner/repo, optionally with @version
+        /// A mod zip, a link to one, or owner/repo, with :ModName for a repository of several mods and an optional @version
         source: String,
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
@@ -90,11 +84,6 @@ enum Command {
         game: Option<PathBuf>,
     },
 }
-
-const SGMOD_REPOSITORY: &str = "HenryMBaldwin/sgmod";
-const UE4SS_SOURCE: &str = "UE4SS-RE/RE-UE4SS@experimental-latest";
-const UE4SS_RELEASE_PAGE: &str =
-    "https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest";
 
 /// Asks a yes or no question on the terminal; anything but y or yes is no.
 fn confirm(question: &str) -> Result<bool> {
@@ -120,9 +109,7 @@ fn ensure_ue4ss(game: &Game, yes: bool) -> Result<()> {
     if !yes && !confirm("Install UE4SS now?")? {
         bail!("SGMod needs UE4SS; install it from {UE4SS_RELEASE_PAGE} and run sgmod setup again");
     }
-    let fetched = fetch::fetch(&Source::parse(UE4SS_SOURCE)?, Some("UE4SS_"))?;
-    install::install_ue4ss(&fetched.bytes, game)?;
-    println!("installed UE4SS from {}", fetched.from);
+    println!("installed UE4SS from {}", actions::install_ue4ss(game)?);
     if cfg!(target_os = "linux") {
         println!(
             "On Linux, Steam must load UE4SS through Proton: in Steam, right-click the game, choose Properties,\n\
@@ -199,18 +186,17 @@ fn main() -> Result<()> {
         Command::Setup { source, yes, game } => {
             let game = Game::locate_without_ue4ss(game.as_deref())?;
             ensure_ue4ss(&game, yes)?;
-            let previous = install::library_version(&game);
-            let fetched = fetch::fetch(&Source::parse(&source)?, Some("SGMod-"))?;
-            let version = install::install_library(&fetched.bytes, &game)?;
-            match previous {
-                Some(previous) if previous != version => {
-                    println!(
-                        "upgraded SGMod {previous} to {version} from {}",
-                        fetched.from
-                    )
-                }
-                Some(_) => println!("reinstalled SGMod {version} from {}", fetched.from),
-                None => println!("installed SGMod {version} from {}", fetched.from),
+            let library = actions::setup_library(&game, &source)?;
+            match library.previous {
+                Some(previous) if previous != library.version => println!(
+                    "upgraded SGMod {previous} to {} from {}",
+                    library.version, library.from
+                ),
+                Some(_) => println!(
+                    "reinstalled SGMod {} from {}",
+                    library.version, library.from
+                ),
+                None => println!("installed SGMod {} from {}", library.version, library.from),
             }
         }
         Command::Install { source, game } => {
@@ -218,30 +204,42 @@ fn main() -> Result<()> {
             if install::library_version(&game).is_none() {
                 println!("warning: SGMod is not installed; run sgmod setup");
             }
-            let fetched = fetch::fetch(&Source::parse(&source)?, None)?;
-            let installed = install::install_mod(&fetched.bytes, &game)?;
-            match &installed.previous {
-                Some(previous) => println!(
-                    "upgraded {} {previous} to {} from {}",
-                    installed.name, installed.version, fetched.from
-                ),
-                None => println!(
-                    "installed {} {} from {}",
-                    installed.name, installed.version, fetched.from
-                ),
-            }
-            for dependency in &installed.missing {
-                println!(
-                    "warning: {} needs {dependency}, which is not installed",
-                    installed.name
-                );
-            }
-            match installed.tags {
-                Ok(Some(declared)) if declared.added > 0 => {
-                    println!("wrote {} new item tags", declared.added)
+            let outcome = actions::install_with_dependencies(&game, &source)?;
+            for done in outcome.installed {
+                let installed = done.installed;
+                let reason = done
+                    .needed_by
+                    .map(|needed_by| format!(", needed by {needed_by}"))
+                    .unwrap_or_default();
+                match &installed.previous {
+                    Some(previous) => println!(
+                        "upgraded {} {previous} to {} from {}{reason}",
+                        installed.name, installed.version, done.from
+                    ),
+                    None => println!(
+                        "installed {} {} from {}{reason}",
+                        installed.name, installed.version, done.from
+                    ),
                 }
-                Ok(_) => {}
-                Err(error) => eprintln!("error: could not write the item tags: {error:#}"),
+                match installed.tags {
+                    Ok(Some(declared)) if declared.added > 0 => {
+                        println!(
+                            "wrote {} new item tags for {}",
+                            declared.added, installed.name
+                        )
+                    }
+                    Ok(_) => {}
+                    Err(error) => eprintln!(
+                        "error: could not write the item tags for {}: {error:#}",
+                        installed.name
+                    ),
+                }
+            }
+            for missing in outcome.unresolved {
+                println!(
+                    "warning: {} needs {}, which is not installed: {}",
+                    missing.needed_by, missing.dependency, missing.reason
+                );
             }
         }
         Command::List { game } => {
@@ -260,10 +258,15 @@ fn main() -> Result<()> {
             install::remove(&name, &game)?;
             println!("removed {name}");
         }
-        Command::Package => {
+        Command::Package { all: false } => {
             let project = Project::find(&current)?;
             let path = package::build(&project)?;
             println!("wrote {}", path.display());
+        }
+        Command::Package { all: true } => {
+            for path in package::build_all(&current, &current.join("dist"))? {
+                println!("wrote {}", path.display());
+            }
         }
     }
     Ok(())

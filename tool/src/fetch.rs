@@ -7,21 +7,28 @@ use serde::Deserialize;
 
 const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const USER_AGENT: &str = "sgmod";
+const RELEASES_PER_PAGE: usize = 100;
+const MAX_RELEASE_PAGES: usize = 10;
+
+/// A mod in a GitHub repository's releases: the repository, the mod's name when it has several, and a pinned version.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GitHubMod {
+    pub owner: String,
+    pub repo: String,
+    pub mod_name: Option<String>,
+    pub version: Option<String>,
+}
 
 /// Where a package comes from.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     File(PathBuf),
     Url(String),
-    GitHub {
-        owner: String,
-        repo: String,
-        version: Option<String>,
-    },
+    GitHub(GitHubMod),
 }
 
 impl Source {
-    /// Reads a source: an existing file, an http(s) link, or owner/repo with an optional @version.
+    /// Reads a source: an existing file, an http(s) link, or owner/repo with an optional :ModName and @version.
     pub fn parse(text: &str) -> Result<Self> {
         let path = PathBuf::from(text);
         if path.is_file() {
@@ -30,9 +37,13 @@ impl Source {
         if text.starts_with("https://") || text.starts_with("http://") {
             return Ok(Self::Url(text.to_string()));
         }
-        let (repository, version) = match text.split_once('@') {
-            Some((repository, version)) => (repository, Some(version.to_string())),
+        let (rest, version) = match text.split_once('@') {
+            Some((rest, version)) => (rest, Some(version.to_string())),
             None => (text, None),
+        };
+        let (repository, mod_name) = match rest.split_once(':') {
+            Some((repository, mod_name)) => (repository, Some(mod_name.to_string())),
+            None => (rest, None),
         };
         let valid = |part: &str| {
             !part.is_empty()
@@ -41,27 +52,39 @@ impl Source {
                     .all(|character| character.is_ascii_alphanumeric() || "-_.".contains(character))
         };
         match repository.split_once('/') {
-            Some((owner, repo)) if valid(owner) && valid(repo) => Ok(Self::GitHub {
-                owner: owner.to_string(),
-                repo: repo.to_string(),
-                version,
-            }),
+            Some((owner, repo))
+                if valid(owner) && valid(repo) && mod_name.as_deref().is_none_or(valid) =>
+            {
+                Ok(Self::GitHub(GitHubMod {
+                    owner: owner.to_string(),
+                    repo: repo.to_string(),
+                    mod_name,
+                    version,
+                }))
+            }
             _ => bail!(
-                "{text} is not a file, a link, or a GitHub repository such as owner/repo or owner/repo@1.2.0"
+                "{text} is not a file, a link, or a GitHub repository such as owner/repo, owner/repo:ModName or owner/repo@1.2.0"
             ),
         }
     }
 }
 
 /// A downloaded or read package.
+#[derive(Debug)]
 pub struct Fetched {
     pub bytes: Vec<u8>,
     pub from: String,
+    /// The GitHub repository it came from, where its dependencies are looked for first.
+    pub repository: Option<(String, String)>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Release {
     tag_name: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<Asset>,
 }
 
@@ -71,33 +94,112 @@ struct Asset {
     browser_download_url: String,
 }
 
-/// Reads or downloads the package; for a GitHub release with several zips, the one whose name starts with
-/// asset_prefix, or with the repository's name and a hyphen.
-pub fn fetch(source: &Source, asset_prefix: Option<&str>) -> Result<Fetched> {
+/// Reads or downloads the package. A GitHub mod is the newest release file named <ModName>-<version>.zip.
+pub fn fetch(source: &Source) -> Result<Fetched> {
     match source {
         Source::File(path) => Ok(Fetched {
             bytes: std::fs::read(path)
                 .with_context(|| format!("could not read {}", path.display()))?,
             from: path.display().to_string(),
+            repository: None,
         }),
         Source::Url(url) => Ok(Fetched {
             bytes: download(url)?,
             from: url.clone(),
+            repository: None,
         }),
-        Source::GitHub {
-            owner,
-            repo,
-            version,
-        } => {
-            let release = github_release(owner, repo, version.as_deref())?;
-            let prefix = asset_prefix.map_or_else(|| format!("{repo}-"), str::to_string);
-            let asset = pick_asset(&release.assets, &prefix)
-                .with_context(|| format!("{owner}/{repo} release {}", release.tag_name))?;
+        Source::GitHub(github) => {
+            let releases = github_releases(&github.owner, &github.repo)?;
+            let (release, asset) = choose(&releases, github)
+                .map_err(|error| anyhow::anyhow!("{}/{} {error}", github.owner, github.repo))?;
             Ok(Fetched {
                 bytes: download(&asset.browser_download_url)?,
-                from: format!("{owner}/{repo} {} ({})", release.tag_name, asset.name),
+                from: format!(
+                    "{}/{} {} ({})",
+                    github.owner, github.repo, release.tag_name, asset.name
+                ),
+                repository: Some((github.owner.clone(), github.repo.clone())),
             })
         }
+    }
+}
+
+/// Downloads the zip whose name starts with prefix from the release tagged tag.
+pub fn fetch_tagged(owner: &str, repo: &str, tag: &str, prefix: &str) -> Result<Fetched> {
+    let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
+    let release: Release = serde_json::from_str(&read_text(&url)?)
+        .with_context(|| format!("unexpected answer from {url}"))?;
+    let Some(asset) = release.assets.iter().find(|asset| {
+        asset.name.starts_with(prefix) && asset.name.to_lowercase().ends_with(".zip")
+    }) else {
+        bail!("{owner}/{repo} release {tag} has no {prefix}*.zip");
+    };
+    Ok(Fetched {
+        bytes: download(&asset.browser_download_url)?,
+        from: format!("{owner}/{repo} {tag} ({})", asset.name),
+        repository: Some((owner.to_string(), repo.to_string())),
+    })
+}
+
+/// The mod name and version in a release file named <ModName>-<version>.zip.
+fn mod_asset(name: &str) -> Option<(&str, semver::Version)> {
+    let stem = name.strip_suffix(".zip")?;
+    let (mod_name, version) = stem.split_once('-')?;
+    let valid_name = !mod_name.is_empty()
+        && mod_name
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_');
+    let version = semver::Version::parse(version).ok()?;
+    valid_name.then_some((mod_name, version))
+}
+
+/// The release and file for a mod: the pinned version from any release, or the newest regular release that has it.
+fn choose<'a>(releases: &'a [Release], wanted: &GitHubMod) -> Result<(&'a Release, &'a Asset)> {
+    let published = releases.iter().filter(|release| !release.draft);
+    let mod_name = match &wanted.mod_name {
+        Some(name) => name.clone(),
+        None => {
+            let mut names: Vec<&str> = published
+                .clone()
+                .filter(|release| !release.prerelease || wanted.version.is_some())
+                .flat_map(|release| release.assets.iter())
+                .filter_map(|asset| mod_asset(&asset.name).map(|(name, _)| name))
+                .collect();
+            names.sort_unstable();
+            names.dedup();
+            match names.as_slice() {
+                [only] => only.to_string(),
+                [] => bail!("has no release with a mod zip named <ModName>-<version>.zip"),
+                _ => bail!(
+                    "has several mods ({}); name one, such as {}/{}:{}",
+                    names.join(", "),
+                    wanted.owner,
+                    wanted.repo,
+                    names[0]
+                ),
+            }
+        }
+    };
+    for release in published {
+        if release.prerelease && wanted.version.is_none() {
+            continue;
+        }
+        for asset in &release.assets {
+            let Some((name, version)) = mod_asset(&asset.name) else {
+                continue;
+            };
+            let version_matches = wanted
+                .version
+                .as_deref()
+                .is_none_or(|pinned| version.to_string() == pinned.trim_start_matches('v'));
+            if name.eq_ignore_ascii_case(&mod_name) && version_matches {
+                return Ok((release, asset));
+            }
+        }
+    }
+    match &wanted.version {
+        Some(version) => bail!("has no release with {mod_name} {version}"),
+        None => bail!("has no release with {mod_name}"),
     }
 }
 
@@ -105,6 +207,13 @@ fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>> {
     ureq::get(url)
         .header("User-Agent", USER_AGENT)
         .call()
+        .with_context(|| format!("could not download {url}"))
+}
+
+fn read_text(url: &str) -> Result<String> {
+    get(url)?
+        .body_mut()
+        .read_to_string()
         .with_context(|| format!("could not download {url}"))
 }
 
@@ -117,67 +226,55 @@ fn download(url: &str) -> Result<Vec<u8>> {
         .with_context(|| format!("could not download {url}"))
 }
 
-fn github_release(owner: &str, repo: &str, version: Option<&str>) -> Result<Release> {
-    let base = format!("https://api.github.com/repos/{owner}/{repo}/releases");
-    let urls: Vec<String> = match version {
-        None => vec![format!("{base}/latest")],
-        Some(version) => vec![
-            format!("{base}/tags/{version}"),
-            format!("{base}/tags/v{version}"),
-        ],
-    };
-    for url in &urls {
-        if let Ok(mut response) = get(url) {
-            let text = response
-                .body_mut()
-                .read_to_string()
-                .with_context(|| format!("could not download {url}"))?;
-            return serde_json::from_str(&text)
-                .with_context(|| format!("unexpected answer from {url}"));
+/// The repository's releases, newest first.
+fn github_releases(owner: &str, repo: &str) -> Result<Vec<Release>> {
+    let mut releases = Vec::new();
+    for page in 1..=MAX_RELEASE_PAGES {
+        let url = format!(
+            "https://api.github.com/repos/{owner}/{repo}/releases?per_page={RELEASES_PER_PAGE}&page={page}"
+        );
+        let batch: Vec<Release> = serde_json::from_str(&read_text(&url)?)
+            .with_context(|| format!("unexpected answer from {url}"))?;
+        let last = batch.len() < RELEASES_PER_PAGE;
+        releases.extend(batch);
+        if last {
+            break;
         }
     }
-    match version {
-        None => bail!("{owner}/{repo} has no release on GitHub"),
-        Some(version) => bail!("{owner}/{repo} has no release {version} on GitHub"),
-    }
-}
-
-fn pick_asset<'a>(assets: &'a [Asset], prefix: &str) -> Result<&'a Asset> {
-    let zips: Vec<&Asset> = assets
-        .iter()
-        .filter(|asset| asset.name.to_lowercase().ends_with(".zip"))
-        .collect();
-    if let [only] = zips.as_slice() {
-        return Ok(only);
-    }
-    let prefix = prefix.to_lowercase();
-    let matching: Vec<&Asset> = zips
-        .iter()
-        .copied()
-        .filter(|asset| asset.name.to_lowercase().starts_with(&prefix))
-        .collect();
-    match matching.as_slice() {
-        [only] => Ok(only),
-        _ if zips.is_empty() => bail!("has no zip file"),
-        _ => {
-            let names: Vec<&str> = zips.iter().map(|asset| asset.name.as_str()).collect();
-            bail!(
-                "has several zip files ({}); pass the link to the one you want",
-                names.join(", ")
-            )
-        }
-    }
+    Ok(releases)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn asset(name: &str) -> Asset {
-        Asset {
-            name: name.to_string(),
-            browser_download_url: format!("https://example.invalid/{name}"),
+    fn release(tag: &str, assets: &[&str]) -> Release {
+        Release {
+            tag_name: tag.to_string(),
+            draft: false,
+            prerelease: false,
+            assets: assets
+                .iter()
+                .map(|name| Asset {
+                    name: name.to_string(),
+                    browser_download_url: format!("https://example.invalid/{name}"),
+                })
+                .collect(),
         }
+    }
+
+    fn wanted(mod_name: Option<&str>, version: Option<&str>) -> GitHubMod {
+        GitHubMod {
+            owner: "you".to_string(),
+            repo: "mods".to_string(),
+            mod_name: mod_name.map(str::to_string),
+            version: version.map(str::to_string),
+        }
+    }
+
+    fn chosen(releases: &[Release], mod_name: Option<&str>, version: Option<&str>) -> String {
+        let (release, asset) = choose(releases, &wanted(mod_name, version)).unwrap();
+        format!("{} {}", release.tag_name, asset.name)
     }
 
     #[test]
@@ -193,29 +290,96 @@ mod tests {
             Source::parse("https://host/Mod.zip").unwrap(),
             Source::Url("https://host/Mod.zip".to_string())
         );
-        assert_eq!(
-            Source::parse("someone/Some.Mod@1.2.0").unwrap(),
-            Source::GitHub {
-                owner: "someone".to_string(),
-                repo: "Some.Mod".to_string(),
-                version: Some("1.2.0".to_string()),
-            }
-        );
+        let Source::GitHub(github) = Source::parse("you/sg-mods:QuickSeeds@1.2.0").unwrap() else {
+            panic!("not a GitHub source");
+        };
+        assert_eq!(github, {
+            let mut expected = wanted(Some("QuickSeeds"), Some("1.2.0"));
+            expected.repo = "sg-mods".to_string();
+            expected
+        });
+        assert!(matches!(
+            Source::parse("you/mods").unwrap(),
+            Source::GitHub(GitHubMod {
+                mod_name: None,
+                version: None,
+                ..
+            })
+        ));
         assert!(Source::parse("missing.zip").is_err());
         assert!(Source::parse("a/b/c").is_err());
+        assert!(Source::parse("a/b:").is_err());
     }
 
     #[test]
-    fn picks_the_only_zip_or_the_one_named_after_the_repository() {
-        let single = [asset("notes.txt"), asset("Mod-1.0.0.zip")];
-        assert_eq!(pick_asset(&single, "x").unwrap().name, "Mod-1.0.0.zip");
-        let several = [asset("SGMod-0.1.0.zip"), asset("SGNewSeed-0.1.0.zip")];
+    fn reads_mod_names_and_versions_from_file_names() {
         assert_eq!(
-            pick_asset(&several, "sgmod-").unwrap().name,
-            "SGMod-0.1.0.zip"
+            mod_asset("QuickSeeds-1.2.0.zip"),
+            Some(("QuickSeeds", semver::Version::new(1, 2, 0)))
         );
-        let error = pick_asset(&several, "Other-").unwrap_err().to_string();
-        assert!(error.contains("SGNewSeed-0.1.0.zip"), "{error}");
-        assert!(pick_asset(&[asset("a.txt")], "a").is_err());
+        assert_eq!(mod_asset("UE4SS_v4.0.0-49-gb35c8f21.zip"), None);
+        assert_eq!(mod_asset("Quick-Seeds-1.2.0.zip"), None);
+        assert_eq!(mod_asset("notes.txt"), None);
+    }
+
+    #[test]
+    fn finds_a_mod_in_the_newest_release_that_has_it() {
+        let releases = [
+            release("Other-v2.0.0", &["Other-2.0.0.zip"]),
+            release("QuickSeeds-v1.1.0", &["QuickSeeds-1.1.0.zip"]),
+            release("bundle-1", &["QuickSeeds-1.0.0.zip", "Other-1.0.0.zip"]),
+        ];
+        assert_eq!(
+            chosen(&releases, Some("QuickSeeds"), None),
+            "QuickSeeds-v1.1.0 QuickSeeds-1.1.0.zip"
+        );
+        assert_eq!(
+            chosen(&releases, Some("quickseeds"), Some("1.0.0")),
+            "bundle-1 QuickSeeds-1.0.0.zip"
+        );
+        assert_eq!(
+            chosen(&releases, Some("Other"), None),
+            "Other-v2.0.0 Other-2.0.0.zip"
+        );
+        let error = choose(&releases, &wanted(Some("Gone"), None))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no release with Gone"), "{error}");
+    }
+
+    #[test]
+    fn a_repository_with_one_mod_needs_no_name_and_one_with_several_lists_them() {
+        let single = [release("v1.0.0", &["Solo-1.0.0.zip", "notes.txt"])];
+        assert_eq!(chosen(&single, None, None), "v1.0.0 Solo-1.0.0.zip");
+        let several = [release(
+            "v1",
+            &["SGMod-0.1.0.zip", "SGNewSeed-0.1.0.zip", "sgmod.exe"],
+        )];
+        let error = choose(&several, &wanted(None, None))
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains("SGMod, SGNewSeed") && error.contains("you/mods:SGMod"),
+            "{error}"
+        );
+        assert_eq!(chosen(&several, Some("SGMod"), None), "v1 SGMod-0.1.0.zip");
+    }
+
+    #[test]
+    fn skips_drafts_and_pre_releases_unless_a_version_is_pinned() {
+        let mut beta = release("v2.0.0-beta", &["Solo-2.0.0.zip"]);
+        beta.prerelease = true;
+        let mut draft = release("draft", &["Solo-3.0.0.zip"]);
+        draft.draft = true;
+        let releases = [draft, beta, release("v1.0.0", &["Solo-1.0.0.zip"])];
+        assert_eq!(
+            chosen(&releases, Some("Solo"), None),
+            "v1.0.0 Solo-1.0.0.zip"
+        );
+        assert_eq!(
+            chosen(&releases, Some("Solo"), Some("2.0.0")),
+            "v2.0.0-beta Solo-2.0.0.zip"
+        );
+        assert!(choose(&releases, &wanted(Some("Solo"), Some("3.0.0"))).is_err());
     }
 }

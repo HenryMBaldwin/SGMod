@@ -266,40 +266,10 @@ mod tests {
     use std::io::Write;
 
     use super::*;
-    use crate::project::Project;
-    use crate::{new, package};
+
+    use crate::testing::{game, packaged};
 
     const UE4SS: &str = "NinjaGarden/Binaries/Win64/ue4ss";
-
-    fn game() -> (tempfile::TempDir, Game) {
-        let folder = tempfile::tempdir().unwrap();
-        let generated = folder
-            .path()
-            .join(UE4SS)
-            .join("Mods/shared/sgmod/game/generated");
-        std::fs::create_dir_all(&generated).unwrap();
-        std::fs::write(generated.join("item_families.json"), r#"{"seed": "Seed"}"#).unwrap();
-        let game = Game::locate(Some(folder.path())).unwrap();
-        (folder, game)
-    }
-
-    fn packaged(name: &str, version: &str, dependencies: &[&str], content: bool) -> Vec<u8> {
-        let folder = tempfile::tempdir().unwrap();
-        let root = new::create(folder.path(), name).unwrap();
-        let mut manifest = Manifest::load(&root.join(MANIFEST_FILE)).unwrap();
-        manifest.version_number = version.to_string();
-        manifest.dependencies = dependencies.iter().map(|d| d.to_string()).collect();
-        std::fs::write(root.join(MANIFEST_FILE), manifest.to_json()).unwrap();
-        if content {
-            std::fs::write(
-                root.join("content.json"),
-                r#"{ "items": [ { "id": "Fast", "from": "seed:HealStatBuff" } ] }"#,
-            )
-            .unwrap();
-        }
-        let path = package::build(&Project::find(&root).unwrap()).unwrap();
-        std::fs::read(path).unwrap()
-    }
 
     #[test]
     fn installs_a_package_with_its_manifest_and_tags() {

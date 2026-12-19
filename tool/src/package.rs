@@ -1,11 +1,13 @@
 //! `sgmod package`: builds the mod's release zip.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipWriter};
+
+use walkdir::WalkDir;
 
 use crate::project::Project;
 
@@ -13,12 +15,60 @@ const ICON_SIZE: usize = 256;
 /// Folder inside the package that holds the mod's own files.
 const MOD_DIR: &str = "mod";
 
-/// Builds dist/<name>-<version>.zip and returns its path.
+/// Builds dist/<name>-<version>.zip in the project and returns its path.
 ///
 /// # Errors
 ///
 /// Fails with every problem found in the manifest, README.md or icon.png.
 pub fn build(project: &Project) -> Result<PathBuf> {
+    build_into(project, &project.build_dir())
+}
+
+/// Packages every mod project under root into out_dir; fails with every project's problems if any has one.
+pub fn build_all(root: &Path, out_dir: &Path) -> Result<Vec<PathBuf>> {
+    let projects = find_projects(root)?;
+    if projects.is_empty() {
+        bail!(
+            "no mod projects (folders with a manifest.json) under {}",
+            root.display()
+        );
+    }
+    let mut built = Vec::new();
+    let mut failures = Vec::new();
+    for project in &projects {
+        match build_into(project, out_dir) {
+            Ok(path) => built.push(path),
+            Err(error) => failures.push(format!("{error:#}")),
+        }
+    }
+    if !failures.is_empty() {
+        bail!("{}", failures.join("\n"));
+    }
+    Ok(built)
+}
+
+/// The mod projects under root, by folder, skipping build output and hidden folders.
+pub fn find_projects(root: &Path) -> Result<Vec<Project>> {
+    let mut projects = Vec::new();
+    let walker = WalkDir::new(root)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(|entry| {
+            let name = entry.file_name().to_string_lossy();
+            entry.depth() == 0 || !(name.starts_with('.') || name == "dist" || name == "target")
+        });
+    for entry in walker {
+        let entry = entry.with_context(|| format!("could not read {}", root.display()))?;
+        if entry.file_type().is_file() && entry.file_name() == "manifest.json" {
+            let folder = entry.path().parent().unwrap_or(root);
+            projects.push(Project::find(folder)?);
+        }
+    }
+    Ok(projects)
+}
+
+/// build, writing the zip into build_dir.
+fn build_into(project: &Project, build_dir: &Path) -> Result<PathBuf> {
     let mut problems = project.manifest.problems();
     if !project.root.join("README.md").is_file() {
         problems.push("README.md is missing".to_string());
@@ -42,8 +92,7 @@ pub fn build(project: &Project) -> Result<PathBuf> {
         );
     }
 
-    let build_dir = project.build_dir();
-    std::fs::create_dir_all(&build_dir)
+    std::fs::create_dir_all(build_dir)
         .with_context(|| format!("could not create {}", build_dir.display()))?;
     let path = build_dir.join(format!(
         "{}-{}.zip",
@@ -96,6 +145,34 @@ mod tests {
         let mut names: Vec<String> = archive.file_names().map(str::to_string).collect();
         names.sort();
         names
+    }
+
+    #[test]
+    fn packages_every_project_under_a_folder() {
+        let parent = tempfile::tempdir().unwrap();
+        new::create(&parent.path().join("mods"), "First").unwrap();
+        new::create(&parent.path().join("mods"), "Second").unwrap();
+        std::fs::create_dir_all(parent.path().join("mods/First/dist/stale")).unwrap();
+        std::fs::write(
+            parent.path().join("mods/First/dist/stale/manifest.json"),
+            "{}",
+        )
+        .unwrap();
+        let out = parent.path().join("dist");
+        let built = build_all(parent.path(), &out).unwrap();
+        let names: Vec<String> = built
+            .iter()
+            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["First-0.1.0.zip", "Second-0.1.0.zip"]);
+        assert!(built.iter().all(|path| path.starts_with(&out)));
+        std::fs::remove_file(parent.path().join("mods/Second/icon.png")).unwrap();
+        let error = build_all(parent.path(), &out).unwrap_err().to_string();
+        assert!(
+            error.contains("Second") && error.contains("icon.png"),
+            "{error}"
+        );
+        assert!(build_all(&parent.path().join("mods/First/scripts"), &out).is_err());
     }
 
     #[test]

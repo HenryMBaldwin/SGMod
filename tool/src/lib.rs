@@ -1,0 +1,15 @@
+//! The sgmod tool's operations, shared by its command line and the mod manager.
+
+pub mod actions;
+pub mod deploy;
+pub mod fetch;
+pub mod game;
+pub mod install;
+pub mod manifest;
+pub mod new;
+pub mod package;
+pub mod project;
+pub mod tags;
+
+#[cfg(test)]
+mod testing;
