@@ -136,7 +136,13 @@ sgmod install <your GitHub name>/<repository>
 ```
 
 They can also install the zip from a link or a file, as the
-[README](../README.md#installing) describes.
+[README](../README.md#installing) describes. To have your mod show up under
+**Browse** in the mod manager, add the topic `serpents-gaze-mod` to your
+repository on GitHub.
+
+The mod manager can also install your project straight from its folder: choose
+**Install from project folder…** or drop the folder on its window. It packages
+the project as `sgmod package` does and installs the result.
 
 List other mods your mod needs in `dependencies` in `manifest.json`, as
 `<owner>-<name>-<version>`, such as `someone-SomeMod-1.0.0`. When a player

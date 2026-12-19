@@ -1,6 +1,7 @@
 //! Getting a package zip from a file, a link or a GitHub release.
 
 use std::path::PathBuf;
+use std::sync::RwLock;
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
@@ -9,6 +10,17 @@ const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const USER_AGENT: &str = "sgmod";
 const RELEASES_PER_PAGE: usize = 100;
 const MAX_RELEASE_PAGES: usize = 10;
+const SEARCH_RESULTS: usize = 50;
+
+static TOKEN: RwLock<Option<String>> = RwLock::new(None);
+
+/// Sends a GitHub token with every request from now on, which raises GitHub's rate limits; None stops sending one.
+pub fn set_token(token: Option<String>) {
+    *TOKEN
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) =
+        token.filter(|token| !token.trim().is_empty());
+}
 
 /// A mod in a GitHub repository's releases: the repository, the mod's name when it has several, and a pinned version.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,6 +37,34 @@ pub enum Source {
     File(PathBuf),
     Url(String),
     GitHub(GitHubMod),
+}
+
+impl GitHubMod {
+    /// The source text that names this mod: owner/repo:ModName.
+    pub fn to_source(&self) -> String {
+        match &self.mod_name {
+            Some(name) => format!("{}/{}:{name}", self.owner, self.repo),
+            None => format!("{}/{}", self.owner, self.repo),
+        }
+    }
+}
+
+/// The newest release of a mod: its version and where it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Latest {
+    pub mod_name: String,
+    pub version: semver::Version,
+    pub tag: String,
+}
+
+/// A GitHub repository found by search.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Repository {
+    pub full_name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default, rename = "stargazers_count")]
+    pub stars: u64,
 }
 
 impl Source {
@@ -124,6 +164,69 @@ pub fn fetch(source: &Source) -> Result<Fetched> {
     }
 }
 
+/// The newest release of the mod, without downloading it.
+pub fn latest(github: &GitHubMod) -> Result<Latest> {
+    let releases = github_releases(&github.owner, &github.repo)?;
+    let (release, asset) = choose(&releases, github)
+        .map_err(|error| anyhow::anyhow!("{}/{} {error}", github.owner, github.repo))?;
+    let (mod_name, version) = mod_asset(&asset.name).expect("choose only returns mod files");
+    Ok(Latest {
+        mod_name: mod_name.to_string(),
+        version,
+        tag: release.tag_name.clone(),
+    })
+}
+
+/// Every mod in the repository's regular releases, with its newest version, by name.
+pub fn list_mods(owner: &str, repo: &str) -> Result<Vec<Latest>> {
+    Ok(newest_per_mod(&github_releases(owner, repo)?))
+}
+
+fn newest_per_mod(releases: &[Release]) -> Vec<Latest> {
+    let mut newest: Vec<Latest> = Vec::new();
+    for release in releases
+        .iter()
+        .filter(|release| !release.draft && !release.prerelease)
+    {
+        for asset in &release.assets {
+            let Some((name, version)) = mod_asset(&asset.name) else {
+                continue;
+            };
+            match newest
+                .iter_mut()
+                .find(|known| known.mod_name.eq_ignore_ascii_case(name))
+            {
+                Some(known) if known.version >= version => {}
+                Some(known) => {
+                    known.version = version;
+                    known.tag = release.tag_name.clone();
+                }
+                None => newest.push(Latest {
+                    mod_name: name.to_string(),
+                    version,
+                    tag: release.tag_name.clone(),
+                }),
+            }
+        }
+    }
+    newest.sort_by(|a, b| a.mod_name.cmp(&b.mod_name));
+    newest
+}
+
+/// GitHub repositories with the topic, most starred first.
+pub fn search_topic(topic: &str) -> Result<Vec<Repository>> {
+    #[derive(Deserialize)]
+    struct Results {
+        items: Vec<Repository>,
+    }
+    let url = format!(
+        "https://api.github.com/search/repositories?q=topic:{topic}&sort=stars&per_page={SEARCH_RESULTS}"
+    );
+    let results: Results = serde_json::from_str(&read_text(&url)?)
+        .with_context(|| format!("unexpected answer from {url}"))?;
+    Ok(results.items)
+}
+
 /// Downloads the zip whose name starts with prefix from the release tagged tag.
 pub fn fetch_tagged(owner: &str, repo: &str, tag: &str, prefix: &str) -> Result<Fetched> {
     let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
@@ -204,8 +307,15 @@ fn choose<'a>(releases: &'a [Release], wanted: &GitHubMod) -> Result<(&'a Releas
 }
 
 fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>> {
-    ureq::get(url)
-        .header("User-Agent", USER_AGENT)
+    let mut request = ureq::get(url).header("User-Agent", USER_AGENT);
+    let token = TOKEN
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone();
+    if let Some(token) = token.filter(|_| url.starts_with("https://api.github.com/")) {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    request
         .call()
         .with_context(|| format!("could not download {url}"))
 }
@@ -363,6 +473,31 @@ mod tests {
             "{error}"
         );
         assert_eq!(chosen(&several, Some("SGMod"), None), "v1 SGMod-0.1.0.zip");
+    }
+
+    #[test]
+    fn lists_each_mods_newest_regular_version() {
+        let mut beta = release("beta", &["Solo-9.0.0.zip"]);
+        beta.prerelease = true;
+        let releases = [
+            beta,
+            release("Solo-v1.1.0", &["Solo-1.1.0.zip"]),
+            release(
+                "bundle",
+                &["Solo-1.0.0.zip", "Other-0.2.0.zip", "sgmod.exe"],
+            ),
+        ];
+        let listed: Vec<String> = newest_per_mod(&releases)
+            .into_iter()
+            .map(|latest| format!("{} {} {}", latest.mod_name, latest.version, latest.tag))
+            .collect();
+        assert_eq!(listed, ["Other 0.2.0 bundle", "Solo 1.1.0 Solo-v1.1.0"]);
+    }
+
+    #[test]
+    fn names_a_mod_as_source_text() {
+        assert_eq!(wanted(Some("Solo"), None).to_source(), "you/mods:Solo");
+        assert_eq!(wanted(None, None).to_source(), "you/mods");
     }
 
     #[test]

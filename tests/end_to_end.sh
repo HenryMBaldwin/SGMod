@@ -4,7 +4,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 lua="${LUA:-lua}"
-sgmod="${SGMOD:-$repo/tool/target/release/sgmod}"
+sgmod="${SGMOD:-$repo/target/release/sgmod}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 

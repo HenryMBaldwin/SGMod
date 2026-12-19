@@ -16,6 +16,25 @@ You need Serpent's Gaze build 1.0.16307 and a build of
 [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) newer than its v4.0.0 release,
 which lacks a fix SGMod relies on to add items.
 
+### With the mod manager
+
+Download `sgmod-manager.exe` on Windows or `sgmod-manager` on Linux from the
+[releases page](https://github.com/HenryMBaldwin/sgmod/releases) and open it. It
+finds the game in your Steam libraries and offers to install UE4SS and SGMod.
+
+- **Installed** lists your mods in load order. Drag a mod, or use its arrows, to
+  change the order, and untick it to switch it off. A mod can't be moved above a
+  mod it depends on. Install a mod by typing its GitHub repository, from a zip
+  you downloaded, or by dropping a zip on the window.
+- **Browse** searches GitHub for repositories with the topic
+  `serpents-gaze-mod` and lists the mods in each.
+- **Settings** sets the game folder if the manager can't find it, and an
+  optional GitHub token.
+
+On Linux, Steam also needs the launch option in step 3 below.
+
+### With the command line
+
 1. Download the `sgmod` tool from the
    [releases page](https://github.com/HenryMBaldwin/sgmod/releases): `sgmod.exe`
    on Windows, `sgmod` on Linux.
@@ -49,14 +68,17 @@ which lacks a fix SGMod relies on to add items.
    sgmod install SomeMod-1.0.0.zip
    ```
 
-`sgmod list` shows what's installed, `sgmod remove SomeMod` removes a mod, and
-running `sgmod setup` or `sgmod install` again upgrades. A mod keeps your
+`sgmod list` shows what's installed, `sgmod remove SomeMod` removes a mod,
+`sgmod update` upgrades every mod installed from GitHub, and running
+`sgmod setup` again upgrades SGMod. A mod keeps your
 settings when it upgrades. `sgmod` looks for the game in your Steam libraries;
 if it can't find it, add `--game <folder>` with the folder that contains
 `NinjaGarden`. To open that folder, right-click the game in Steam and choose
 **Manage > Browse local files**.
 
 UE4SS's default settings already enable everything SGMod needs.
+
+### By hand
 
 To install without the tool, extract `SGMod-<version>.zip` from the releases
 page into the game's folder. For each mod, copy the `mod` folder inside its zip
@@ -97,7 +119,7 @@ game data after a game update. You need it only to change SGMod itself.
 Working on it needs [just](https://github.com/casey/just), bash, rsync, Python
 3.11, Rust, Lua 5.4 (the tests run it through nix-shell), lua-language-server,
 and stylua, prettier and markdownlint for formatting. The `sgmod` tool's source
-is in `tool`.
+is in `tool` and the manager's in `manager`.
 
 | Command                 | What it does                                                        |
 | ----------------------- | ------------------------------------------------------------------- |

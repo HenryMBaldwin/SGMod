@@ -14,6 +14,13 @@ pub const SGMOD_SOURCE: &str = "HenryMBaldwin/sgmod:SGMod";
 pub const UE4SS_RELEASE_PAGE: &str =
     "https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest";
 const SGMOD_NAME: &str = "SGMod";
+/// What players are told before UE4SS's experimental build is installed for them.
+pub const UE4SS_WARNING: &str = "SGMod needs a UE4SS build newer than v4.0.0. sgmod can install UE4SS's current \
+experimental build from https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest. Experimental builds \
+change with every UE4SS commit and may not have been tested with SGMod.";
+/// What Linux players must do once so Steam loads UE4SS through Proton.
+pub const PROTON_LAUNCH_OPTION: &str = "On Linux, Steam must load UE4SS through Proton: in Steam, right-click the \
+game, choose Properties, and set its launch options to: WINEDLLOVERRIDES=\"dwmapi=n,b\" %command%";
 
 /// What installing SGMod did.
 #[derive(Debug)]
@@ -30,6 +37,25 @@ pub struct ModInstalled {
     pub from: String,
     /// The mod that needed it, when it was installed as a dependency.
     pub needed_by: Option<String>,
+    /// Where it came from on GitHub, as owner/repo:ModName, which later updates use.
+    pub source: Option<String>,
+}
+
+/// A mod with a newer release than the installed one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Update {
+    pub name: String,
+    pub installed: String,
+    pub latest: String,
+    pub source: String,
+}
+
+/// The result of checking installed mods for updates.
+#[derive(Debug, Default)]
+pub struct UpdateCheck {
+    pub updates: Vec<Update>,
+    /// Mods whose source could not be checked, with the reason.
+    pub failed: Vec<(String, String)>,
 }
 
 /// A dependency that could not be installed.
@@ -66,6 +92,49 @@ pub struct InstallOutcome {
     pub unresolved: Vec<Unresolved>,
 }
 
+impl InstallOutcome {
+    /// One line per thing that happened; problems start with "warning:" or "error:".
+    pub fn summary(&self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for done in &self.installed {
+            let installed = &done.installed;
+            let reason = done
+                .needed_by
+                .as_ref()
+                .map(|needed_by| format!(", needed by {needed_by}"))
+                .unwrap_or_default();
+            lines.push(match &installed.previous {
+                Some(previous) => format!(
+                    "upgraded {} {previous} to {} from {}{reason}",
+                    installed.name, installed.version, done.from
+                ),
+                None => format!(
+                    "installed {} {} from {}{reason}",
+                    installed.name, installed.version, done.from
+                ),
+            });
+            match &installed.tags {
+                Ok(Some(declared)) if declared.added > 0 => lines.push(format!(
+                    "wrote {} new item tags for {}",
+                    declared.added, installed.name
+                )),
+                Ok(_) => {}
+                Err(error) => lines.push(format!(
+                    "error: could not write the item tags for {}: {error:#}",
+                    installed.name
+                )),
+            }
+        }
+        for missing in &self.unresolved {
+            lines.push(format!(
+                "warning: {} needs {}, which is not installed: {}",
+                missing.needed_by, missing.dependency, missing.reason
+            ));
+        }
+        lines
+    }
+}
+
 /// Installs UE4SS's current experimental build next to the game's executable; returns where it came from.
 pub fn install_ue4ss(game: &Game) -> Result<String> {
     let fetched = fetch::fetch_tagged("UE4SS-RE", "RE-UE4SS", "experimental-latest", "UE4SS_")?;
@@ -91,18 +160,72 @@ pub fn setup_library(game: &Game, source: &str) -> Result<LibraryInstalled> {
     })
 }
 
+/// Records where an installed mod came from, by its own name, and returns the source text.
+fn record_source(game: &Game, name: &str, github: &GitHubMod) -> Result<String> {
+    let source = GitHubMod {
+        mod_name: Some(name.to_string()),
+        version: None,
+        ..github.clone()
+    }
+    .to_source();
+    install::write_source(game, name, &source)?;
+    Ok(source)
+}
+
+/// Checks every mod installed from GitHub for a newer release.
+pub fn check_updates(game: &Game) -> Result<UpdateCheck> {
+    let mut check = UpdateCheck::default();
+    for info in install::list(game)? {
+        let Some(source) = info.source else {
+            continue;
+        };
+        let latest = match Source::parse(&source) {
+            Ok(Source::GitHub(github)) => fetch::latest(&github),
+            Ok(_) => continue,
+            Err(error) => Err(error),
+        };
+        match latest {
+            Ok(latest) => {
+                let newer = semver::Version::parse(&info.version)
+                    .map_or(true, |installed| latest.version > installed);
+                if newer {
+                    check.updates.push(Update {
+                        name: info.name,
+                        installed: info.version,
+                        latest: latest.version.to_string(),
+                        source,
+                    });
+                }
+            }
+            Err(error) => check.failed.push((info.name, format!("{error:#}"))),
+        }
+    }
+    Ok(check)
+}
+
+/// Installs the newest release of an update, with any dependencies it now needs.
+pub fn apply_update(game: &Game, update: &Update) -> Result<InstallOutcome> {
+    install_with_dependencies(game, &update.source)
+}
+
 /// Installs a mod, then the dependencies it is missing when it came from GitHub: each is looked for in the same
 /// repository first, then at github.com/<Owner>/<Name>.
 pub fn install_with_dependencies(game: &Game, source: &str) -> Result<InstallOutcome> {
     let mut outcome = InstallOutcome::default();
-    let fetched = fetch::fetch(&Source::parse(source)?)?;
+    let parsed = Source::parse(source)?;
+    let fetched = fetch::fetch(&parsed)?;
     let installed = install::install_mod(&fetched.bytes, game)?;
+    let recorded = match &parsed {
+        Source::GitHub(github) => Some(record_source(game, &installed.name, github)?),
+        _ => None,
+    };
     let mut seen: BTreeSet<String> = BTreeSet::from([installed.name.clone()]);
     let mut pending = missing_of(&installed, &fetched.repository);
     outcome.installed.push(ModInstalled {
         installed,
         from: fetched.from,
         needed_by: None,
+        source: recorded,
     });
 
     while let Some(Pending {
@@ -150,15 +273,21 @@ pub fn install_with_dependencies(game: &Game, source: &str) -> Result<InstallOut
                 mod_name: Some(name.to_string()),
                 version: None,
             });
-            match fetch::fetch(&candidate)
-                .and_then(|fetched| Ok((install::install_mod(&fetched.bytes, game)?, fetched)))
-            {
-                Ok((installed, fetched)) => {
+            let Source::GitHub(github) = &candidate else {
+                unreachable!("candidates are GitHub sources");
+            };
+            match fetch::fetch(&candidate).and_then(|fetched| {
+                let installed = install::install_mod(&fetched.bytes, game)?;
+                let recorded = record_source(game, &installed.name, github)?;
+                Ok((installed, fetched, recorded))
+            }) {
+                Ok((installed, fetched, recorded)) => {
                     pending.extend(missing_of(&installed, &fetched.repository));
                     outcome.installed.push(ModInstalled {
                         installed,
                         from: fetched.from,
                         needed_by: Some(needed_by.clone()),
+                        source: Some(recorded),
                     });
                     done = true;
                     break;

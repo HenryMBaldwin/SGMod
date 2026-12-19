@@ -69,27 +69,27 @@ gen-paths *dump:
 
 # Install SGMod and two mods into a mock game with the sgmod tool and run the installed loader
 test-end-to-end:
-    cargo build --manifest-path tool/Cargo.toml --release --quiet
+    cargo build -p sgmod --release --quiet
     nix-shell -p lua5_4 --run 'tests/end_to_end.sh'
 
 # Run the sgmod tool's tests
 test-tool:
-    cargo test --manifest-path tool/Cargo.toml --quiet
+    cargo test --workspace --quiet
 
 # Build release zips of the library and the examples into dist/
 package:
     python3 tools/package.py
-    cargo build --manifest-path tool/Cargo.toml --release --quiet
-    for example in examples/*/; do (cd "$example" && ../../tool/target/release/sgmod package) && cp "$example"dist/*.zip dist/; done
+    cargo build -p sgmod --release --quiet
+    for example in examples/*/; do (cd "$example" && ../../target/release/sgmod package) && cp "$example"dist/*.zip dist/; done
 
 # Format Lua and Markdown
 fmt:
     {{ mason }}/stylua shared tests mods examples compat tool/template
-    cargo fmt --manifest-path tool/Cargo.toml
+    cargo fmt --all
     {{ mason }}/prettier --prose-wrap always --ignore-path .prettierignore --write plan.md
     {{ mason }}/markdownlint --fix plan.md
 
 # Check types and docs with lua-language-server
 check:
     {{ mason }}/lua-language-server --check="$PWD" --checklevel=Hint --logpath="${TMPDIR:-/tmp}/sgmod-luals"
-    cargo clippy --manifest-path tool/Cargo.toml --all-targets --quiet -- -D warnings
+    cargo clippy --workspace --all-targets --quiet -- -D warnings

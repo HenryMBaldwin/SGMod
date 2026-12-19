@@ -7,6 +7,7 @@ pub mod game;
 pub mod install;
 pub mod manifest;
 pub mod new;
+pub mod order;
 pub mod package;
 pub mod project;
 pub mod tags;

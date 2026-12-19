@@ -52,16 +52,25 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: Test
-        run: cargo test --manifest-path tool/Cargo.toml
+        run: cargo test --workspace
       - name: Lint and check formatting
         run: |
-          cargo clippy --manifest-path tool/Cargo.toml --all-targets -- -D warnings
-          cargo fmt --manifest-path tool/Cargo.toml --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo fmt --all --check
       - name: Package tests
         run: python3 tests/test_package.py
       - name: End-to-end test
         run: |
           sudo apt-get update
           sudo apt-get install -y lua5.4
-          cargo build --manifest-path tool/Cargo.toml --release --locked
+          cargo build -p sgmod --release --locked
           LUA=lua5.4 tests/end_to_end.sh
+
+  windows:
+    name: Windows build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the tool and the manager
+        run: cargo build -p sgmod -p sgmod-manager --locked

@@ -69,6 +69,15 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
+    /// Update the mods installed from GitHub to their newest releases
+    Update {
+        /// Only list the updates
+        #[arg(long)]
+        check: bool,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
     /// List the installed mods
     List {
         /// The folder that contains NinjaGarden (default: the Steam install)
@@ -100,23 +109,29 @@ fn ensure_ue4ss(game: &Game, yes: bool) -> Result<()> {
         return Ok(());
     }
     println!(
-        "warning: UE4SS is not installed in {}.\n\
-         SGMod needs a UE4SS build newer than v4.0.0. sgmod can install UE4SS's current experimental build\n\
-         from {UE4SS_RELEASE_PAGE}.\n\
-         Experimental builds change with every UE4SS commit and may not have been tested with SGMod.",
-        game.binaries_dir().display()
+        "warning: UE4SS is not installed in {}.\n{}",
+        game.binaries_dir().display(),
+        actions::UE4SS_WARNING
     );
     if !yes && !confirm("Install UE4SS now?")? {
         bail!("SGMod needs UE4SS; install it from {UE4SS_RELEASE_PAGE} and run sgmod setup again");
     }
     println!("installed UE4SS from {}", actions::install_ue4ss(game)?);
     if cfg!(target_os = "linux") {
-        println!(
-            "On Linux, Steam must load UE4SS through Proton: in Steam, right-click the game, choose Properties,\n\
-             and set its launch options to: WINEDLLOVERRIDES=\"dwmapi=n,b\" %command%"
-        );
+        println!("{}", actions::PROTON_LAUNCH_OPTION);
     }
     Ok(())
+}
+
+/// Prints what installing a mod and its dependencies did, errors to standard error.
+fn print_outcome(outcome: actions::InstallOutcome) {
+    for line in outcome.summary() {
+        if line.starts_with("error:") {
+            eprintln!("{line}");
+        } else {
+            println!("{line}");
+        }
+    }
 }
 
 /// Declares the project's item tags and says so when the game needs a restart to read new ones.
@@ -204,42 +219,25 @@ fn main() -> Result<()> {
             if install::library_version(&game).is_none() {
                 println!("warning: SGMod is not installed; run sgmod setup");
             }
-            let outcome = actions::install_with_dependencies(&game, &source)?;
-            for done in outcome.installed {
-                let installed = done.installed;
-                let reason = done
-                    .needed_by
-                    .map(|needed_by| format!(", needed by {needed_by}"))
-                    .unwrap_or_default();
-                match &installed.previous {
-                    Some(previous) => println!(
-                        "upgraded {} {previous} to {} from {}{reason}",
-                        installed.name, installed.version, done.from
-                    ),
-                    None => println!(
-                        "installed {} {} from {}{reason}",
-                        installed.name, installed.version, done.from
-                    ),
-                }
-                match installed.tags {
-                    Ok(Some(declared)) if declared.added > 0 => {
-                        println!(
-                            "wrote {} new item tags for {}",
-                            declared.added, installed.name
-                        )
-                    }
-                    Ok(_) => {}
-                    Err(error) => eprintln!(
-                        "error: could not write the item tags for {}: {error:#}",
-                        installed.name
-                    ),
-                }
+            print_outcome(actions::install_with_dependencies(&game, &source)?);
+        }
+        Command::Update { check, game } => {
+            let game = Game::locate(game.as_deref())?;
+            let found = actions::check_updates(&game)?;
+            for (name, error) in &found.failed {
+                eprintln!("warning: could not check {name}: {error}");
             }
-            for missing in outcome.unresolved {
-                println!(
-                    "warning: {} needs {}, which is not installed: {}",
-                    missing.needed_by, missing.dependency, missing.reason
-                );
+            if found.updates.is_empty() && found.failed.is_empty() {
+                println!("every mod installed from GitHub is up to date");
+            } else if found.updates.is_empty() {
+                println!("no updates found for the mods that could be checked");
+            }
+            for update in &found.updates {
+                if check {
+                    println!("{} {} -> {}", update.name, update.installed, update.latest);
+                } else {
+                    print_outcome(actions::apply_update(&game, update)?);
+                }
             }
         }
         Command::List { game } => {
@@ -250,7 +248,11 @@ fn main() -> Result<()> {
             }
             for info in install::list(&game)? {
                 let state = if info.enabled { "" } else { " (off)" };
-                println!("{} {}{state}", info.name, info.version);
+                let source = info
+                    .source
+                    .map(|source| format!(" from {source}"))
+                    .unwrap_or_default();
+                println!("{} {}{state}{source}", info.name, info.version);
             }
         }
         Command::Remove { name, game } => {

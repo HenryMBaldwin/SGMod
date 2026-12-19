@@ -13,6 +13,8 @@ use crate::tags::{self, Declared};
 
 const MOD_DIR: &str = "mod";
 const MANIFEST_FILE: &str = "manifest.json";
+/// File in a mod's folder naming the GitHub source it was installed from, for updates.
+const SOURCE_FILE: &str = ".sgmod-source";
 const LIBRARY_DIR: &str = "shared/sgmod";
 const LOADER_DIR: &str = "SGModLoader";
 const LIBRARY_ENTRY: &str = "NinjaGarden/Binaries/Win64/ue4ss/Mods/shared/sgmod/sgmod.lua";
@@ -31,11 +33,15 @@ pub struct Installed {
 }
 
 /// An installed mod.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ModInfo {
     pub name: String,
     pub version: String,
     pub enabled: bool,
+    /// Names of the mods it depends on.
+    pub dependencies: Vec<String>,
+    /// Where it was installed from on GitHub, as owner/repo:ModName.
+    pub source: Option<String>,
 }
 
 /// Installs a package built by sgmod package into Mods/<name>, keeping the player's config and saved state.
@@ -156,14 +162,31 @@ pub fn list(game: &Game) -> Result<Vec<ModInfo>> {
             .into_owned();
         let enabled = path.join("enabled.txt").is_file()
             || switched.iter().any(|(name, on)| *name == folder && *on);
+        let source = std::fs::read_to_string(path.join(SOURCE_FILE))
+            .ok()
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty());
         mods.push(ModInfo {
+            dependencies: manifest
+                .dependencies
+                .iter()
+                .map(|dependency| dependency_name(dependency).to_string())
+                .collect(),
             name: manifest.name,
             version: manifest.version_number,
             enabled,
+            source,
         });
     }
     mods.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(mods)
+}
+
+/// Records the GitHub source a mod was installed from.
+pub fn write_source(game: &Game, name: &str, source: &str) -> Result<()> {
+    let path = game.mods_dir().join(name).join(SOURCE_FILE);
+    std::fs::write(&path, format!("{source}\n"))
+        .with_context(|| format!("could not write {}", path.display()))
 }
 
 /// Deletes an installed mod's folder and its gameplay tag file.
@@ -248,7 +271,7 @@ fn is_installed(game: &Game, name: &str) -> bool {
 }
 
 /// mods.txt's entries as UE4SS reads them: name and whether it's switched on.
-fn mods_txt(mods_dir: &Path) -> Vec<(String, bool)> {
+pub(crate) fn mods_txt(mods_dir: &Path) -> Vec<(String, bool)> {
     let text = std::fs::read_to_string(mods_dir.join("mods.txt")).unwrap_or_default();
     text.lines()
         .filter(|line| !line.contains(';') && line.len() > 4)

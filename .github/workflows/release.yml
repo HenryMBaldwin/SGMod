@@ -21,19 +21,21 @@ jobs:
         include:
           - name: Linux
             os: ubuntu-24.04
-            binary: sgmod
+            suffix: ""
           - name: Windows
             os: windows-2022
-            binary: sgmod.exe
+            suffix: .exe
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build
-        run: cargo build --manifest-path tool/Cargo.toml --release --locked
+      - name: Build the tool and the manager
+        run: cargo build -p sgmod -p sgmod-manager --release --locked
       - uses: actions/upload-artifact@v4
         with:
           name: tool-${{ matrix.name }}
-          path: tool/target/release/${{ matrix.binary }}
+          path: |
+            target/release/sgmod${{ matrix.suffix }}
+            target/release/sgmod-manager${{ matrix.suffix }}
 
   packages:
     name: SGMod and example packages
@@ -50,9 +52,9 @@ jobs:
         run: |
           mkdir -p dist
           python3 tools/package.py --out dist
-          cargo build --manifest-path tool/Cargo.toml --release --locked
+          cargo build -p sgmod --release --locked
           for example in examples/*/; do
-            (cd "$example" && ../../tool/target/release/sgmod package)
+            (cd "$example" && ../../target/release/sgmod package)
             cp "$example"dist/*.zip dist/
           done
       - uses: actions/upload-artifact@v4
@@ -73,4 +75,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "SGMod $GITHUB_REF_NAME" --generate-notes \
-            artifacts/packages/*.zip artifacts/tool-Linux/sgmod artifacts/tool-Windows/sgmod.exe
+            artifacts/packages/*.zip artifacts/tool-Linux/sgmod artifacts/tool-Linux/sgmod-manager \
+            artifacts/tool-Windows/sgmod.exe artifacts/tool-Windows/sgmod-manager.exe

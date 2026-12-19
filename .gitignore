@@ -8,6 +8,6 @@ mods/SGTypes/capture/*
 mods/SGCheckRegistration/capture/*
 !mods/SGCheckRegistration/capture/.keep
 /dist/
-/tool/target/
+/target/
 /examples/*/dist/
 /examples/*/.luarc.json
