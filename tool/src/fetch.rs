@@ -71,8 +71,8 @@ struct Asset {
     browser_download_url: String,
 }
 
-/// Reads or downloads the package; for a GitHub release, the zip whose name starts with asset_prefix, or the
-/// repository's name, when it has several.
+/// Reads or downloads the package; for a GitHub release with several zips, the one whose name starts with
+/// asset_prefix, or with the repository's name and a hyphen.
 pub fn fetch(source: &Source, asset_prefix: Option<&str>) -> Result<Fetched> {
     match source {
         Source::File(path) => Ok(Fetched {
@@ -90,7 +90,8 @@ pub fn fetch(source: &Source, asset_prefix: Option<&str>) -> Result<Fetched> {
             version,
         } => {
             let release = github_release(owner, repo, version.as_deref())?;
-            let asset = pick_asset(&release.assets, asset_prefix.unwrap_or(repo))
+            let prefix = asset_prefix.map_or_else(|| format!("{repo}-"), str::to_string);
+            let asset = pick_asset(&release.assets, &prefix)
                 .with_context(|| format!("{owner}/{repo} release {}", release.tag_name))?;
             Ok(Fetched {
                 bytes: download(&asset.browser_download_url)?,
@@ -149,7 +150,7 @@ fn pick_asset<'a>(assets: &'a [Asset], prefix: &str) -> Result<&'a Asset> {
     if let [only] = zips.as_slice() {
         return Ok(only);
     }
-    let prefix = format!("{}-", prefix.to_lowercase());
+    let prefix = prefix.to_lowercase();
     let matching: Vec<&Asset> = zips
         .iter()
         .copied()
@@ -210,10 +211,10 @@ mod tests {
         assert_eq!(pick_asset(&single, "x").unwrap().name, "Mod-1.0.0.zip");
         let several = [asset("SGMod-0.1.0.zip"), asset("SGNewSeed-0.1.0.zip")];
         assert_eq!(
-            pick_asset(&several, "sgmod").unwrap().name,
+            pick_asset(&several, "sgmod-").unwrap().name,
             "SGMod-0.1.0.zip"
         );
-        let error = pick_asset(&several, "Other").unwrap_err().to_string();
+        let error = pick_asset(&several, "Other-").unwrap_err().to_string();
         assert!(error.contains("SGNewSeed-0.1.0.zip"), "{error}");
         assert!(pick_asset(&[asset("a.txt")], "a").is_err());
     }

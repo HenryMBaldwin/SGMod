@@ -111,6 +111,22 @@ pub fn install_library(bytes: &[u8], game: &Game) -> Result<String> {
     library_version(game).context("the release has no version in sgmod.lua")
 }
 
+/// Installs a UE4SS release zip next to the game's executable.
+pub fn install_ue4ss(bytes: &[u8], game: &Game) -> Result<()> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).context("not a zip file")?;
+    for required in ["dwmapi.dll", "ue4ss/UE4SS.dll"] {
+        if archive.by_name(required).is_err() {
+            bail!("not a UE4SS release: it has no {required}");
+        }
+    }
+    extract(&mut archive, &game.binaries_dir(), |path| {
+        Some(path.to_path_buf())
+    })?;
+    std::fs::create_dir_all(game.mods_dir())
+        .with_context(|| format!("could not create {}", game.mods_dir().display()))?;
+    Ok(())
+}
+
 /// The installed SGMod's version, or None when SGMod isn't installed.
 pub fn library_version(game: &Game) -> Option<String> {
     let text = std::fs::read_to_string(game.mods_dir().join(LIBRARY_DIR).join("sgmod.lua")).ok()?;
@@ -396,6 +412,31 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("not an SGMod release"), "{error}");
+    }
+
+    #[test]
+    fn installs_ue4ss_next_to_the_game() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("NinjaGarden/Binaries/Win64")).unwrap();
+        let game = Game::locate_without_ue4ss(Some(folder.path())).unwrap();
+        assert!(!game.has_ue4ss());
+        let mut bytes = Vec::new();
+        {
+            let mut archive = zip::ZipWriter::new(Cursor::new(&mut bytes));
+            let options = zip::write::SimpleFileOptions::default();
+            for name in ["dwmapi.dll", "ue4ss/UE4SS.dll", "ue4ss/Mods/mods.txt"] {
+                archive.start_file(name, options).unwrap();
+            }
+            archive.finish().unwrap();
+        }
+        install_ue4ss(&bytes, &game).unwrap();
+        assert!(game.has_ue4ss());
+        assert!(game.binaries_dir().join("dwmapi.dll").is_file());
+        assert!(Game::locate(Some(folder.path())).is_ok());
+        let error = install_ue4ss(&packaged("Speedy", "1.0.0", &[], false), &game)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not a UE4SS release"), "{error}");
     }
 
     #[test]

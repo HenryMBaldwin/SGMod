@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 
+const BINARIES: &str = "NinjaGarden/Binaries/Win64";
 const UE4SS: &str = "NinjaGarden/Binaries/Win64/ue4ss";
 
 /// A Serpent's Gaze install with UE4SS.
@@ -13,7 +14,35 @@ pub struct Game {
 }
 
 impl Game {
-    /// The game at the given folder, or at the default Steam location when none is given.
+    /// The game at the given folder, or in a Steam library when none is given, whether or not UE4SS is installed.
+    pub fn locate_without_ue4ss(given: Option<&Path>) -> Result<Self> {
+        let candidates: Vec<PathBuf> = match given {
+            Some(path) => vec![path.to_path_buf()],
+            None => default_locations(),
+        };
+        for root in candidates {
+            if root.join(BINARIES).is_dir() {
+                return Ok(Game { root });
+            }
+        }
+        match given {
+            Some(path) => bail!("no {BINARIES} folder under {}", path.display()),
+            None => bail!(
+                "could not find Serpent's Gaze; pass --game <folder> or set SG_GAME_DIR to the folder that contains NinjaGarden"
+            ),
+        }
+    }
+
+    /// The folder UE4SS installs into, next to the game's executable.
+    pub fn binaries_dir(&self) -> PathBuf {
+        self.root.join(BINARIES)
+    }
+
+    pub fn has_ue4ss(&self) -> bool {
+        self.mods_dir().is_dir()
+    }
+
+    /// The game at the given folder, or in a Steam library when none is given; it must have UE4SS.
     pub fn locate(given: Option<&Path>) -> Result<Self> {
         let candidates: Vec<PathBuf> = match given {
             Some(path) => vec![path.to_path_buf()],
@@ -27,11 +56,11 @@ impl Game {
         }
         match given {
             Some(path) => bail!(
-                "no UE4SS Mods folder under {}; is UE4SS installed there?",
+                "no UE4SS Mods folder under {}; run sgmod setup to install UE4SS and SGMod",
                 path.display()
             ),
             None => bail!(
-                "could not find Serpent's Gaze with UE4SS; pass --game <folder> or set SG_GAME_DIR to the folder that contains NinjaGarden"
+                "could not find Serpent's Gaze with UE4SS; run sgmod setup, or pass --game <folder> or set SG_GAME_DIR to the folder that contains NinjaGarden"
             ),
         }
     }
@@ -101,7 +130,7 @@ mod tests {
     fn a_folder_without_ue4ss_is_refused_with_a_hint() {
         let folder = tempfile::tempdir().unwrap();
         let error = Game::locate(Some(folder.path())).unwrap_err().to_string();
-        assert!(error.contains("is UE4SS installed there"), "{error}");
+        assert!(error.contains("run sgmod setup"), "{error}");
     }
 
     #[test]

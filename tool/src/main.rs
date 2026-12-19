@@ -12,7 +12,9 @@ mod tags;
 
 use std::path::PathBuf;
 
-use anyhow::Result;
+use std::io::Write;
+
+use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 
 use crate::fetch::Source;
@@ -53,11 +55,14 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Install or upgrade SGMod in the game
+    /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
         /// A release zip, a link to one, or a GitHub repository
         #[arg(default_value = SGMOD_REPOSITORY)]
         source: String,
+        /// Install UE4SS without asking if it is missing
+        #[arg(short, long)]
+        yes: bool,
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
@@ -87,6 +92,45 @@ enum Command {
 }
 
 const SGMOD_REPOSITORY: &str = "HenryMBaldwin/sgmod";
+const UE4SS_SOURCE: &str = "UE4SS-RE/RE-UE4SS@experimental-latest";
+const UE4SS_RELEASE_PAGE: &str =
+    "https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest";
+
+/// Asks a yes or no question on the terminal; anything but y or yes is no.
+fn confirm(question: &str) -> Result<bool> {
+    print!("{question} [y/N] ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
+}
+
+/// Offers to install UE4SS's current experimental build into a game without UE4SS, and stops if the answer is no.
+fn ensure_ue4ss(game: &Game, yes: bool) -> Result<()> {
+    if game.has_ue4ss() {
+        return Ok(());
+    }
+    println!(
+        "warning: UE4SS is not installed in {}.\n\
+         SGMod needs a UE4SS build newer than v4.0.0. sgmod can install UE4SS's current experimental build\n\
+         from {UE4SS_RELEASE_PAGE}.\n\
+         Experimental builds change with every UE4SS commit and may not have been tested with SGMod.",
+        game.binaries_dir().display()
+    );
+    if !yes && !confirm("Install UE4SS now?")? {
+        bail!("SGMod needs UE4SS; install it from {UE4SS_RELEASE_PAGE} and run sgmod setup again");
+    }
+    let fetched = fetch::fetch(&Source::parse(UE4SS_SOURCE)?, Some("UE4SS_"))?;
+    install::install_ue4ss(&fetched.bytes, game)?;
+    println!("installed UE4SS from {}", fetched.from);
+    if cfg!(target_os = "linux") {
+        println!(
+            "On Linux, Steam must load UE4SS through Proton: in Steam, right-click the game, choose Properties,\n\
+             and set its launch options to: WINEDLLOVERRIDES=\"dwmapi=n,b\" %command%"
+        );
+    }
+    Ok(())
+}
 
 /// Declares the project's item tags and says so when the game needs a restart to read new ones.
 fn declare_tags(project: &Project, game: &Game) {
@@ -152,10 +196,11 @@ fn main() -> Result<()> {
                 None => println!("no content.json in {}", project.root.display()),
             }
         }
-        Command::Setup { source, game } => {
-            let game = Game::locate(game.as_deref())?;
+        Command::Setup { source, yes, game } => {
+            let game = Game::locate_without_ue4ss(game.as_deref())?;
+            ensure_ue4ss(&game, yes)?;
             let previous = install::library_version(&game);
-            let fetched = fetch::fetch(&Source::parse(&source)?, Some("SGMod"))?;
+            let fetched = fetch::fetch(&Source::parse(&source)?, Some("SGMod-"))?;
             let version = install::install_library(&fetched.bytes, &game)?;
             match previous {
                 Some(previous) if previous != version => {

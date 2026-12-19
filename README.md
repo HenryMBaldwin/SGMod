@@ -12,17 +12,14 @@ it.
 
 ## Installing
 
-You need Serpent's Gaze build 1.0.16307 and a build of UE4SS newer than its
-v4.0.0 release, which lacks a fix SGMod relies on to add items. Download
-`UE4SS_v4.0.0-<number>-<commit>.zip` from UE4SS's
-[experimental-latest release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest).
+You need Serpent's Gaze build 1.0.16307 and a build of
+[UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) newer than its v4.0.0 release,
+which lacks a fix SGMod relies on to add items.
 
-1. Install that UE4SS build into the game by following UE4SS's
-   [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
-2. Download the `sgmod` tool from the
+1. Download the `sgmod` tool from the
    [releases page](https://github.com/HenryMBaldwin/sgmod/releases): `sgmod.exe`
    on Windows, `sgmod` on Linux.
-3. In a terminal in the folder you downloaded it to, install SGMod into the
+2. In a terminal in the folder you downloaded it to, install SGMod into the
    game:
 
    ```sh
@@ -31,6 +28,16 @@ v4.0.0 release, which lacks a fix SGMod relies on to add items. Download
 
    On Windows, type `.\sgmod.exe` in place of `sgmod`.
 
+   If the game doesn't have UE4SS yet, `setup` offers to install UE4SS's current
+   build from its
+   [experimental-latest release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest).
+   To install UE4SS yourself instead, download
+   `UE4SS_v4.0.0-<number>-<commit>.zip` from that page and follow UE4SS's
+   [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
+
+3. On Linux, Steam runs the game through Proton, which only loads UE4SS with a
+   launch option. Right-click the game in Steam, choose **Properties**, and set
+   **Launch Options** to `WINEDLLOVERRIDES="dwmapi=n,b" %command%`.
 4. Install mods by GitHub repository, by link, or from a zip you downloaded:
 
    ```sh
