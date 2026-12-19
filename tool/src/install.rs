@@ -13,6 +13,8 @@ use crate::project::PAKS_DIR;
 use crate::tags::{self, Declared};
 
 const MOD_DIR: &str = "mod";
+/// Files at the package's root that are copied in beside the mod, for the manager to show.
+const DOCUMENT_FILES: [&str; 2] = ["README.md", "CHANGELOG.md"];
 const MANIFEST_FILE: &str = "manifest.json";
 /// File in a mod's folder naming the GitHub source it was installed from, for updates.
 const SOURCE_FILE: &str = ".sgmod-source";
@@ -47,6 +49,21 @@ pub struct ModInfo {
     pub source: Option<String>,
 }
 
+impl ModInfo {
+    /// The version its GitHub source is pinned to, if any.
+    pub fn pinned(&self) -> Option<String> {
+        match crate::fetch::Source::parse(self.source.as_deref()?) {
+            Ok(crate::fetch::Source::GitHub(github)) => github.version,
+            _ => None,
+        }
+    }
+}
+
+/// The README.md an installed mod ships, if it has one.
+pub fn readme(game: &Game, name: &str) -> Option<String> {
+    std::fs::read_to_string(game.mods_dir().join(name).join("README.md")).ok()
+}
+
 /// Installs a package built by sgmod package into Mods/<name>, keeping the player's config and saved state.
 pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).context("not a zip file")?;
@@ -72,6 +89,13 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
     }
     std::fs::write(staging.join(MANIFEST_FILE), manifest.to_json())?;
     std::fs::write(staging.join("enabled.txt"), "")?;
+    for name in DOCUMENT_FILES {
+        if let Ok(mut file) = archive.by_name(name) {
+            let mut text = Vec::new();
+            file.read_to_end(&mut text)?;
+            std::fs::write(staging.join(name), text)?;
+        }
+    }
 
     let target = mods_dir.join(&manifest.name);
     let previous = Manifest::load(&target.join(MANIFEST_FILE))
@@ -338,6 +362,8 @@ mod tests {
             assert!(target.join(file).is_file(), "{file}");
         }
         assert!(!target.join("icon.png").exists());
+        assert!(readme(&game, "Speedy").is_some_and(|text| text.contains("Speedy")));
+        assert!(readme(&game, "Other").is_none());
     }
 
     #[test]

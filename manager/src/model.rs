@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Result, bail};
 use sgmod::actions::{self, Update};
-use sgmod::fetch::{self, Latest, Repository, Source};
+use sgmod::fetch::{self, Latest, ModRelease, Repository, Source};
 use sgmod::game::Game;
 use sgmod::install::{self, ModInfo};
 use sgmod::order;
@@ -122,6 +122,14 @@ impl Model {
             .any(|info| info.name.eq_ignore_ascii_case(name))
     }
 
+    /// Pins the mod to a version, or with None unpins it.
+    pub fn set_pin(&mut self, name: &str, version: Option<&str>) -> Result<()> {
+        actions::set_pin(self.game()?, name, version)?;
+        self.updates.retain(|update| update.name != name);
+        self.refresh();
+        Ok(())
+    }
+
     pub fn update_for(&self, name: &str) -> Option<&Update> {
         self.updates.iter().find(|update| update.name == name)
     }
@@ -139,6 +147,18 @@ pub enum Job {
     ApplyUpdates(Vec<Update>),
     Search,
     ListMods(String),
+    /// Lists the releases of an installed mod from its GitHub source.
+    Versions {
+        name: String,
+        source: String,
+    },
+    /// Installs one release of an installed mod, pinned to it or not.
+    InstallVersion {
+        name: String,
+        source: String,
+        version: String,
+        pin: bool,
+    },
 }
 
 impl Job {
@@ -153,6 +173,8 @@ impl Job {
             Job::ApplyUpdates(updates) => format!("Updating {} mods", updates.len()),
             Job::Search => "Searching GitHub".to_string(),
             Job::ListMods(repo) => format!("Reading {repo}'s releases"),
+            Job::Versions { name, .. } => format!("Reading {name}'s releases"),
+            Job::InstallVersion { name, version, .. } => format!("Installing {name} {version}"),
         }
     }
 }
@@ -171,6 +193,10 @@ pub enum Done {
     Mods {
         repo: String,
         mods: Vec<Latest>,
+    },
+    Versions {
+        name: String,
+        releases: Vec<ModRelease>,
     },
 }
 
@@ -239,6 +265,40 @@ pub fn run(job: Job, game: &Game) -> Result<Done> {
             Ok(Done::Changed(lines))
         }
         Job::Search => Ok(Done::Search(fetch::search_topic(TOPIC)?)),
+        Job::Versions { name, source } => {
+            let Source::GitHub(github) = Source::parse(&source)? else {
+                bail!("{name} was not installed from GitHub");
+            };
+            Ok(Done::Versions {
+                releases: fetch::versions(&github)?,
+                name,
+            })
+        }
+        Job::InstallVersion {
+            name,
+            source,
+            version,
+            pin,
+        } => {
+            let Source::GitHub(github) = Source::parse(&source)? else {
+                bail!("{name} was not installed from GitHub");
+            };
+            let wanted = fetch::GitHubMod {
+                version: Some(version),
+                ..github
+            };
+            let mut lines =
+                actions::install_with_dependencies(game, &wanted.to_source())?.summary();
+            if !pin {
+                actions::set_pin(game, &name, None)?;
+            } else {
+                lines.push(format!(
+                    "pinned {name} to {}",
+                    wanted.version.unwrap_or_default()
+                ));
+            }
+            Ok(Done::Changed(lines))
+        }
         Job::ListMods(repo) => {
             let Some((owner, name)) = repo.split_once('/') else {
                 bail!("{repo} is not owner/repo");

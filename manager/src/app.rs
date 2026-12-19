@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, channel};
 
 use eframe::egui::{self, Color32, RichText};
 use sgmod::actions;
-use sgmod::fetch::{Latest, Repository};
+use sgmod::fetch::{Latest, ModRelease, Repository};
 
 use crate::model::{Done, Job, Model, TOPIC};
 use crate::settings::Settings;
@@ -14,6 +14,7 @@ use crate::settings::Settings;
 const LOG_LINES: usize = 200;
 const NAME_WIDTH: f32 = 180.0;
 const VERSION_WIDTH: f32 = 60.0;
+const DETAILS_TEXT_HEIGHT: f32 = 180.0;
 const WARNING: Color32 = Color32::from_rgb(230, 170, 60);
 const ERROR: Color32 = Color32::from_rgb(230, 90, 80);
 
@@ -40,6 +41,11 @@ pub struct App {
     confirm_remove: Option<String>,
     search: Option<Vec<Repository>>,
     repo_mods: BTreeMap<String, Vec<Latest>>,
+    /// The installed mod whose details are shown.
+    selected: Option<String>,
+    /// Each mod's releases, once read, and which of them is picked.
+    versions: BTreeMap<String, (Vec<ModRelease>, usize)>,
+    pin_picked: bool,
     game_dir: String,
     token: String,
 }
@@ -69,6 +75,9 @@ impl App {
             confirm_remove: None,
             search: None,
             repo_mods: BTreeMap::new(),
+            selected: None,
+            versions: BTreeMap::new(),
+            pin_picked: true,
             game_dir,
         }
     }
@@ -141,6 +150,12 @@ impl App {
                     self.note(format!("warning: {repo} has no release with a mod zip"));
                 }
                 self.repo_mods.insert(repo, mods);
+            }
+            Ok(Done::Versions { name, releases }) => {
+                if releases.is_empty() {
+                    self.note(format!("warning: no releases of {name} found"));
+                }
+                self.versions.insert(name, (releases, 0));
             }
             Err(error) => self.note(format!("error: {label}: {error:#}")),
         }
@@ -328,9 +343,12 @@ impl App {
         let mut moved: Option<(usize, usize)> = None;
         let mut toggled: Option<(usize, bool)> = None;
         let mut update: Option<actions::Update> = None;
+        let mut selected: Option<Option<String>> = None;
         let count = self.model.mods.len();
         egui::ScrollArea::vertical()
+            .id_salt("installed mods")
             .auto_shrink([false, true])
+            .max_height(ui.available_height() * 0.5)
             .show(ui, |ui| {
                 for (index, info) in self.model.mods.iter().enumerate() {
                     let row = ui.horizontal(|ui| {
@@ -360,8 +378,22 @@ impl App {
                         }
                         let name = RichText::new(&info.name).strong();
                         let name = if info.enabled { name } else { name.weak() };
-                        column(ui, NAME_WIDTH, name);
-                        column(ui, VERSION_WIDTH, RichText::new(&info.version));
+                        let is_selected = self.selected.as_deref() == Some(info.name.as_str());
+                        if ui
+                            .add_sized(
+                                [NAME_WIDTH, ui.spacing().interact_size.y],
+                                egui::Button::selectable(is_selected, name),
+                            )
+                            .on_hover_text("Show its README and versions")
+                            .clicked()
+                        {
+                            selected = Some((!is_selected).then(|| info.name.clone()));
+                        }
+                        let version = match info.pinned() {
+                            Some(_) => format!("{} 📌", info.version),
+                            None => info.version.clone(),
+                        };
+                        column(ui, VERSION_WIDTH, RichText::new(version));
                         if let Some(available) = self.model.update_for(&info.name) {
                             let button =
                                 egui::Button::new(format!("Update to {}", available.latest));
@@ -405,6 +437,156 @@ impl App {
         if let Some(update) = update {
             self.start(ui.ctx(), Job::ApplyUpdates(vec![update]));
         }
+        if let Some(selected) = selected {
+            self.selected = selected;
+        }
+        self.details(ui);
+    }
+
+    /// The selected mod's README, its releases with their notes, and pinning.
+    fn details(&mut self, ui: &mut egui::Ui) {
+        let Some(name) = self.selected.clone() else {
+            return;
+        };
+        let Some(info) = self
+            .model
+            .mods
+            .iter()
+            .find(|info| info.name == name)
+            .cloned()
+        else {
+            self.selected = None;
+            return;
+        };
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.heading(&info.name);
+            ui.label(&info.version);
+            if let Some(source) = &info.source {
+                ui.label(RichText::new(source).weak());
+            }
+        });
+        let source = info.source.clone();
+        if let Some(source) = &source {
+            ui.horizontal(|ui| {
+                match info.pinned() {
+                    Some(version) => {
+                        ui.label(format!("Pinned to {version}, so updates leave it alone."));
+                        if ui
+                            .add_enabled(!self.busy(), egui::Button::new("Unpin"))
+                            .clicked()
+                            && let Err(error) = self.model.set_pin(&name, None)
+                        {
+                            self.note(format!("error: {error:#}"));
+                        }
+                    }
+                    None => {
+                        if ui
+                            .add_enabled(
+                                !self.busy(),
+                                egui::Button::new(format!("Pin to {}", info.version)),
+                            )
+                            .on_hover_text("Updates leave a pinned mod alone")
+                            .clicked()
+                            && let Err(error) = self.model.set_pin(&name, Some(&info.version))
+                        {
+                            self.note(format!("error: {error:#}"));
+                        }
+                    }
+                }
+                if ui
+                    .add_enabled(!self.busy(), egui::Button::new("Show versions"))
+                    .clicked()
+                {
+                    let job = Job::Versions {
+                        name: name.clone(),
+                        source: source.clone(),
+                    };
+                    self.start(ui.ctx(), job);
+                }
+            });
+        }
+        ui.columns(2, |columns| {
+            columns[0].label(RichText::new("README").strong());
+            egui::ScrollArea::vertical()
+                .id_salt("readme")
+                .max_height(DETAILS_TEXT_HEIGHT)
+                .show(&mut columns[0], |ui| {
+                    let text = self
+                        .model
+                        .game()
+                        .ok()
+                        .and_then(|game| sgmod::install::readme(game, &name))
+                        .unwrap_or_else(|| "This mod has no README.".to_string());
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.label(text)
+                    });
+                });
+            let busy = self.running.is_some();
+            let Some((releases, picked)) = self.versions.get_mut(&name) else {
+                return;
+            };
+            let ui = &mut columns[1];
+            if releases.is_empty() {
+                ui.label("No releases found.");
+                return;
+            }
+            let label = |release: &ModRelease| {
+                let kind = if release.prerelease {
+                    " (pre-release)"
+                } else {
+                    ""
+                };
+                format!("{}{kind}", release.version)
+            };
+            *picked = (*picked).min(releases.len() - 1);
+            egui::ComboBox::from_label("Version")
+                .selected_text(label(&releases[*picked]))
+                .show_ui(ui, |ui| {
+                    for (index, release) in releases.iter().enumerate() {
+                        ui.selectable_value(picked, index, label(release));
+                    }
+                });
+            let release = releases[*picked].clone();
+            egui::ScrollArea::vertical()
+                .id_salt("release notes")
+                .max_height(DETAILS_TEXT_HEIGHT)
+                .show(ui, |ui| {
+                    let notes = if release.notes.trim().is_empty() {
+                        "No release notes."
+                    } else {
+                        release.notes.as_str()
+                    };
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        ui.label(notes)
+                    });
+                });
+            let mut install = None;
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut self.pin_picked, "Pin to it");
+                let button = egui::Button::new(format!("Install {}", release.version));
+                if ui.add_enabled(!busy, button).clicked() {
+                    install = Some(release.version.to_string());
+                }
+            });
+            if let (Some(version), Some(source)) = (install, source.clone()) {
+                let unpinned = match sgmod::fetch::Source::parse(&source) {
+                    Ok(sgmod::fetch::Source::GitHub(github)) => sgmod::fetch::GitHubMod {
+                        version: None,
+                        ..github
+                    }
+                    .to_source(),
+                    _ => source,
+                };
+                let job = Job::InstallVersion {
+                    name: name.clone(),
+                    source: unpinned,
+                    version,
+                    pin: self.pin_picked,
+                };
+                self.start(ui.ctx(), job);
+            }
+        });
     }
 
     fn browse_tab(&mut self, ui: &mut egui::Ui) {

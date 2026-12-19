@@ -166,12 +166,37 @@ pub fn setup_library(game: &Game, source: &str) -> Result<LibraryInstalled> {
     })
 }
 
-/// Records where an installed mod came from, by its own name, and returns the source text.
+/// Records where an installed mod came from, by its own name, keeping a named version as a pin.
 fn record_source(game: &Game, name: &str, github: &GitHubMod) -> Result<String> {
     let source = GitHubMod {
         mod_name: Some(name.to_string()),
-        version: None,
+        version: github
+            .version
+            .as_ref()
+            .map(|version| version.trim_start_matches('v').to_string()),
         ..github.clone()
+    }
+    .to_source();
+    install::write_source(game, name, &source)?;
+    Ok(source)
+}
+
+/// Pins an installed GitHub mod to a version, which updates then leave alone, or with None unpins it.
+pub fn set_pin(game: &Game, name: &str, version: Option<&str>) -> Result<String> {
+    let Some(info) = install::list(game)?
+        .into_iter()
+        .find(|info| info.name == name)
+    else {
+        anyhow::bail!("{name} is not installed");
+    };
+    let Some(Ok(Source::GitHub(github))) = info.source.as_deref().map(Source::parse) else {
+        anyhow::bail!(
+            "{name} was not installed from GitHub, so it has no newer releases to pin against"
+        );
+    };
+    let source = GitHubMod {
+        version: version.map(|version| version.trim_start_matches('v').to_string()),
+        ..github
     }
     .to_source();
     install::write_source(game, name, &source)?;
@@ -354,6 +379,28 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn pins_and_unpins_a_mod_installed_from_github() {
+        let (folder, game) = game();
+        let zip = folder.path().join("Solo-1.0.0.zip");
+        std::fs::write(&zip, packaged("Solo", "1.0.0", &[], true)).unwrap();
+        install_with_dependencies(&game, zip.to_str().unwrap()).unwrap();
+        let error = set_pin(&game, "Solo", Some("1.0.0"))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("not installed from GitHub"), "{error}");
+        install::write_source(&game, "Solo", "you/mods:Solo").unwrap();
+        assert_eq!(
+            set_pin(&game, "Solo", Some("v1.0.0")).unwrap(),
+            "you/mods:Solo@1.0.0"
+        );
+        let info = &install::list(&game).unwrap()[0];
+        assert_eq!(info.pinned().as_deref(), Some("1.0.0"));
+        assert_eq!(set_pin(&game, "Solo", None).unwrap(), "you/mods:Solo");
+        assert!(install::list(&game).unwrap()[0].pinned().is_none());
+        assert!(set_pin(&game, "Other", None).is_err());
     }
 
     #[test]

@@ -7,6 +7,7 @@ use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 
 use sgmod::actions::{self, UE4SS_RELEASE_PAGE};
+use sgmod::fetch::{self, Source};
 use sgmod::game::Game;
 use sgmod::pak::Engine;
 use sgmod::project::Project;
@@ -89,6 +90,32 @@ enum Command {
     },
     /// List the installed mods
     List {
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// List the released versions of an installed mod, or of owner/repo:ModName
+    Versions {
+        /// The mod's name, as sgmod list shows it, or owner/repo:ModName
+        name: String,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// Keep an installed mod at a version, so sgmod update leaves it alone
+    Pin {
+        /// The mod's name, as sgmod list shows it
+        name: String,
+        /// The version to pin to (default: the installed one)
+        version: Option<String>,
+        /// The folder that contains NinjaGarden (default: the Steam install)
+        #[arg(long, env = "SG_GAME_DIR")]
+        game: Option<PathBuf>,
+    },
+    /// Let sgmod update move an installed mod to its newest release again
+    Unpin {
+        /// The mod's name, as sgmod list shows it
+        name: String,
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
@@ -266,12 +293,73 @@ fn main() -> Result<()> {
             }
             for info in install::list(&game)? {
                 let state = if info.enabled { "" } else { " (off)" };
+                let state = match info.pinned() {
+                    Some(version) => format!("{state} (pinned to {version})"),
+                    None => state.to_string(),
+                };
                 let source = info
                     .source
                     .map(|source| format!(" from {source}"))
                     .unwrap_or_default();
                 println!("{} {}{state}{source}", info.name, info.version);
             }
+        }
+        Command::Versions { name, game } => {
+            let source = match Source::parse(&name) {
+                Ok(Source::GitHub(github)) => github,
+                _ => {
+                    let game = Game::locate(game.as_deref())?;
+                    let info = install::list(&game)?
+                        .into_iter()
+                        .find(|info| info.name == name)
+                        .ok_or_else(|| anyhow::anyhow!("{name} is not installed"))?;
+                    match info.source.as_deref().map(Source::parse) {
+                        Some(Ok(Source::GitHub(github))) => github,
+                        _ => anyhow::bail!("{name} was not installed from GitHub"),
+                    }
+                }
+            };
+            for release in fetch::versions(&source)? {
+                let kind = if release.prerelease {
+                    " (pre-release)"
+                } else {
+                    ""
+                };
+                let summary = release
+                    .notes
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .unwrap_or("");
+                println!("{}{kind}  {}  {summary}", release.version, release.tag);
+            }
+        }
+        Command::Pin {
+            name,
+            version,
+            game,
+        } => {
+            let game = Game::locate(game.as_deref())?;
+            let installed = install::list(&game)?
+                .into_iter()
+                .find(|info| info.name == name)
+                .ok_or_else(|| anyhow::anyhow!("{name} is not installed"))?;
+            let source = match version {
+                Some(version) if version.trim_start_matches('v') != installed.version => {
+                    let unpinned = actions::set_pin(&game, &name, None)?;
+                    print_outcome(actions::install_with_dependencies(
+                        &game,
+                        &format!("{unpinned}@{version}"),
+                    )?);
+                    actions::set_pin(&game, &name, Some(&version))?
+                }
+                _ => actions::set_pin(&game, &name, Some(&installed.version))?,
+            };
+            println!("pinned {name}: {source}");
+        }
+        Command::Unpin { name, game } => {
+            let game = Game::locate(game.as_deref())?;
+            let source = actions::set_pin(&game, &name, None)?;
+            println!("unpinned {name}: {source}");
         }
         Command::Remove { name, game } => {
             let game = Game::locate(game.as_deref())?;

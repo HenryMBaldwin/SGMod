@@ -40,12 +40,16 @@ pub enum Source {
 }
 
 impl GitHubMod {
-    /// The source text that names this mod: owner/repo:ModName.
+    /// The source text that names this mod: owner/repo:ModName, with @version when pinned.
     pub fn to_source(&self) -> String {
-        match &self.mod_name {
-            Some(name) => format!("{}/{}:{name}", self.owner, self.repo),
-            None => format!("{}/{}", self.owner, self.repo),
+        let mut source = format!("{}/{}", self.owner, self.repo);
+        if let Some(name) = &self.mod_name {
+            source = format!("{source}:{name}");
         }
+        if let Some(version) = &self.version {
+            source = format!("{source}@{version}");
+        }
+        source
     }
 }
 
@@ -55,6 +59,16 @@ pub struct Latest {
     pub mod_name: String,
     pub version: semver::Version,
     pub tag: String,
+}
+
+/// One published release of a mod.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ModRelease {
+    pub version: semver::Version,
+    pub tag: String,
+    /// The release's description, as Markdown.
+    pub notes: String,
+    pub prerelease: bool,
 }
 
 /// A GitHub repository found by search.
@@ -125,6 +139,8 @@ struct Release {
     draft: bool,
     #[serde(default)]
     prerelease: bool,
+    #[serde(default)]
+    body: Option<String>,
     assets: Vec<Asset>,
 }
 
@@ -175,6 +191,44 @@ pub fn latest(github: &GitHubMod) -> Result<Latest> {
         version,
         tag: release.tag_name.clone(),
     })
+}
+
+/// Every published release of the named mod, pre-releases included, newest version first.
+pub fn versions(github: &GitHubMod) -> Result<Vec<ModRelease>> {
+    let Some(mod_name) = &github.mod_name else {
+        bail!(
+            "name the mod, such as {}/{}:ModName",
+            github.owner,
+            github.repo
+        );
+    };
+    Ok(mod_releases(
+        &github_releases(&github.owner, &github.repo)?,
+        mod_name,
+    ))
+}
+
+fn mod_releases(releases: &[Release], mod_name: &str) -> Vec<ModRelease> {
+    let mut found: Vec<ModRelease> = Vec::new();
+    for release in releases.iter().filter(|release| !release.draft) {
+        for asset in &release.assets {
+            let Some((name, version)) = mod_asset(&asset.name) else {
+                continue;
+            };
+            if name.eq_ignore_ascii_case(mod_name)
+                && !found.iter().any(|known| known.version == version)
+            {
+                found.push(ModRelease {
+                    version,
+                    tag: release.tag_name.clone(),
+                    notes: release.body.clone().unwrap_or_default(),
+                    prerelease: release.prerelease,
+                });
+            }
+        }
+    }
+    found.sort_by(|a, b| b.version.cmp(&a.version));
+    found
 }
 
 /// Every mod in the repository's regular releases, with its newest version, by name.
@@ -363,6 +417,7 @@ mod tests {
             tag_name: tag.to_string(),
             draft: false,
             prerelease: false,
+            body: Some(format!("notes for {tag}")),
             assets: assets
                 .iter()
                 .map(|name| Asset {
@@ -498,6 +553,41 @@ mod tests {
     fn names_a_mod_as_source_text() {
         assert_eq!(wanted(Some("Solo"), None).to_source(), "you/mods:Solo");
         assert_eq!(wanted(None, None).to_source(), "you/mods");
+        assert_eq!(
+            wanted(Some("Solo"), Some("1.2.0")).to_source(),
+            "you/mods:Solo@1.2.0"
+        );
+    }
+
+    #[test]
+    fn lists_every_version_of_a_mod_newest_first_with_its_notes() {
+        let mut beta = release("beta", &["Solo-2.0.0-beta.1.zip"]);
+        beta.prerelease = true;
+        let mut draft = release("draft", &["Solo-3.0.0.zip"]);
+        draft.draft = true;
+        let releases = [
+            draft,
+            beta,
+            release("Solo-v1.1.0", &["Solo-1.1.0.zip", "Other-0.2.0.zip"]),
+            release("v1.0.0", &["Solo-1.0.0.zip"]),
+        ];
+        let listed: Vec<String> = mod_releases(&releases, "solo")
+            .into_iter()
+            .map(|found| {
+                format!(
+                    "{} {} {} {}",
+                    found.version, found.tag, found.prerelease, found.notes
+                )
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                "2.0.0-beta.1 beta true notes for beta",
+                "1.1.0 Solo-v1.1.0 false notes for Solo-v1.1.0",
+                "1.0.0 v1.0.0 false notes for v1.0.0",
+            ]
+        );
     }
 
     #[test]

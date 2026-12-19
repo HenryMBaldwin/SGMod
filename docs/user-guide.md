@@ -34,8 +34,8 @@ Run this in a terminal:
 curl -fsSL https://raw.githubusercontent.com/HenryMBaldwin/SGMod/main/install-linux.sh | sh
 ```
 
-It installs the manager and the `sgmod` tool in `~/.local/bin` and adds
-**SGMod Manager** to your app menu. Run it again to upgrade. To uninstall, delete
+It installs the manager and the `sgmod` tool in `~/.local/bin` and adds **SGMod
+Manager** to your app menu. Run it again to upgrade. To uninstall, delete
 `~/.local/bin/sgmod-manager`, `~/.local/bin/sgmod` and
 `~/.local/share/applications/sgmod-manager.desktop`.
 
@@ -62,6 +62,10 @@ The **Installed** tab lists your mods in the order they load:
 - **Remove** deletes the mod, including its settings and saved data.
 - **Check for updates** looks for newer releases of the mods you installed from
   GitHub. Update them one at a time, or all at once.
+- Click a mod's name to see its README. For a mod from GitHub, **Show versions**
+  lists its releases with their notes, and you can install any of them. **Pin**
+  keeps a mod at its version, so updates leave it alone until you unpin it. A
+  pinned mod has a pin next to its version.
 
 To install a mod, type its GitHub repository into the box at the top, such as
 `someone/SomeMod`, and press **Install**. For a repository that holds several
@@ -99,8 +103,8 @@ sgmod setup
 If the game doesn't have UE4SS yet, `setup` offers to install UE4SS's current
 build from its
 [experimental-latest release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest).
-To install UE4SS yourself instead, download
-`UE4SS_v4.0.0-<number>-<commit>.zip` from that page and follow UE4SS's
+To install UE4SS yourself instead, download `UE4SS_v4.0.0-<number>-<commit>.zip`
+from that page and follow UE4SS's
 [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
 On Linux, also set the Steam launch option described above.
 
@@ -113,14 +117,21 @@ sgmod install https://example.com/SomeMod-1.0.0.zip
 sgmod install SomeMod-1.0.0.zip
 ```
 
-| Command                  | What it does                                                 |
-| ------------------------ | ------------------------------------------------------------ |
-| `sgmod setup`            | Installs SGMod, or upgrades it. Offers to install UE4SS.     |
-| `sgmod install <source>` | Installs a mod and the mods it depends on, or upgrades it.   |
-| `sgmod update`           | Upgrades every mod installed from GitHub.                    |
-| `sgmod update --check`   | Lists the upgrades without installing them.                  |
-| `sgmod list`             | Lists SGMod and your mods, with versions and sources.        |
-| `sgmod remove <name>`    | Removes a mod, including its settings and saved data.        |
+Add `@` and a version to install that release, such as
+`sgmod install someone/SomeMod@1.0.0`. The mod stays pinned to it, so
+`sgmod update` leaves it alone until you run `sgmod unpin SomeMod`.
+
+| Command                  | What it does                                               |
+| ------------------------ | ---------------------------------------------------------- |
+| `sgmod setup`            | Installs SGMod, or upgrades it. Offers to install UE4SS.   |
+| `sgmod install <source>` | Installs a mod and the mods it depends on, or upgrades it. |
+| `sgmod update`           | Upgrades every mod installed from GitHub.                  |
+| `sgmod update --check`   | Lists the upgrades without installing them.                |
+| `sgmod list`             | Lists SGMod and your mods, with versions and sources.      |
+| `sgmod versions <name>`  | Lists a mod's releases, newest first.                      |
+| `sgmod pin <name> [ver]` | Keeps a mod at a version, installing it if needed.         |
+| `sgmod unpin <name>`     | Lets `sgmod update` upgrade the mod again.                 |
+| `sgmod remove <name>`    | Removes a mod, including its settings and saved data.      |
 
 A mod keeps your settings when it upgrades. `sgmod` looks for the game in your
 Steam libraries. If it can't find it, add `--game <folder>` to any command, or
@@ -130,10 +141,10 @@ set the `SG_GAME_DIR` environment variable, with the folder that contains
 
 ## Installing by hand
 
-Installing by hand works, but isn't well supported: you don't get mods' dependencies,
-updates, or a load order that respects dependencies, and mods that add items
-may ask you to restart the game once. Use the manager or the `sgmod` tool if you
-can.
+Installing by hand works, but isn't well supported: you don't get mods'
+dependencies, updates, or a load order that respects dependencies, and mods that
+add items may ask you to restart the game once. Use the manager or the `sgmod`
+tool if you can.
 
 1. Install UE4SS as its
    [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation)
@@ -143,8 +154,9 @@ can.
 3. For each mod, copy the `mod` folder inside its zip into
    `NinjaGarden/Binaries/Win64/ue4ss/Mods` and rename the copy to the mod's
    name.
-4. If a mod's zip has a `paks` folder, copy it into `NinjaGarden/Content/Paks/~mods`
-   (make that folder if it's missing) and rename the copy to the mod's name.
+4. If a mod's zip has a `paks` folder, copy it into
+   `NinjaGarden/Content/Paks/~mods` (make that folder if it's missing) and
+   rename the copy to the mod's name.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it,
@@ -172,5 +184,5 @@ it won't come back.
 the line they came from and keeps the game running.
 
 **The game was updated and mods stopped working.** A game update can break parts
-of SGMod until a new SGMod release supports the new version. Run
-`sgmod setup`, or use the manager's upgrade button, once one is out.
+of SGMod until a new SGMod release supports the new version. Run `sgmod setup`,
+or use the manager's upgrade button, once one is out.
