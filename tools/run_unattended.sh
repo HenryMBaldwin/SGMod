@@ -6,15 +6,16 @@ usage() {
     cat <<'EOF2'
 Usage: tools/run_unattended.sh [--game DIR] [--timeout SECONDS] [--no-launch] [--out DIR] [--restore-saves] [--with MOD]... MOD
 
-Installs MOD from mods/, enables it alone in mods.txt, backs up saves, launches
-Serpent's Gaze through Steam, and waits for MOD to write capture/complete. The
-capture folder and the mod's log are copied to --out (default: a new folder
-under $TMPDIR), also when MOD times out. The previous mods.txt and any
-installed copy of MOD are restored on exit. Exits 1
-if MOD times out or reports a status other than "complete". --no-launch
-prepares and restores without launching Steam. --restore-saves waits for the
-game to exit and puts the backed-up saves back. The game renders off-screen with
-no window (SG_LAUNCH_ARGS), and its GameUserSettings.ini is restored afterwards.
+Installs MOD from mods/, enables it alone (in mods.txt, and by setting aside
+other mods' enabled.txt), backs up saves, launches Serpent's Gaze through Steam,
+and waits for MOD to write capture/complete. The capture folder and the mod's
+log are copied to --out (default: a new folder under $TMPDIR), also when MOD
+times out. The previous mods.txt, enabled.txt files and any installed copy of
+MOD are restored on exit. Exits 1 if MOD times out or reports a status other
+than "complete". --no-launch prepares and restores without launching Steam.
+--restore-saves waits for the game to exit and puts the backed-up saves back.
+The game renders off-screen with no window (SG_LAUNCH_ARGS), and its
+GameUserSettings.ini is restored afterwards.
 --with MOD installs and enables another mod for the run; repeatable. Each run
 mod's folder and gameplay tag file are restored afterwards.
 
@@ -129,8 +130,27 @@ for run_mod in "${run_mods[@]}"; do
 done
 cp -a "$mods_txt" "$snapshot/mods.txt"
 
+# UE4SS also loads any mod whose folder holds enabled.txt; set those aside during the run, except SGMod's loader.
+set_aside_suffix=".sgmod-unattended"
+set_aside_enabled() {
+    local enabled_file folder
+    for enabled_file in "$mods_directory"/*/enabled.txt; do
+        [[ -f "$enabled_file" ]] || continue
+        folder="$(basename "$(dirname "$enabled_file")")"
+        [[ " ${run_mods[*]} SGModLoader " == *" $folder "* ]] && continue
+        mv "$enabled_file" "$enabled_file$set_aside_suffix"
+    done
+}
+restore_enabled() {
+    local set_aside
+    for set_aside in "$mods_directory"/*/enabled.txt"$set_aside_suffix"; do
+        [[ -f "$set_aside" ]] && mv "$set_aside" "${set_aside%"$set_aside_suffix"}"
+    done
+}
+
 restore() {
     local restored_mods="$mods_txt.sgmod-restore" run_mod
+    restore_enabled
     sed -E "s/^([[:space:]]*$mod_name[[:space:]]*:[[:space:]]*)1([[:space:]]*)\$/\\10\\2/" "$snapshot/mods.txt" >"$restored_mods"
     mv "$restored_mods" "$mods_txt"
     for run_mod in "${run_mods[@]}"; do
@@ -172,6 +192,7 @@ restore() {
 trap restore EXIT
 
 "$repo/tools/install.sh" --game "$game" "${run_mods[@]}"
+set_aside_enabled
 awk -v run_mods="${run_mods[*]}" '
     BEGIN { split(run_mods, names, " "); for (i in names) enabled[names[i]] = 1 }
     {
