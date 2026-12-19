@@ -3,9 +3,9 @@
 SGMod is a library for writing Lua mods for
 [Serpent's Gaze](https://store.steampowered.com/app/3069050/). It runs on
 [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS), the scripting system used by many
-Unreal Engine games, and adds what UE4SS doesn't know: the game's items and
-deities, the player, game events, a simple HUD panel, and a way to add new items
-that the game treats as its own.
+Unreal Engine games. SGMod gives mods the game's items and deities, the player's
+state, game events and a HUD panel, and lets them add new items to the game's
+item pool, with or without writing Lua.
 
 SGMod doesn't do anything on its own. You install it, then install mods that use
 it.
@@ -27,9 +27,9 @@ v4.0.0 release, which lacks a fix SGMod relies on to add items. Download
    `NinjaGarden/Binaries/Win64/ue4ss/Mods`, and rename the copy to the mod's
    name.
 
-That's all. Each mod switches itself on, and UE4SS's default settings already
-enable everything SGMod needs. A mod that adds new items may ask you to restart
-the game once after its first launch. To remove a mod, delete its folder from
+Each mod switches itself on, and UE4SS's default settings already enable
+everything SGMod needs. A mod that adds new items may ask you to restart the
+game once after its first launch. To remove a mod, delete its folder from
 `Mods`.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
@@ -46,22 +46,21 @@ everything SGMod offers.
 
 ## Example mods
 
-The `examples` folder holds two small mods written to show how SGMod is used.
-They aren't part of SGMod and you don't need them to play; read them alongside
-the guide, or copy one as a starting point.
+The `examples` folder holds two small mods to read alongside the guide or copy
+as a starting point. You don't need them to play.
 
 - `examples/SGBuildOverlay` shows the items you have equipped in a panel on the
   HUD. Press F7 to hide or show it.
 - `examples/SGNewSeed` adds a new seed, Quickening, which seed chests offer like
-  any other seed.
+  any other seed. It has no Lua, only a `content.json`.
 
 Each example is a mod project like the ones the guide shows you how to create.
 To try one, open its folder and run `sgmod dev`.
 
 ## Working on SGMod
 
-This repository holds the library, its tests and the tools that keep it in step
-with the game. You need it only to change SGMod itself.
+This repository holds the library, its tests, and the tools that regenerate its
+game data after a game update. You need it only to change SGMod itself.
 
 Working on it needs [just](https://github.com/casey/just), bash, rsync, Python
 3.11, Rust, Lua 5.4 (the tests run it through nix-shell), lua-language-server,
@@ -96,7 +95,7 @@ engine checks that need a person at the keyboard.
       [Thunderstore](https://thunderstore.io/) and
       [r2modman](https://github.com/ebkr/r2modmanPlus), once Serpent's Gaze has
       a community there.
-- [ ] Mods made of data files alone, such as new items described in JSON, with
+- [x] Mods made of data files alone, such as new items described in JSON, with
       no Lua needed.
 - [ ] New items that work fully on their first launch, without a restart.
 - [x] Names for every game function and class, so hooks never need a raw path.

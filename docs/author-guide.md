@@ -5,20 +5,20 @@ assumes you can read and write a little Lua.
 
 ## Getting set up
 
-You need three things:
+You need:
 
-1. **The game with UE4SS and SGMod installed**, as described in the
+1. The game with UE4SS and SGMod installed, as described in the
    [README](../README.md#installing). You'll test your mod in it.
-2. **The `sgmod` tool**, which creates mod projects, copies them into the game
-   while you work, and packages them for release. Install it with
+2. The `sgmod` tool, which creates mod projects, copies them into the game while
+   you work, and packages them for release. Install it with
    [Rust](https://rustup.rs/)'s package manager:
 
    ```sh
    cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod
    ```
 
-3. **An editor with [lua-language-server](https://luals.github.io/)**, such as
-   VS Code with the Lua extension. It's optional, but it gives you completion,
+3. Optionally, an editor with [lua-language-server](https://luals.github.io/),
+   such as VS Code with the Lua extension, which gives you completion,
    documentation and error checking as you type.
 
 `sgmod` looks for the game where Steam installs it. If yours is elsewhere, pass
@@ -103,9 +103,9 @@ The game loads mods when it starts, so restart it to try a change. If you set
 
 `sgmod new` and `sgmod dev` write a `.luarc.json` into your project that points
 lua-language-server at the copy of SGMod in your game, so open your project
-folder in your editor and completion for SGMod and UE4SS works straight away.
-The file contains a path on your machine, so the project's `.gitignore` leaves
-it out of version control.
+folder in your editor and completion for SGMod and UE4SS works. The file
+contains a path on your machine, so the project's `.gitignore` leaves it out of
+version control.
 
 SGMod also installs types for the game's own classes, such as `ANG_PlayerState`,
 so the editor knows the fields and functions of the game objects SGMod hands
@@ -233,7 +233,7 @@ or `by_tag`, and list its blessings with `blessings(id)`.
 
 ## The player
 
-`sg.player` answers questions about the local player:
+`sg.player` has functions for the local player:
 
 - `sg.player.equipped_items()` lists the items they have, as catalog entries.
 - `sg.player.map()` returns the current map's name, such as `"L_Hub"`.
@@ -269,8 +269,6 @@ end)
 | `statue_group_constructed` | a pair of prayer statues is created                      | `group`                                               |
 | `statue_setup`             | one prayer statue is given its deity                     | `deity`, `deity_tag`, `statue`, `group`               |
 
-A few things worth knowing:
-
 - `catalog_ready`, `hud_ready` and `map_loaded` describe the current state of
   the game. If you subscribe after they've happened, your function runs straight
   away.
@@ -283,9 +281,9 @@ A few things worth knowing:
   starting spot yet. Use `level_shown` for anything that depends on where the
   player stands.
 - `loot_list_generated` only fires on the machine that hosts the game.
-- Events tell you what happened; they can't change it. A seed chest's offer has
-  already been decided when `loot_list_generated` fires. To change what the game
-  does, see "Hooks" below.
+- Events can't change what the game does. A seed chest's offer has already been
+  decided when `loot_list_generated` fires. To change it, use a hook; see
+  "Hooks" below.
 
 Your editor suggests event names as you type them, knows the fields each event
 passes, and warns about a misspelled name or field.
@@ -314,11 +312,10 @@ effect. Describe your items in a file called `content.json` in your project:
 }
 ```
 
-and add them from your `main.lua` with one line:
-
-```lua
-sg.register.items_from_file()
-```
+SGMod adds the items in every enabled mod's `content.json` when the game starts.
+A mod that only adds items needs no Lua: delete its `scripts` folder, and the
+mod is the manifest, `content.json`, README and icon. `examples/SGNewSeed` is
+one.
 
 Each item has these fields:
 
@@ -336,14 +333,18 @@ Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
 The copy keeps everything you don't change from the original, including its icon
 and deity.
 
-From then on the game treats the item like one of its own: seed chests offer it
-as often as its rarity allows, it belongs to its deity, and the game stops
-offering it once the player has it. SGMod checks the whole file when your mod
-starts and logs every problem it finds, naming the item, before adding anything.
+Seed chests offer the new item as often as its rarity allows, it counts as its
+deity's, and the game stops offering it once the player has it. SGMod checks
+each file when the game starts. If a file has problems, SGMod logs all of them,
+naming the item, and adds none of that file's items.
 
-The new item's id is your mod's name and your id joined by an underscore, such
-as `SGNewSeed_Quickening`. Other mods can find it with
+The new item's id is your mod's name from `manifest.json` and your id joined by
+an underscore, such as `SGNewSeed_Quickening`. Other mods can find it with
 `sg.content.items.get("seed", "SGNewSeed_Quickening")`.
+
+Mods' items are added in dependency order: a mod's items come after those of the
+mods listed in its manifest's `dependencies`. Mods that don't depend on each
+other go in order of name.
 
 To build items in code instead, for example to compute their values, use
 `sg.register.clone(source, options)` to make the copy and
@@ -359,15 +360,13 @@ New items have some limits:
   warning; until the next launch, the game keeps offering the item after the
   player has it.
 - An item can only borrow an effect that already exists in the game. New
-  effects, models and abilities need Unreal Editor and are outside what SGMod
-  can do today.
-- New items exist only while the game runs. Your mod adds them again each time
-  it starts.
+  effects, models and abilities need Unreal Editor, and SGMod can't add them.
+- New items exist only while the game runs. SGMod adds them again each time the
+  game starts.
 
 ## Hooks
 
-Events cover common moments. For anything else, a hook runs your code whenever
-one of the game's functions runs:
+A hook runs your code whenever one of the game's functions runs:
 
 ```lua
 sg.hooks.native("NG_PlayerState:EquipItem", {
@@ -397,8 +396,6 @@ a hook changes results like this, pass `mutates = true`. SGMod then makes sure
 only one mod changes a given function: a second mod that tries gets an inactive
 hook, and the log names the mod that already holds it.
 
-Some things to watch for:
-
 - For functions that belong to no object, such as `GetRandomItem`, UE4SS passes
   the function's return value as the second argument, right after the object.
 - A hook on a function the game hasn't loaded yet starts working as soon as the
@@ -424,13 +421,12 @@ Some things to watch for:
 
 Everything that returns a handle (events, hooks, timers, key binds) gives you
 `handle.active`, `handle.reason` (why it isn't active, if it isn't) and
-`handle:remove()`. Calling a function with the wrong kind of argument is an
-error straight away, so mistakes show up when you write them.
+`handle:remove()`. Calling a function with the wrong kind of argument raises an
+error at the call.
 
 ## Using UE4SS directly
 
-SGMod covers the common ground. For everything else you can use UE4SS's own
-functions alongside it; see the
+You can use UE4SS's own functions alongside SGMod; see the
 [UE4SS Lua documentation](https://docs.ue4ss.com/lua-api.html). The game's
 objects that SGMod hands you, such as `item.object` or `event.chest`, work with
 UE4SS like any other.
