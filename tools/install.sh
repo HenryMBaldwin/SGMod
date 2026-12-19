@@ -184,11 +184,21 @@ mods_txt_adder() {
         END { if (!done) print line }' "$2"
 }
 
-# Adds "Name : 1" above the built-in Keybinds entry, which must stay last. Existing entries are left alone.
+mods_txt_enabler() {
+    sed -E "s/^([[:space:]]*$1[[:space:]]*:[[:space:]]*)0([[:space:]]*)\$/\\11\\2/" "$2"
+}
+
+# Adds "Name : 1" above the built-in Keybinds entry, which must stay last, or switches an existing entry on.
 add_to_mods_txt() {
     local mod="$1"
+    if grep -qE "^[[:space:]]*$mod[[:space:]]*:[[:space:]]*1[[:space:]]*$" "$mods_txt"; then
+        say "already on in mods.txt: $mod"
+        return
+    fi
     if grep -qE "^[[:space:]]*$mod[[:space:]]*:" "$mods_txt"; then
-        say "already in mods.txt: $(grep -E "^[[:space:]]*$mod[[:space:]]*:" "$mods_txt" | head -n1)"
+        change "switch $mod on in mods.txt"
+        [[ $dry_run -eq 1 ]] && return
+        rewrite_file "$mods_txt" mods_txt_enabler "$mod"
         return
     fi
     change "add '$mod : 1' to mods.txt"

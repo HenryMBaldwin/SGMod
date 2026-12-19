@@ -97,6 +97,12 @@ check "no staging files left" no_leftovers "$game"
 check "rerun reports up to date" contains "$out" "up to date: $ue4ss/Mods/SGInstallTest"
 check "rerun does not duplicate the mods.txt line" [ "$(grep -c 'SGInstallTest' "$ue4ss/Mods/mods.txt")" -eq 1 ]
 
+sed -i 's/^SGInstallTest : 1$/SGInstallTest : 0/' "$ue4ss/Mods/mods.txt"
+"$install" --game "$game" SGInstallTest >"$out"
+check "install switches a disabled mod back on" grep -qx 'SGInstallTest : 1' "$ue4ss/Mods/mods.txt"
+check "switching on does not duplicate the line" [ "$(grep -c 'SGInstallTest' "$ue4ss/Mods/mods.txt")" -eq 1 ]
+check "switching on is reported" contains "$out" "switch SGInstallTest on in mods.txt"
+
 echo 'return { key = "F9" }' >"$ue4ss/Mods/SGInstallTest/config.lua"
 echo 'return {}' >"$ue4ss/Mods/SGInstallTest/state.lua"
 echo log >"$ue4ss/Mods/SGInstallTest/SGInstallTest.log"
