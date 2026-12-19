@@ -32,15 +32,18 @@ test-install:
 test-gen:
     python3 tests/test_gen_paths.py
     python3 tests/test_gen_deities.py
+    python3 tests/test_gen_bones.py
     python3 tests/test_gen_types.py
     python3 tests/test_package.py
     python3 tools/gen_paths.py --check
     python3 tools/gen_deities.py --check
+    python3 tools/gen_bones.py --check
 
 # Regenerate every checked-in game-data artifact from the latest capture.
 gen-game-data:
     python3 tools/gen_paths.py
     python3 tools/gen_deities.py
+    python3 tools/gen_bones.py
     python3 tools/gen_types.py
 
 # Generate LuaLS item-id aliases from SGGameUpdate's catalog capture.

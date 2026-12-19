@@ -19,6 +19,7 @@ local complete_path = capture_directory .. "/complete"
 local started_path = capture_directory .. "/started"
 local catalog_path = capture_directory .. "/item_catalog.tsv"
 local blessings_path = capture_directory .. "/available_blessings.tsv"
+local bones_path = capture_directory .. "/player_bones.tsv"
 local settings_path = "/Script/NinjaGarden.Default__NG_GameplaySettings"
 
 local finished = false
@@ -180,6 +181,31 @@ local function capture_blessings()
         return nil, tostring(write_error)
     end
     return entry_count
+end
+
+local function capture_bones()
+    local controller = sg.player.controller()
+    local mesh = util.safe(function()
+        return controller.Pawn.Mesh
+    end)
+    if not util.valid(mesh) then
+        return nil, "the player's pawn has no Mesh"
+    end
+    local rows = { "index\tbone\tparent" }
+    local ok, err = pcall(function()
+        for index = 0, mesh:GetNumBones() - 1 do
+            local name = mesh:GetBoneName(index)
+            rows[#rows + 1] = table.concat({ index, name:ToString(), mesh:GetParentBone(name):ToString() }, "\t")
+        end
+    end)
+    if not ok then
+        return nil, "could not read the bones: " .. tostring(err)
+    end
+    local written, write_error = util.write_file(bones_path, table.concat(rows, "\n") .. "\n")
+    if not written then
+        return nil, tostring(write_error)
+    end
+    return #rows - 1
 end
 
 local function check_find_then_load()
@@ -411,6 +437,9 @@ local function capture()
     local blessing_count, blessings_error = capture_blessings()
     report.blessing_entries = blessing_count
     report.blessings_error = blessings_error
+    local bone_count, bones_error = capture_bones()
+    report.player_bones = bone_count
+    report.player_bones_error = bones_error
 
     local dump_ok, dump_error = pcall(DumpAllObjects)
     report.object_dump = dump_ok
@@ -418,7 +447,13 @@ local function capture()
     local types_ok, types_error = pcall(GenerateLuaTypes)
     report.lua_types = types_ok
     report.lua_types_error = types_error and tostring(types_error) or nil
-    report.status = report.catalog and report.blessing_entries and dump_ok and types_ok and "complete" or "partial"
+    report.status = report.catalog
+            and report.blessing_entries
+            and report.player_bones
+            and dump_ok
+            and types_ok
+            and "complete"
+        or "partial"
 
     if mod.config.fixtures then
         run_fixtures(report)

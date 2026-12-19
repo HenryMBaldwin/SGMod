@@ -19,7 +19,7 @@ return {
             pass = true,
         },
         game_paths = {
-            detail = "all 20 paths resolve",
+            detail = "all 21 paths resolve",
             pass = true,
         },
         native_hook = {
@@ -64,5 +64,6 @@ return {
     lua_types = true,
     map = "L_Hub",
     object_dump = true,
+    player_bones = 142,
     status = "complete",
 }
