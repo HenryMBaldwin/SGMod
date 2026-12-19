@@ -3,16 +3,31 @@
 This guide shows you how to write a Lua mod for Serpent's Gaze with SGMod. It
 assumes you can read and write a little Lua.
 
+- [Getting set up](#getting-set-up)
+- [Your first mod](#your-first-mod)
+- [Editor support](#editor-support)
+- [Releasing your mod](#releasing-your-mod)
+- [Your mod's settings and saved data](#your-mods-settings-and-saved-data)
+- [The game's items](#the-games-items)
+- [Deities](#deities)
+- [The player](#the-player)
+- [Events](#events)
+- [Adding new items](#adding-new-items)
+- [Hooks](#hooks)
+- [Other tools](#other-tools)
+- [Using UE4SS directly](#using-ue4ss-directly)
+- [When the game updates](#when-the-game-updates)
+
 ## Getting set up
 
 You need:
 
 1. The game with UE4SS and SGMod installed, as described in the
-   [README](../README.md#installing). You'll test your mod in it.
+   [user guide](user-guide.md). You'll test your mod in it.
 2. The `sgmod` tool, which creates mod projects, copies them into the game while
    you work, and packages them for release. Download it from the
    [releases page](https://github.com/HenryMBaldwin/sgmod/releases). On Linux,
-   the README's install command installs it as `sgmod`. On Windows, download
+   the user guide's install command installs it as `sgmod`. On Windows, download
    `sgmod-windows.exe` and rename it to `sgmod.exe`. You can also build it with
    [Rust](https://rustup.rs/)'s package manager:
 
@@ -105,10 +120,20 @@ The game loads mods when it starts, so restart it to try a change. If you set
 ## Editor support
 
 `sgmod new` and `sgmod dev` write a `.luarc.json` into your project that points
-lua-language-server at the copy of SGMod in your game, so open your project
-folder in your editor and completion for SGMod and UE4SS works. The file
-contains a path on your machine, so the project's `.gitignore` leaves it out of
-version control.
+lua-language-server at the copy of SGMod in your game:
+
+```json
+{
+  "runtime.version": "Lua 5.4",
+  "workspace.library": [
+    "<game folder>/NinjaGarden/Binaries/Win64/ue4ss/Mods/shared"
+  ]
+}
+```
+
+Open your project folder in your editor and completion for SGMod and UE4SS
+works. The file contains a path on your machine, so the project's `.gitignore`
+leaves it out of version control.
 
 SGMod also installs types for the game's own classes, such as `ANG_PlayerState`,
 so the editor knows the fields and functions of the game objects SGMod hands
@@ -138,7 +163,7 @@ sgmod install <your GitHub name>/<repository>
 ```
 
 They can also install the zip from a link or a file, as the
-[README](../README.md#installing) describes. To have your mod show up under
+[user guide](user-guide.md) describes. To have your mod show up under
 **Browse** in the mod manager, add the topic `serpents-gaze-mod` to your
 repository on GitHub.
 
@@ -204,11 +229,20 @@ mod.state.visible = panel.visible
 mod:save_state()
 ```
 
-The context also has `mod.log` for logging (`debug`, `info`, `warn` and `error`,
-each taking a `string.format` pattern), `mod.paths` with the installed folder
-and its file paths, and `mod:disable(reason)`, which logs the reason and
-switches your mod off. Setting `log_level` in `config.lua` to `"debug"` shows
-debug lines.
+The context also has `mod.log` for logging, `mod.paths` with the installed
+folder (`root`) and the paths of its `log`, `config` and `state` files, and
+`mod:disable(reason)`, which logs the reason and switches your mod off:
+
+```lua
+mod.log:debug("reading settings from %s", mod.paths.config)
+
+if type(mod.config.key) ~= "string" then
+    mod:disable('config.lua must set key to a key name, such as "F7"')
+end
+```
+
+Each log function takes a `string.format` pattern. Setting `log_level` in
+`config.lua` to `"debug"` shows debug lines.
 
 ## The game's items
 
@@ -217,9 +251,11 @@ item is a plain Lua table:
 
 ```lua
 local seed = sg.content.items.get("seed", "KillHeal")
-print(seed.name)       -- "Blessed Seedling"
-print(seed.rarity)     -- "legendary"
-print(seed.deity)      -- "matriarch"
+if seed then
+    print(seed.name)   -- "Blessed Seedling"
+    print(seed.rarity) -- "legendary"
+    print(seed.deity)  -- "matriarch"
+end
 ```
 
 An item has these fields:
@@ -266,21 +302,46 @@ To find items:
   the player exists, every lookup returns nothing; the `catalog_ready` event
   tells you when it's safe.
 
-`sg.content.items.dump()` writes the whole catalog to a spreadsheet-friendly
-file in the mod's folder in the game, which is the easiest way to browse ids.
+For example, to count the legendary seeds once the catalog exists:
+
+```lua
+sg.events.on("catalog_ready", function()
+    local legendary = 0
+    for _, seed in ipairs(sg.content.items.of_kind("seed")) do
+        if seed.rarity == "legendary" then
+            legendary = legendary + 1
+        end
+    end
+    mod.log:info("%d legendary seeds", legendary)
+end)
+```
+
+`sg.content.items.dump()` writes the whole catalog to `item_catalog.tsv` in your
+mod's folder in the game and returns its path. Open it in a spreadsheet to
+browse ids.
 
 ## Deities
 
 `sg.content.deities.all()` lists the seven deities. Each has an `id` such as
 `"matriarch"`, a `name` such as `"Weeping Matriarch"`, its gameplay `tag`, and
 the paths of its `symbol` and `blessing_icon` textures. Look one up with `by_id`
-or `by_tag`, and list its blessings with `blessings(id)`.
+or `by_tag`, and list its blessings with `blessings(id)`:
+
+```lua
+sg.events.on("catalog_ready", function()
+    for _, deity in ipairs(sg.content.deities.all()) do
+        local blessings = sg.content.deities.blessings(deity.id)
+        mod.log:info("%s offers %d blessings", deity.name, #blessings)
+    end
+end)
+```
 
 ## The player
 
 `sg.player` has functions for the local player:
 
 - `sg.player.equipped_items()` lists the items they have, as catalog entries.
+  `sg.player.equipped_objects()` lists the same items as the game's objects.
 - `sg.player.map()` returns the current map's name, such as `"L_Hub"`.
 - `sg.player.is_host()` tells you whether this machine runs the game, which is
   always true in single player.
@@ -288,7 +349,14 @@ or `by_tag`, and list its blessings with `blessings(id)`.
   objects, for use with UE4SS.
 
 All of them return nil or an empty list while the game is loading. The hub has a
-player, so they work there as well as in a run.
+player, so they work there as well as in a run:
+
+```lua
+sg.input.bind("F8", function()
+    local items = sg.player.equipped_items()
+    mod.log:info("on %s with %d items", sg.player.map() or "no map", #items)
+end)
+```
 
 ## Events
 
@@ -333,7 +401,38 @@ end)
 Your editor suggests event names as you type them, knows the fields each event
 passes, and warns about a misspelled name or field.
 
-`sg.events.on` returns a handle. Call `handle:remove()` to stop listening.
+Two more examples. This counts the stages and rooms a run has loaded:
+
+```lua
+local loaded = 0
+sg.events.on("level_shown", function()
+    loaded = loaded + 1
+    mod.log:info("stage or room %d of this session", loaded)
+end)
+```
+
+And this logs what each seed chest offers:
+
+```lua
+sg.events.on("loot_list_generated", function(event)
+    local names = {}
+    for _, item in ipairs(event.items) do
+        table.insert(names, item.name)
+    end
+    mod.log:info("the chest offers %s", table.concat(names, ", "))
+end)
+```
+
+`sg.events.on` returns a handle. Call `handle:remove()` to stop listening, for
+example after the first time:
+
+```lua
+local handle
+handle = sg.events.on("item_equipped", function(event)
+    mod.log:info("first item of the session: %s", event.item and event.item.name)
+    handle:remove()
+end)
+```
 
 ## Adding new items
 
@@ -394,7 +493,31 @@ other go in the order UE4SS's `mods.txt` lists them, then by name.
 To build items in code instead, for example to compute their values, use
 `sg.register.clone(source, options)` to make the copy and
 `sg.register.item(copy)` to add it. The options are the same fields, with items
-from `sg.content.items` in place of the `<kind>:<id>` strings.
+from `sg.content.items` in place of the `<kind>:<id>` strings. Both return nil
+or false and a reason when they fail:
+
+```lua
+sg.events.on("catalog_ready", function()
+    local source = sg.content.items.get("seed", "HealStatBuff")
+    local effect = sg.content.items.get("attribute", "Resilience")
+    if not source or not effect then
+        return mod.log:error("the game no longer has the items this mod copies")
+    end
+    local copy, err = sg.register.clone(source, {
+        id = "Steadfast",
+        name = "Steadfast",
+        description = "Gain 1 Toughness.",
+        effect_from = effect,
+    })
+    if not copy then
+        return mod.log:error("could not copy the seed: %s", err)
+    end
+    local ok, register_err = sg.register.item(copy)
+    if not ok then
+        mod.log:error("could not add the seed: %s", register_err)
+    end
+end)
+```
 
 New items have some limits:
 
@@ -427,7 +550,16 @@ function's arguments, each wrapped by UE4SS: call `:get()` to read the value.
 
 `sg.hooks.native` hooks the game's C++ functions and `sg.hooks.blueprint` hooks
 functions written in the game's Blueprint scripts. Blueprint hooks can only run
-after the function.
+after the function:
+
+```lua
+sg.hooks.blueprint("BP_SeedChoice_Base_C:GenerateLootList", {
+    after = function(context)
+        local chest = context:get()
+        mod.log:info("a chest rolled %d items", chest.LootList:GetArrayNum())
+    end,
+})
+```
 
 Name a function by its class and its own name, such as
 `"NG_PlayerState:EquipItem"` or `"BP_SeedChoice_Base_C:GenerateLootList"`. Your
@@ -439,7 +571,20 @@ path: `"/Script/Engine.Actor:K2_DestroyActor"`.
 If your function returns a value, it replaces the hooked function's result. When
 a hook changes results like this, pass `mutates = true`. SGMod then makes sure
 only one mod changes a given function: a second mod that tries gets an inactive
-hook, and the log names the mod that already holds it.
+hook, and the log names the mod that already holds it. Check the handle to find
+out:
+
+```lua
+local hook = sg.hooks.native("NG_ItemBlueprintFunctionLibrary:GetRandomItem", {
+    after = function(context, result)
+        -- return a different item here to replace the game's choice
+    end,
+    mutates = true,
+})
+if not hook.active then
+    mod.log:warn("another mod already changes random items: %s", hook.reason)
+end
+```
 
 - For functions that belong to no object, such as `GetRandomItem`, UE4SS passes
   the function's return value as the second argument, right after the object.
@@ -461,8 +606,34 @@ hook, and the log names the mod that already holds it.
 - `sg.find.first(class)` and `sg.find.all(class)` find live objects by class
   name. `find.all` is slow, so avoid it in code that runs every frame.
 - `sg.assets.load(path)` loads one of the game's assets, such as a texture.
+  `sg.assets.find(path)` returns it only if it's already loaded.
 - `sg.on_unload(fn)` runs `fn` when your mod is reloaded or switched off. Use it
   to undo changes your mod made to the game.
+
+Here are several of them together:
+
+```lua
+sg.timer.after(5000, function()
+    panel:set_visible(false)
+end)
+
+sg.input.bind("D", function()
+    mod.log:info("debug key pressed")
+end, { "ctrl", "shift" })
+
+sg.on_construct("NG_PlayerState", function(state)
+    mod.log:debug("player state created: %s", state:GetFullName())
+end)
+
+local chests = sg.find.all("BP_SeedChoice_Base_C")
+mod.log:info("%d seed chests on this map", #chests)
+
+local symbol = sg.assets.load(sg.content.deities.by_id("matriarch").symbol)
+
+sg.on_unload(function()
+    panel:remove()
+end)
+```
 
 Everything that returns a handle (events, hooks, timers, key binds) gives you
 `handle.active`, `handle.reason` (why it isn't active, if it isn't) and
@@ -479,7 +650,13 @@ UE4SS like any other.
 Two mistakes crash the game outright, and `pcall` can't catch them:
 
 - Passing an object from a hook or an array to a function that expects a struct.
-  Build a plain Lua table with the struct's fields instead.
+  Build a plain Lua table with the struct's fields instead, such as this
+  gameplay tag:
+
+  ```lua
+  local tag = { TagName = FName("Item.Seed.KillHeal") }
+  ```
+
 - Hooking functions from `KismetArrayLibrary`. SGMod refuses to, but plain UE4SS
   doesn't.
 

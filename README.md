@@ -12,107 +12,18 @@ it.
 
 ## Installing
 
-You need Serpent's Gaze build 1.0.16307 and a build of
-[UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) newer than its v4.0.0 release,
-which lacks a fix SGMod relies on to add items.
-
-### With the mod manager
-
-#### Windows
-
-Download `sgmod-manager-windows.exe` from the
-[releases page](https://github.com/HenryMBaldwin/sgmod/releases) and open it. If
-Windows says it protected your PC, choose **More info**, then **Run anyway**.
-
-#### Linux
-
-Run this in a terminal:
+On Windows, download `sgmod-manager-windows.exe` from the
+[releases page](https://github.com/HenryMBaldwin/sgmod/releases) and open it. On
+Linux, run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/HenryMBaldwin/SGMod/main/install-linux.sh | sh
 ```
 
-It installs the manager and the `sgmod` tool in `~/.local/bin` and adds
-**SGMod Manager** to your app menu. Run it again to upgrade. To uninstall, delete
-`~/.local/bin/sgmod-manager`, `~/.local/bin/sgmod` and
-`~/.local/share/applications/sgmod-manager.desktop`.
-
-Steam runs the game through Proton, which only loads UE4SS with a launch option.
-Right-click the game in Steam, choose **Properties**, and set **Launch Options**
-to `WINEDLLOVERRIDES="dwmapi=n,b" %command%`.
-
-#### Using it
-
-The manager finds the game in your Steam libraries and offers to install UE4SS
-and SGMod.
-
-- **Installed** lists your mods in load order. Drag a mod, or use its arrows, to
-  change the order, and untick it to switch it off. A mod can't be moved above a
-  mod it depends on. Install a mod by typing its GitHub repository, from a zip
-  you downloaded, or by dropping a zip on the window.
-- **Browse** searches GitHub for repositories with the topic
-  `serpents-gaze-mod` and lists the mods in each.
-- **Settings** sets the game folder if the manager can't find it, and an
-  optional GitHub token.
-
-### With the command line
-
-1. On Linux, run the install command above, which also installs `sgmod`. On
-   Windows, download `sgmod-windows.exe` from the
-   [releases page](https://github.com/HenryMBaldwin/sgmod/releases).
-2. Install SGMod into the game:
-
-   ```sh
-   sgmod setup
-   ```
-
-   On Windows, open the terminal in the folder you downloaded it to and type
-   `.\sgmod-windows.exe` in place of `sgmod`.
-
-   If the game doesn't have UE4SS yet, `setup` offers to install UE4SS's current
-   build from its
-   [experimental-latest release](https://github.com/UE4SS-RE/RE-UE4SS/releases/tag/experimental-latest).
-   To install UE4SS yourself instead, download
-   `UE4SS_v4.0.0-<number>-<commit>.zip` from that page and follow UE4SS's
-   [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
-
-3. On Linux, Steam runs the game through Proton, which only loads UE4SS with a
-   launch option. Right-click the game in Steam, choose **Properties**, and set
-   **Launch Options** to `WINEDLLOVERRIDES="dwmapi=n,b" %command%`.
-4. Install mods by GitHub repository, by link, or from a zip you downloaded. For
-   a repository that holds several mods, add `:` and the mod's name.
-   Dependencies come along when they're on GitHub:
-
-   ```sh
-   sgmod install someone/SomeMod
-   sgmod install someone/their-mods:SomeMod
-   sgmod install https://example.com/SomeMod-1.0.0.zip
-   sgmod install SomeMod-1.0.0.zip
-   ```
-
-`sgmod list` shows what's installed, `sgmod remove SomeMod` removes a mod,
-`sgmod update` upgrades every mod installed from GitHub, and running
-`sgmod setup` again upgrades SGMod. A mod keeps your
-settings when it upgrades. `sgmod` looks for the game in your Steam libraries;
-if it can't find it, add `--game <folder>` with the folder that contains
-`NinjaGarden`. To open that folder, right-click the game in Steam and choose
-**Manage > Browse local files**.
-
-UE4SS's default settings already enable everything SGMod needs.
-
-### By hand
-
-To install without the tool, extract `SGMod-<version>.zip` from the releases
-page into the game's folder. For each mod, copy the `mod` folder inside its zip
-into `NinjaGarden/Binaries/Win64/ue4ss/Mods` and rename the copy to the mod's
-name. A mod installed this way that adds new items may ask you to restart the
-game once after its first launch.
-
-SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
-functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it
-UE4SS crashes the game at startup when a mod hooks Blueprint code. The fix was
-merged into UE4SS in [#1522](https://github.com/UE4SS-RE/RE-UE4SS/pull/1522) but
-isn't in a UE4SS release yet.
+The mod manager then installs UE4SS and SGMod into the game, and installs,
+updates and orders your mods. The [user guide](docs/user-guide.md) covers what
+you need, the Steam launch option Linux requires, the `sgmod` command-line tool,
+installing by hand and troubleshooting.
 
 ## Writing a mod
 
