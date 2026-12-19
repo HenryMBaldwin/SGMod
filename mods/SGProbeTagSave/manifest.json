@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeTagSave",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks what the game does with a mod's unlock in a save while the mod's tags are missing.",
+  "dependencies": []
+}
