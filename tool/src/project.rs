@@ -17,6 +17,12 @@ const PACKAGE_FILES: [&str; 5] = [
     "LICENSE",
 ];
 const BUILD_DIR: &str = "dist";
+/// Built paks, packaged beside the mod's files and installed into the game's pak folder.
+pub const PAKS_DIR: &str = "paks";
+/// The mod's Unreal project, which sgmod pak builds paks from; never packaged.
+pub const UNREAL_DIR: &str = "unreal";
+/// Files UnrealPak writes for one pak.
+const PAK_EXTENSIONS: [&str; 3] = ["pak", "utoc", "ucas"];
 
 #[derive(Debug)]
 pub struct Project {
@@ -51,8 +57,51 @@ impl Project {
         self.root.join(BUILD_DIR)
     }
 
+    pub fn paks_dir(&self) -> PathBuf {
+        self.root.join(PAKS_DIR)
+    }
+
+    pub fn unreal_dir(&self) -> PathBuf {
+        self.root.join(UNREAL_DIR)
+    }
+
+    /// The pak files in paks/, by name.
+    pub fn pak_files(&self) -> Result<Vec<String>> {
+        let folder = self.paks_dir();
+        if !folder.is_dir() {
+            return Ok(Vec::new());
+        }
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(&folder)
+            .with_context(|| format!("could not read {}", folder.display()))?
+        {
+            let path = entry?.path();
+            let is_pak = path
+                .extension()
+                .is_some_and(|extension| PAK_EXTENSIONS.iter().any(|pak| extension == *pak));
+            if path.is_file() && is_pak {
+                names.push(
+                    path.file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    /// Whether path, inside the project, is one of the built paks or the folder that holds them.
+    pub fn is_pak_path(&self, path: &Path) -> bool {
+        path.strip_prefix(&self.root)
+            .ok()
+            .and_then(|relative| relative.components().next())
+            .is_some_and(|first| first.as_os_str() == PAKS_DIR)
+    }
+
     /// The mod's own files, relative to the project root and sorted: everything except package files, the build
-    /// folder and hidden files.
+    /// folder, paks, the Unreal project and hidden files.
     pub fn mod_files(&self) -> Result<Vec<PathBuf>> {
         let mut files = Vec::new();
         let walker = WalkDir::new(&self.root)
@@ -82,7 +131,9 @@ impl Project {
             return false;
         };
         let package_file = names.len() == 1 && PACKAGE_FILES.contains(&first.as_str());
-        first != BUILD_DIR && !package_file && !names.iter().any(|name| name.starts_with('.'))
+        ![BUILD_DIR, PAKS_DIR, UNREAL_DIR].contains(&first.as_str())
+            && !package_file
+            && !names.iter().any(|name| name.starts_with('.'))
     }
 
     /// Writes .luarc.json so lua-language-server reads SGMod's and UE4SS's types from the game.
@@ -126,6 +177,8 @@ mod tests {
             "scripts/helpers/util.lua",
             "assets/icon.png",
             "dist/MyMod-0.1.0.zip",
+            "paks/MyMod_P.pak",
+            "unreal/NinjaGarden.uproject",
             ".git/HEAD",
             ".luarc.json",
         ]);
@@ -153,9 +206,28 @@ mod tests {
         assert!(project.is_mod_path(&root.join("assets/README.md")));
         assert!(!project.is_mod_path(&root.join("README.md")));
         assert!(!project.is_mod_path(&root.join("dist/MyMod-0.1.0.zip")));
+        assert!(!project.is_mod_path(&root.join("paks/MyMod_P.pak")));
+        assert!(!project.is_mod_path(&root.join("unreal/Content/Mods/MyMod/SM_Hat.uasset")));
         assert!(!project.is_mod_path(&root.join(".git/index")));
         assert!(!project.is_mod_path(&root.join("scripts/.main.lua.swp")));
         assert!(!project.is_mod_path(std::path::Path::new("/elsewhere/main.lua")));
+    }
+
+    #[test]
+    fn pak_files_are_the_unreal_pak_files_in_paks() {
+        let (folder, project) = project_with(&[
+            "paks/MyMod_P.utoc",
+            "paks/MyMod_P.pak",
+            "paks/MyMod_P.ucas",
+            "paks/notes.txt",
+            "paks/old/Other_P.pak",
+        ]);
+        assert_eq!(
+            project.pak_files().unwrap(),
+            ["MyMod_P.pak", "MyMod_P.ucas", "MyMod_P.utoc"]
+        );
+        assert!(project.is_pak_path(&folder.path().join("paks/MyMod_P.pak")));
+        assert!(!project.is_pak_path(&folder.path().join("scripts/main.lua")));
     }
 
     #[test]

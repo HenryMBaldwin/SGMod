@@ -22,6 +22,8 @@ const SETTLE_TIME: Duration = Duration::from_millis(200);
 pub struct DeployReport {
     pub copied: usize,
     pub removed: usize,
+    /// Pak files copied into or removed from the game's pak folder.
+    pub paks: usize,
 }
 
 /// Mirrors the project's mod files into the game's Mods folder, with enabled.txt so UE4SS starts the mod.
@@ -72,7 +74,47 @@ pub fn deploy(project: &Project, game: &Game) -> Result<DeployReport> {
             std::fs::remove_dir(entry.path())?;
         }
     }
+    report.paks = deploy_paks(project, game)?;
     Ok(report)
+}
+
+/// Mirrors the project's paks/ into the mod's folder of paks in the game; returns how many files it copied or removed.
+fn deploy_paks(project: &Project, game: &Game) -> Result<usize> {
+    let names = project.pak_files()?;
+    let target = game.mod_paks_dir(project.name());
+    let mut changed = 0;
+    if !names.is_empty() {
+        std::fs::create_dir_all(&target)
+            .with_context(|| format!("could not create {}", target.display()))?;
+    }
+    for name in &names {
+        let contents = std::fs::read(project.paks_dir().join(name))?;
+        let destination = target.join(name);
+        if std::fs::read(&destination).ok().as_deref() != Some(contents.as_slice()) {
+            std::fs::write(&destination, contents)
+                .with_context(|| format!("could not write {}", destination.display()))?;
+            changed += 1;
+        }
+    }
+    if target.is_dir() {
+        for entry in std::fs::read_dir(&target)? {
+            let path = entry?.path();
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned();
+            if !names.contains(&name) {
+                std::fs::remove_file(&path)
+                    .with_context(|| format!("could not remove {}", path.display()))?;
+                changed += 1;
+            }
+        }
+        if names.is_empty() {
+            std::fs::remove_dir(&target)?;
+        }
+    }
+    Ok(changed)
 }
 
 fn is_kept(relative: &Path) -> bool {
@@ -110,7 +152,11 @@ fn changes_mod_files(project: &Project, event: &notify::Result<notify::Event>) -
         event.kind,
         notify::EventKind::Create(_) | notify::EventKind::Modify(_) | notify::EventKind::Remove(_)
     );
-    writes && event.paths.iter().any(|path| project.is_mod_path(path))
+    writes
+        && event
+            .paths
+            .iter()
+            .any(|path| project.is_mod_path(path) || project.is_pak_path(path))
 }
 
 #[cfg(test)]
@@ -145,7 +191,8 @@ mod tests {
             report,
             DeployReport {
                 copied: 2,
-                removed: 0
+                removed: 0,
+                paks: 0
             }
         );
         assert!(installed.join("manifest.json").is_file());
@@ -170,10 +217,36 @@ mod tests {
             deploy(&project, &game).unwrap(),
             DeployReport {
                 copied: 1,
-                removed: 1
+                removed: 1,
+                paks: 0
             }
         );
         assert!(!game.mods_dir().join("MyMod/scripts/extra.lua").exists());
+    }
+
+    #[test]
+    fn mirrors_paks_into_the_games_pak_folder() {
+        let (_folder, project, game) = setup();
+        std::fs::create_dir_all(project.paks_dir()).unwrap();
+        std::fs::write(project.paks_dir().join("MyMod_P.pak"), "v1").unwrap();
+        std::fs::write(project.paks_dir().join("MyMod_P.utoc"), "v1").unwrap();
+        assert_eq!(deploy(&project, &game).unwrap().paks, 2);
+        assert_eq!(deploy(&project, &game).unwrap().paks, 0);
+        let folder = game.mod_paks_dir("MyMod");
+        assert!(folder.join("MyMod_P.utoc").is_file());
+
+        std::fs::write(project.paks_dir().join("MyMod_P.pak"), "v2").unwrap();
+        std::fs::remove_file(project.paks_dir().join("MyMod_P.utoc")).unwrap();
+        assert_eq!(deploy(&project, &game).unwrap().paks, 2);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("MyMod_P.pak")).unwrap(),
+            "v2"
+        );
+        assert!(!folder.join("MyMod_P.utoc").exists());
+
+        std::fs::remove_dir_all(project.paks_dir()).unwrap();
+        assert_eq!(deploy(&project, &game).unwrap().paks, 1);
+        assert!(!folder.exists());
     }
 
     #[test]

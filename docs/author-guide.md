@@ -13,6 +13,7 @@ assumes you can read and write a little Lua.
 - [The player](#the-player)
 - [Events](#events)
 - [Adding new items](#adding-new-items)
+- [Meshes, textures and other assets](#meshes-textures-and-other-assets)
 - [Hooks](#hooks)
 - [Other tools](#other-tools)
 - [Using UE4SS directly](#using-ue4ss-directly)
@@ -35,7 +36,9 @@ You need:
    cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod
    ```
 
-3. Optionally, an editor with [lua-language-server](https://luals.github.io/),
+3. Only if your mod brings its own meshes or textures, Unreal Engine 5.8. See
+   [Meshes, textures and other assets](#meshes-textures-and-other-assets).
+4. Optionally, an editor with [lua-language-server](https://luals.github.io/),
    such as VS Code with the Lua extension, which gives you completion,
    documentation and error checking as you type.
 
@@ -532,6 +535,63 @@ New items have some limits:
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
 
+## Meshes, textures and other assets
+
+A mod can bring its own meshes, textures and physics assets. You build them in
+Unreal Engine 5.8, the version the game uses, and `sgmod` packs them into paks
+that the game loads at startup.
+
+You need Unreal Engine 5.8: on Windows, from the Epic Games Launcher; on Linux,
+built from source. `sgmod` looks in the standard install locations. If yours is
+somewhere else, pass `--engine <folder>` or set `UE_ROOT` to the folder that
+contains `Engine`.
+
+In your mod project, run:
+
+```sh
+sgmod unreal
+```
+
+This creates an Unreal project in `unreal/`. It's named `NinjaGarden`, like the
+game's, so your assets get the same kind of paths as the game's. Open
+`unreal/NinjaGarden.uproject` in the editor and put your assets in
+`Content/Mods/<YourMod>/`. Only that folder goes into the pak.
+
+To use one of the game's own assets, such as a material, make a stand-in at the
+same path in your project and use it. A stand-in for
+`/Game/Characters/Enemies/Majin/BerserkerBoss/Materials/MI_BerserkerBoss_Armor`
+is a material instance with that name in that folder. The pak leaves stand-ins
+out, so in the game your asset uses the real one.
+
+When your assets are ready, run:
+
+```sh
+sgmod pak
+```
+
+It cooks `Content/Mods/<YourMod>/` and writes the paks into `paks/`. The logs
+are in `unreal/Saved/sgmod/`. `sgmod dev` copies the paks into the game's
+`Content/Paks/~mods/<YourMod>/` folder. Restart the game after a pak changes,
+because the game only loads paks when it starts. `sgmod package` includes the
+paks in your release, and installing or removing your mod installs or removes
+them.
+
+On Linux, the editor can't compile shaders for the Windows game, so a pak cooked
+on Linux works only if it needs no new shaders. Meshes, skeletal meshes,
+textures, physics assets, and material instances of the game's materials all
+work. A new material has to be cooked on Windows.
+
+In Lua, load an asset by its path. The path is the folder, then the asset name
+twice, separated by a dot:
+
+```lua
+local hat = sg.assets.load("/Game/Mods/MyHat/SM_Hat.SM_Hat")
+```
+
+To show a mesh on a character, add a component with UE4SS's
+`AddComponentByClass`, set its mesh with `SetStaticMesh` or
+`SetSkeletalMeshAsset`, and attach it to a bone with `K2_AttachToComponent`.
+
 ## Hooks
 
 A hook runs your code whenever one of the game's functions runs:
@@ -605,7 +665,8 @@ end
   make to it there are still in place when the game sets it up.
 - `sg.find.first(class)` and `sg.find.all(class)` find live objects by class
   name. `find.all` is slow, so avoid it in code that runs every frame.
-- `sg.assets.load(path)` loads one of the game's assets, such as a texture.
+- `sg.assets.load(path)` loads an asset, such as a texture, from the game or
+  from a mod's pak.
   `sg.assets.find(path)` returns it only if it's already loaded.
 - `sg.on_unload(fn)` runs `fn` when your mod is reloaded or switched off. Use it
   to undo changes your mod made to the game.

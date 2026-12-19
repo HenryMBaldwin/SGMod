@@ -74,6 +74,16 @@ impl Game {
         self.root.join(UE4SS).join("Mods")
     }
 
+    /// The folder the game mounts mod paks from at startup.
+    pub fn paks_dir(&self) -> PathBuf {
+        self.root.join("NinjaGarden/Content/Paks/~mods")
+    }
+
+    /// The folder of one mod's paks.
+    pub fn mod_paks_dir(&self, name: &str) -> PathBuf {
+        self.paks_dir().join(name)
+    }
+
     /// The folder of extra gameplay tag files the game reads at startup.
     pub fn tags_dir(&self) -> PathBuf {
         self.root.join("NinjaGarden/Config/Tags")

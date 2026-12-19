@@ -143,6 +143,8 @@ can.
 3. For each mod, copy the `mod` folder inside its zip into
    `NinjaGarden/Binaries/Win64/ue4ss/Mods` and rename the copy to the mod's
    name.
+4. If a mod's zip has a `paks` folder, copy it into `NinjaGarden/Content/Paks/~mods`
+   (make that folder if it's missing) and rename the copy to the mod's name.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it,

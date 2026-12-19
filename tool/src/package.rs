@@ -9,7 +9,7 @@ use zip::{CompressionMethod, DateTime, ZipWriter};
 
 use walkdir::WalkDir;
 
-use crate::project::Project;
+use crate::project::{PAKS_DIR, Project};
 
 const ICON_SIZE: usize = 256;
 /// Folder inside the package that holds the mod's own files.
@@ -128,6 +128,11 @@ fn build_into(project: &Project, build_dir: &Path) -> Result<PathBuf> {
         archive.start_file(name, options)?;
         archive.write_all(&std::fs::read(project.root.join(&relative))?)?;
     }
+    let stored = options.compression_method(CompressionMethod::Stored);
+    for name in project.pak_files()? {
+        archive.start_file(format!("{PAKS_DIR}/{name}"), stored)?;
+        archive.write_all(&std::fs::read(project.paks_dir().join(&name))?)?;
+    }
     archive.start_file(format!("{MOD_DIR}/manifest.json"), options)?;
     archive.write_all(&std::fs::read(project.root.join("manifest.json"))?)?;
     archive.start_file(format!("{MOD_DIR}/enabled.txt"), options)?;
@@ -191,6 +196,33 @@ mod tests {
                 "mod/manifest.json",
                 "mod/scripts/main.lua"
             ]
+        );
+    }
+
+    #[test]
+    fn packages_built_paks_beside_the_mod_and_leaves_out_the_unreal_project() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = new::create(parent.path(), "MyMod").unwrap();
+        for file in [
+            "paks/MyMod_P.pak",
+            "paks/MyMod_P.utoc",
+            "unreal/NinjaGarden.uproject",
+        ] {
+            std::fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+            std::fs::write(root.join(file), "x").unwrap();
+        }
+        let path = build(&Project::find(&root).unwrap()).unwrap();
+        let names = entries(&path);
+        assert!(names.contains(&"paks/MyMod_P.pak".to_string()), "{names:?}");
+        assert!(
+            names.contains(&"paks/MyMod_P.utoc".to_string()),
+            "{names:?}"
+        );
+        assert!(
+            !names
+                .iter()
+                .any(|name| name.contains("unreal") || name.starts_with("mod/paks")),
+            "{names:?}"
         );
     }
 

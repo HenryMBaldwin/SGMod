@@ -8,8 +8,9 @@ use clap::{Parser, Subcommand};
 
 use sgmod::actions::{self, UE4SS_RELEASE_PAGE};
 use sgmod::game::Game;
+use sgmod::pak::Engine;
 use sgmod::project::Project;
-use sgmod::{deploy, install, new, package, tags};
+use sgmod::{deploy, install, new, package, pak, tags, unreal};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -36,6 +37,14 @@ enum Command {
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
+    },
+    /// Create the mod's Unreal project in unreal/, for meshes, textures and other assets
+    Unreal,
+    /// Cook the assets in the mod's Unreal project and pack them into paks/
+    Pak {
+        /// The Unreal Engine 5.8 folder that contains Engine (default: a standard install)
+        #[arg(long, env = "UE_ROOT")]
+        engine: Option<PathBuf>,
     },
     /// Build the mod's release zip into dist/
     Package {
@@ -169,12 +178,21 @@ fn main() -> Result<()> {
             let print = |report: Result<deploy::DeployReport>| {
                 match report {
                     Ok(report) if watch && report == deploy::DeployReport::default() => {}
-                    Ok(report) => println!(
-                        "{}: {} copied, {} removed",
-                        target.display(),
-                        report.copied,
-                        report.removed
-                    ),
+                    Ok(report) => {
+                        println!(
+                            "{}: {} copied, {} removed",
+                            target.display(),
+                            report.copied,
+                            report.removed
+                        );
+                        if report.paks > 0 {
+                            println!(
+                                "{}: {} pak files changed; restart the game to load them",
+                                game.mod_paks_dir(project.name()).display(),
+                                report.paks
+                            );
+                        }
+                    }
                     Err(error) => eprintln!("error: {error:#}"),
                 }
                 declare_tags(&project, &game);
@@ -259,6 +277,26 @@ fn main() -> Result<()> {
             let game = Game::locate(game.as_deref())?;
             install::remove(&name, &game)?;
             println!("removed {name}");
+        }
+        Command::Unreal => {
+            let project = Project::find(&current)?;
+            let content = unreal::create(&project)?;
+            println!("created {}", project.unreal_dir().display());
+            println!(
+                "put the mod's assets in {}, then run sgmod pak",
+                content.display()
+            );
+        }
+        Command::Pak { engine } => {
+            let project = Project::find(&current)?;
+            let engine = Engine::locate(engine.as_deref())?;
+            let built = pak::build(&project, &engine, |step| println!("{step}"))?;
+            for file in &built.files {
+                println!("  {file}");
+            }
+            for path in &built.paks {
+                println!("wrote {}", path.display());
+            }
         }
         Command::Package { all: false } => {
             let project = Project::find(&current)?;

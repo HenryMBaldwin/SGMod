@@ -1,0 +1,27 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "",
+  "Category": "",
+  "Description": "",
+  "Plugins": [
+    {
+      "Name": "PythonScriptPlugin",
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "Enabled": true
+    },
+    {
+      "Name": "SGModKit",
+      "Enabled": true
+    }
+  ],
+  "Modules": [
+    {
+      "Name": "ModKit",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

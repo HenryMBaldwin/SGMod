@@ -1,0 +1,58 @@
+#pragma once
+
+#include "Kismet/BlueprintFunctionLibrary.h"
+#include "SGModKitLibrary.generated.h"
+
+class UPhysicsAsset;
+class USkeletalMesh;
+
+USTRUCT(BlueprintType)
+struct FSGModKitPhysicsSettings
+{
+	GENERATED_BODY()
+
+	/** Bones whose bodies follow the mesh instead of simulating. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	TArray<FName> KinematicBones;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float SwingLimitDegrees = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float TwistLimitDegrees = 5.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float LinearDamping = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float AngularDamping = 0.5f;
+
+	/** Acceleration-mode spring pulling each joint back to its reference pose; 0 turns the drive off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float DriveStiffness = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float DriveDamping = 0.f;
+
+	/** Bone whose body becomes a collision sphere that every other body collides with; None for no sphere. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	FName CollisionBone;
+
+	/** Sphere centre in the mesh's component space, in cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	FVector CollisionCenter = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SGMod Kit")
+	float CollisionRadius = 0.f;
+};
+
+UCLASS()
+class USGModKitLibrary : public UBlueprintFunctionLibrary
+{
+	GENERATED_BODY()
+
+public:
+	/** Builds a physics asset with a capsule on every bone and limited constraints between them, and assigns it to the mesh. */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static UPhysicsAsset* CreatePhysicsAsset(USkeletalMesh* Mesh, const FString& AssetPath, const FSGModKitPhysicsSettings& Settings);
+};

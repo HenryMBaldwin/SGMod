@@ -22,6 +22,17 @@ pub fn game() -> (tempfile::TempDir, Game) {
 
 /// The zip sgmod package builds for a new mod with this version and these dependencies, and one item if content.
 pub fn packaged(name: &str, version: &str, dependencies: &[&str], content: bool) -> Vec<u8> {
+    packaged_with(name, version, dependencies, content, &[])
+}
+
+/// packaged, with extra files written into the project first, as (path, contents).
+pub fn packaged_with(
+    name: &str,
+    version: &str,
+    dependencies: &[&str],
+    content: bool,
+    files: &[(&str, &str)],
+) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let root = new::create(folder.path(), name).unwrap();
     let mut manifest = Manifest::load(&root.join("manifest.json")).unwrap();
@@ -34,6 +45,11 @@ pub fn packaged(name: &str, version: &str, dependencies: &[&str], content: bool)
             r#"{ "items": [ { "id": "Fast", "from": "seed:HealStatBuff" } ] }"#,
         )
         .unwrap();
+    }
+    for (path, contents) in files {
+        let path = root.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, contents).unwrap();
     }
     let path = package::build(&Project::find(&root).unwrap()).unwrap();
     std::fs::read(path).unwrap()

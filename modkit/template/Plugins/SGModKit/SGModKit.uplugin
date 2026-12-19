@@ -1,0 +1,10 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "SGMod Kit",
+  "Description": "Editor helpers for building Serpent's Gaze mod content.",
+  "Category": "Editor",
+  "CanContainContent": false,
+  "Modules": [{ "Name": "SGModKitEditor", "Type": "Editor", "LoadingPhase": "Default" }]
+}

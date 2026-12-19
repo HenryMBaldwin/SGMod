@@ -9,6 +9,7 @@ use zip::ZipArchive;
 use crate::deploy::KEPT_FILES;
 use crate::game::Game;
 use crate::manifest::{Manifest, is_valid_name};
+use crate::project::PAKS_DIR;
 use crate::tags::{self, Declared};
 
 const MOD_DIR: &str = "mod";
@@ -30,6 +31,8 @@ pub struct Installed {
     /// Dependencies, as the manifest names them, that aren't installed.
     pub missing: Vec<String>,
     pub tags: Result<Option<Declared>>,
+    /// How many pak files it put in the game's pak folder.
+    pub paks: usize,
 }
 
 /// An installed mod.
@@ -87,6 +90,7 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
     }
     std::fs::rename(&staging, &target)
         .with_context(|| format!("could not move the mod into {}", target.display()))?;
+    let paks = install_paks(&mut archive, game, &manifest.name)?;
 
     let missing = manifest
         .dependencies
@@ -100,7 +104,26 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
         version: manifest.version_number,
         previous,
         missing,
+        paks,
     })
+}
+
+/// Replaces the mod's folder of paks with the package's paks/ files, or removes it when there are none; returns how
+/// many it wrote.
+fn install_paks(archive: &mut ZipArchive<Cursor<&[u8]>>, game: &Game, name: &str) -> Result<usize> {
+    let target = game.mod_paks_dir(name);
+    let staging = game.paks_dir().join(format!(".sgmod-install-{name}"));
+    remove_dir_if_present(&staging)?;
+    let written = extract(archive, &staging, |path| {
+        let relative = path.strip_prefix(PAKS_DIR).ok()?;
+        (relative.components().count() == 1).then(|| relative.to_path_buf())
+    })?;
+    remove_dir_if_present(&target)?;
+    if written > 0 {
+        std::fs::rename(&staging, &target)
+            .with_context(|| format!("could not move the paks into {}", target.display()))?;
+    }
+    Ok(written)
 }
 
 /// Installs an SGMod release zip into the game folder, replacing the installed library and loader; returns the
@@ -189,7 +212,7 @@ pub fn write_source(game: &Game, name: &str, source: &str) -> Result<()> {
         .with_context(|| format!("could not write {}", path.display()))
 }
 
-/// Deletes an installed mod's folder and its gameplay tag file.
+/// Deletes an installed mod's folder, its paks and its gameplay tag file.
 pub fn remove(name: &str, game: &Game) -> Result<()> {
     if !is_valid_name(name) {
         bail!("{name:?} is not a mod name");
@@ -200,6 +223,7 @@ pub fn remove(name: &str, game: &Game) -> Result<()> {
     }
     std::fs::remove_dir_all(&target)
         .with_context(|| format!("could not remove {}", target.display()))?;
+    remove_dir_if_present(&game.mod_paks_dir(name))?;
     let tag_file = game.tags_dir().join(format!("SGMod_{name}.ini"));
     if tag_file.is_file() {
         std::fs::remove_file(&tag_file)
@@ -290,7 +314,7 @@ mod tests {
 
     use super::*;
 
-    use crate::testing::{game, packaged};
+    use crate::testing::{game, packaged, packaged_with};
 
     const UE4SS: &str = "NinjaGarden/Binaries/Win64/ue4ss";
 
@@ -329,6 +353,47 @@ mod tests {
         assert!(target.join("config.lua").is_file() && target.join("state.lua").is_file());
         assert!(!target.join("scripts/old.lua").exists());
         assert!(!game.mods_dir().join(".sgmod-install-Speedy").exists());
+    }
+
+    #[test]
+    fn installs_paks_into_the_games_pak_folder_and_removes_them_with_the_mod() {
+        let (_folder, game) = game();
+        let paks = [("paks/Hat_P.pak", "pak"), ("paks/Hat_P.utoc", "utoc")];
+        let installed =
+            install_mod(&packaged_with("Hat", "1.0.0", &[], false, &paks), &game).unwrap();
+        assert_eq!(installed.paks, 2);
+        let folder = game.paks_dir().join("Hat");
+        assert_eq!(
+            std::fs::read_to_string(folder.join("Hat_P.pak")).unwrap(),
+            "pak"
+        );
+        assert!(folder.join("Hat_P.utoc").is_file());
+        assert!(!game.mods_dir().join("Hat/paks").exists());
+        assert!(!game.paks_dir().join(".sgmod-install-Hat").exists());
+
+        let upgraded = install_mod(
+            &packaged_with("Hat", "1.1.0", &[], false, &paks[..1]),
+            &game,
+        )
+        .unwrap();
+        assert_eq!(upgraded.paks, 1);
+        assert!(!folder.join("Hat_P.utoc").exists());
+
+        remove("Hat", &game).unwrap();
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn an_upgrade_without_paks_removes_the_old_ones() {
+        let (_folder, game) = game();
+        install_mod(
+            &packaged_with("Hat", "1.0.0", &[], false, &[("paks/Hat_P.pak", "pak")]),
+            &game,
+        )
+        .unwrap();
+        let installed = install_mod(&packaged("Hat", "1.1.0", &[], false), &game).unwrap();
+        assert_eq!(installed.paks, 0);
+        assert!(!game.paks_dir().join("Hat").exists());
     }
 
     #[test]

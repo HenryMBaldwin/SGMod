@@ -113,6 +113,12 @@ impl InstallOutcome {
                     installed.name, installed.version, done.from
                 ),
             });
+            if installed.paks > 0 {
+                lines.push(format!(
+                    "{} pak files for {}; the game loads them when it next starts",
+                    installed.paks, installed.name
+                ));
+            }
             match &installed.tags {
                 Ok(Some(declared)) if declared.added > 0 => lines.push(format!(
                     "wrote {} new item tags for {}",

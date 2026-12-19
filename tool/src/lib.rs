@@ -9,8 +9,10 @@ pub mod manifest;
 pub mod new;
 pub mod order;
 pub mod package;
+pub mod pak;
 pub mod project;
 pub mod tags;
+pub mod unreal;
 
 #[cfg(test)]
 mod testing;
