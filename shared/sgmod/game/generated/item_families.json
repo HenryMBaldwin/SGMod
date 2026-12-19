@@ -1,11 +1,11 @@
 {
-  "ability_upgrade": "AbilityUpgrade",
+  "attribute": "Weed",
   "blessing": "Blessing",
+  "calling": "Mushroom",
   "class": "Class",
   "minor_blessing": "MinorBlessing",
-  "mushroom": "Mushroom",
+  "relic": "Utility",
   "seed": "Seed",
-  "utility": "Utility",
   "weapon": "Tree",
-  "weed": "Weed"
+  "weapon_mastery": "AbilityUpgrade"
 }

@@ -7,7 +7,7 @@
       "description": "Gain 1 Dexterity.",
       "rarity": "rare",
       "price": 275,
-      "effect_from": "weed:Swiftness"
+      "effect_from": "attribute:Swiftness"
     }
   ]
 }

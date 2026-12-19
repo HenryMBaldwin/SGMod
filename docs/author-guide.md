@@ -234,17 +234,17 @@ An item has these fields:
 | `tag`         | `"Item.Seed.KillHeal"` | The game's gameplay tag for the item.      |
 | `object`      |                        | The game's own item object, for UE4SS use. |
 
-Each kind matches a category the game shows, though not always by the same name:
+Each kind is a category the game shows:
 
 | Kind              | In the game      | Example                                       |
 | ----------------- | ---------------- | --------------------------------------------- |
 | `seed`            | Seeds            | `KillHeal`, "Blessed Seedling"                |
 | `blessing`        | Blessings        | `AttackSpeed`, from a deity's statue          |
 | `minor_blessing`  | Minor Blessings  | none in the current version of the game       |
-| `mushroom`        | Callings         | `Hubris`, `SpeedFreak` ("Galesworn")          |
-| `ability_upgrade` | Weapon Masteries | `Mace.Special.Channel`                        |
-| `utility`         | Relics           | `Windform`, "Bottled Djinn"                   |
-| `weed`            | Attributes       | `Swiftness`, which the game calls "Dexterity" |
+| `calling`         | Callings         | `Hubris`, `SpeedFreak` ("Galesworn")          |
+| `weapon_mastery`  | Weapon Masteries | `Mace.Special.Channel`                        |
+| `relic`           | Relics           | `Windform`, "Bottled Djinn"                   |
+| `attribute`       | Attributes       | `Swiftness`, which the game calls "Dexterity" |
 | `weapon`          | Weapons          | `Broadsword`                                  |
 | `class`           | Classes          | `Caster`, "Aspect of the Dreamer"             |
 
@@ -349,7 +349,7 @@ effect. Describe your items in a file called `content.json` in your project:
       "description": "Gain 1 Dexterity.",
       "rarity": "rare",
       "price": 275,
-      "effect_from": "weed:Swiftness"
+      "effect_from": "attribute:Swiftness"
     }
   ]
 }

@@ -49,7 +49,7 @@ local function check_entry(entry, label, problems)
         problem('from must be "<kind>:<id>", such as "seed:HealStatBuff"')
     end
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
-        problem('effect_from must be "<kind>:<id>", such as "weed:Swiftness"')
+        problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
     end
     for _, field in ipairs({ "name", "description" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then

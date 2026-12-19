@@ -190,7 +190,7 @@ return {
             assert(blessing.kind == "blessing" and blessing.rarity == "common")
             assert(blessing.deity_tag == nil and blessing.deity == nil)
 
-            local upgrade = items.get("ability_upgrade", "Mace.Special2.ChargeAoe")
+            local upgrade = items.get("weapon_mastery", "Mace.Special2.ChargeAoe")
             assert(upgrade and upgrade.rarity == "rare")
 
             local weapon = items.get("weapon", "Mace")

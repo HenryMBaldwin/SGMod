@@ -8,7 +8,7 @@ local util = require("sgmod.core.util")
 
 local Items = {}
 
----@alias SG.ItemKind "seed"|"blessing"|"minor_blessing"|"ability_upgrade"|"utility"|"mushroom"|"weed"|"weapon"|"class"|string
+---@alias SG.ItemKind "seed"|"blessing"|"minor_blessing"|"weapon_mastery"|"relic"|"calling"|"attribute"|"weapon"|"class"|string
 
 ---@class SG.Item
 ---@field id string The tag without its Item.<Kind>. prefix, or the asset name when there is no tag.
@@ -309,10 +309,10 @@ end
 ---@return SG.Item?
 ---@overload fun(kind: "seed", id: SG.SeedId|string): SG.Item?
 ---@overload fun(kind: "blessing", id: SG.BlessingId|string): SG.Item?
----@overload fun(kind: "mushroom", id: SG.MushroomId|string): SG.Item?
----@overload fun(kind: "ability_upgrade", id: SG.AbilityUpgradeId|string): SG.Item?
----@overload fun(kind: "utility", id: SG.UtilityId|string): SG.Item?
----@overload fun(kind: "weed", id: SG.WeedId|string): SG.Item?
+---@overload fun(kind: "calling", id: SG.CallingId|string): SG.Item?
+---@overload fun(kind: "weapon_mastery", id: SG.WeaponMasteryId|string): SG.Item?
+---@overload fun(kind: "relic", id: SG.RelicId|string): SG.Item?
+---@overload fun(kind: "attribute", id: SG.AttributeId|string): SG.Item?
 ---@overload fun(kind: "weapon", id: SG.WeaponId|string): SG.Item?
 ---@overload fun(kind: "class", id: SG.ClassId|string): SG.Item?
 function Items.get(kind, id)

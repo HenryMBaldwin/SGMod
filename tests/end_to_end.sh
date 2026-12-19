@@ -30,7 +30,7 @@ JSON
 "$sgmod" new Addon >/dev/null
 cat >Addon/content.json <<'JSON'
 { "items": [ { "id": "Swift", "from": "seed:TemporaryHeals", "name": "Swift Relief",
-  "rarity": "legendary", "effect_from": "weed:Swiftness" } ] }
+  "rarity": "legendary", "effect_from": "attribute:Swiftness" } ] }
 JSON
 python3 - Addon/manifest.json <<'PY'
 import json, sys

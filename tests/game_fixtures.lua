@@ -23,7 +23,7 @@ function Fixtures.seed(stub)
     return require("sgmod").content.items.describe(object)
 end
 
-function Fixtures.weed(stub)
+function Fixtures.attribute(stub)
     local object = stub.object("Weed_StatSwiftness", "NG_ItemAsset", {
         ItemTag = { TagName = FName("Item.Weed.Swiftness") },
         ItemName = text("Dexterity"),

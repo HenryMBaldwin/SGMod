@@ -59,7 +59,7 @@ fixtures.allow_construction(stub)
 local _, entries, added = fixtures.asset_manager(stub)
 fixtures.tag_library(stub, known_tags)
 local source = fixtures.with_container(fixtures.seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
-local effect = fixtures.weed(stub)
+local effect = fixtures.attribute(stub)
 fixtures.catalog_with(stub, { source.object, effect.object })
 
 dofile("ue4ss/Mods/SGModLoader/scripts/main.lua")

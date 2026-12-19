@@ -1,7 +1,7 @@
 ---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields
 
 local fixtures = require("game_fixtures")
-local seed, weed = fixtures.seed, fixtures.weed
+local seed, attribute = fixtures.seed, fixtures.attribute
 local allow_construction, asset_manager = fixtures.allow_construction, fixtures.asset_manager
 local tag_library, with_container, catalog_with = fixtures.tag_library, fixtures.with_container, fixtures.catalog_with
 
@@ -25,7 +25,7 @@ return {
         function(stub)
             local constructed = allow_construction(stub)
             local sg = require("sgmod")
-            local source, donor = seed(stub), weed(stub)
+            local source, donor = seed(stub), attribute(stub)
             local item, err = sg.register.clone(source, {
                 id = "SwiftRelief",
                 name = "Swift Relief",
@@ -146,7 +146,7 @@ return {
             local _, entries = asset_manager(stub)
             tag_library(stub, {})
             local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
-            local effect = weed(stub)
+            local effect = attribute(stub)
             catalog_with(stub, { source.object, effect.object })
             local folder = SGMOD_ROOT .. "/RegisterFolder"
             os.execute('mkdir -p "' .. folder .. '"')
@@ -159,7 +159,7 @@ return {
             write(
                 "content.json",
                 [[{ "items": [ { "id": "Swift", "from": "seed:TemporaryHeals",
-                "name": "Swift Relief", "rarity": "legendary", "effect_from": "weed:Swiftness" } ] }]]
+                "name": "Swift Relief", "rarity": "legendary", "effect_from": "attribute:Swiftness" } ] }]]
             )
             local sg = require("sgmod")
             local loaded = require("sgmod.loader").run({

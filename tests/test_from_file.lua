@@ -18,7 +18,7 @@ return {
 {
   "items": [
     { "id": "Quickening", "from": "seed:HealStatBuff", "name": "Quickening",
-      "description": "Gain 1 Dexterity.", "rarity": "rare", "price": 275, "effect_from": "weed:Swiftness" }
+      "description": "Gain 1 Dexterity.", "rarity": "rare", "price": 275, "effect_from": "attribute:Swiftness" }
   ]
 }]])
             assert(entries, err)
