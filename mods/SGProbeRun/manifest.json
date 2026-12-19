@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeRun",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Drives the player from the hub into a run with injected input, opens a seed chest and records how its offers are rolled.",
+  "dependencies": []
+}
