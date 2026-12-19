@@ -13,6 +13,8 @@ os.remove(temp_root)
 local ue4ss_root = temp_root .. "/NinjaGarden/Binaries/Win64/ue4ss"
 os.execute("mkdir -p '" .. ue4ss_root .. "/Mods'")
 SGMOD_ROOT = ue4ss_root .. "/Mods"
+SGMOD_SAVES = temp_root .. "/SaveGames/Steam"
+os.execute("mkdir -p '" .. SGMOD_SAVES .. "' && touch '" .. SGMOD_SAVES .. "/steam_autocloud.vdf'")
 
 local stub = require("ue4ss_stub")
 local real_print = print

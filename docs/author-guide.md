@@ -232,6 +232,21 @@ mod.state.visible = panel.visible
 mod:save_state()
 ```
 
+To keep your mod's state with the player's game saves, so that Steam Cloud
+carries it to their other computers, pass `cloud_state`:
+
+```lua
+local mod = sg.mod({ cloud_state = true })
+
+mod.state.hat = "vali"
+mod:save_state()
+```
+
+SGMod then saves to `sgmod_<YourMod>.sav` next to the game's own saves. If the
+mod already had a `state.lua`, the state in it is carried over the first time.
+If the game's save folder can't be found, the state stays in `state.lua` and
+your mod's log says so.
+
 The context also has `mod.log` for logging, `mod.paths` with the installed
 folder (`root`) and the paths of its `log`, `config` and `state` files, and
 `mod:disable(reason)`, which logs the reason and switches your mod off:

@@ -12,6 +12,27 @@ Paths.ue4ss_directory = Paths.mods_directory:match("^(.*)/[^/]+$") or "ue4ss"
 --- The game's Config/Tags folder, where the game reads extra gameplay tag files at startup.
 Paths.tags_directory = Paths.ue4ss_directory .. "/../../../Config/Tags"
 
+--- The game's Steam save folder, which Steam Cloud syncs, or nil when it can't be found.
+---@return string?
+function Paths.cloud_saves_directory()
+    -- Tests set SGMOD_SAVES to a temporary directory.
+    local directory = rawget(_G, "SGMOD_SAVES")
+    if not directory then
+        local local_app_data = os.getenv("LOCALAPPDATA")
+        if not local_app_data then
+            return nil
+        end
+        directory = local_app_data:gsub("\\", "/") .. "/SerpentsGaze/Saved/SaveGames/Steam"
+    end
+    -- Steam writes this file into every folder it syncs.
+    local marker = io.open(directory .. "/steam_autocloud.vdf", "r")
+    if not marker then
+        return nil
+    end
+    marker:close()
+    return directory
+end
+
 ---@class SG.ModPaths
 ---@field root string The mod's folder.
 ---@field log string The mod's log file.

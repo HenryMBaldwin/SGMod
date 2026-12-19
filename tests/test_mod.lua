@@ -185,6 +185,40 @@ return {
     },
 
     {
+        "cloud_state keeps state with the game's Steam saves, carrying over state.lua once",
+        function()
+            mod_folder("Clouded")
+            write(SGMOD_ROOT .. "/Clouded/state.lua", "return { hat = 'vali' }")
+            local mod = require("sgmod").mod({ name = "Clouded", cloud_state = true })
+            assert(mod.cloud_state and mod.paths.state == SGMOD_SAVES .. "/sgmod_Clouded.sav")
+            assert(mod.state.hat == "vali")
+            mod.state.hat = "batoush"
+            assert(mod:save_state())
+            for module_name in pairs(package.loaded) do
+                if module_name:match("^sgmod") then
+                    package.loaded[module_name] = nil
+                end
+            end
+            local reloaded = require("sgmod").mod({ name = "Clouded", cloud_state = true })
+            assert(reloaded.state.hat == "batoush")
+            assert(util.read_file(SGMOD_ROOT .. "/Clouded/state.lua"):match("vali"))
+        end,
+    },
+
+    {
+        "cloud_state falls back to state.lua when the cloud save folder is missing",
+        function(stub)
+            mod_folder("Grounded")
+            local saves = SGMOD_SAVES
+            SGMOD_SAVES = saves .. "/missing"
+            local ok, mod = pcall(require("sgmod").mod, { name = "Grounded", cloud_state = true })
+            SGMOD_SAVES = saves
+            assert(ok and not mod.cloud_state and mod.paths.state == SGMOD_ROOT .. "/Grounded/state.lua")
+            assert(stub.printed[#stub.printed]:match("Steam Cloud save folder was not found"))
+        end,
+    },
+
+    {
         "a failed state write keeps the previous state and reports false",
         function(stub)
             mod_folder("WriteFails")

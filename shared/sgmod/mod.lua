@@ -10,7 +10,8 @@ local util = require("sgmod.core.util")
 ---@field paths SG.ModPaths
 ---@field log SG.Logger
 ---@field config table Defaults merged with the mod's config.lua.
----@field state table Saved with save_state, loaded from state.lua.
+---@field state table Saved with save_state, loaded from state.lua, or from Steam Cloud with cloud_state.
+---@field cloud_state boolean True when state is kept in the game's Steam Cloud saves.
 ---@field config_defaults table? The defaults passed to the first sg.mod() call.
 local ModContext = {}
 ModContext.__index = ModContext
@@ -18,6 +19,7 @@ ModContext.__index = ModContext
 ---@class SG.ModOptions
 ---@field name string? The mod's folder name. Found automatically when omitted.
 ---@field config table? Default config values; the mod's config.lua overrides them. Used on the first call only.
+---@field cloud_state boolean? Keep state with the game's saves, which Steam Cloud syncs. Used on the first call only.
 
 local Mod = {}
 
@@ -82,14 +84,29 @@ local function load_config(mod, defaults)
     apply_log_level(mod)
 end
 
-local function create(name)
+local function create(name, cloud_state)
     local mod_paths = paths.for_mod(name)
-    local mod = setmetatable({ name = name, paths = mod_paths }, ModContext)
+    local mod = setmetatable({ name = name, paths = mod_paths, cloud_state = false }, ModContext)
     mod.log = log.new(name, mod_paths.log)
     log.use_as_core(mod.log)
-    local state, err = util.load_table(mod_paths.state)
+    local load_from = mod_paths.state
+    if cloud_state then
+        local directory = paths.cloud_saves_directory()
+        if directory then
+            local cloud_path = directory .. "/sgmod_" .. name .. ".sav"
+            -- Until the first cloud save, state comes from state.lua.
+            if util.read_file(cloud_path) or util.read_file(cloud_path .. ".tmp") then
+                load_from = cloud_path
+            end
+            mod_paths.state = cloud_path
+            mod.cloud_state = true
+        else
+            mod.log:warn("cloud_state: the game's Steam Cloud save folder was not found, so state stays in state.lua")
+        end
+    end
+    local state, err = util.load_table(load_from)
     if err then
-        mod.log:error("state.lua ignored: %s", err)
+        mod.log:error("%s ignored: %s", load_from, err)
     end
     mod.state = state or {}
     return mod
@@ -105,13 +122,14 @@ function Mod.get(options)
     end
     arguments.check("sg.mod", "options", options, "table", true)
     options = options or {}
+    arguments.check("sg.mod", "options.cloud_state", options.cloud_state, "boolean", true)
     local name = options.name or Mod.find_name()
     if not name then
         error('sg.mod: could not find the mod\'s folder; pass its name, sg.mod("MyMod")', 3)
     end
     local mod = cache[name]
     if not mod then
-        mod = create(name)
+        mod = create(name, options.cloud_state)
         cache[name] = mod
         mod.config_defaults = options.config
         load_config(mod, options.config)
@@ -121,7 +139,7 @@ function Mod.get(options)
     return mod
 end
 
---- Writes mod.state to state.lua.
+--- Writes mod.state to state.lua, or to the game's Steam Cloud saves with cloud_state.
 ---@return boolean ok
 function ModContext:save_state()
     local ok, err = util.save_table(self.paths.state, self.state)
