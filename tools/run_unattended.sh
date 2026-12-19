@@ -149,10 +149,9 @@ restore_enabled() {
 }
 
 restore() {
-    local restored_mods="$mods_txt.sgmod-restore" run_mod
+    local run_mod
     restore_enabled
-    sed -E "s/^([[:space:]]*$mod_name[[:space:]]*:[[:space:]]*)1([[:space:]]*)\$/\\10\\2/" "$snapshot/mods.txt" >"$restored_mods"
-    mv "$restored_mods" "$mods_txt"
+    cp -a "$snapshot/mods.txt" "$mods_txt"
     for run_mod in "${run_mods[@]}"; do
         rm -rf "$mods_directory/$run_mod"
         [[ -e "$snapshot/mods/$run_mod" ]] && mv "$snapshot/mods/$run_mod" "$mods_directory/$run_mod"

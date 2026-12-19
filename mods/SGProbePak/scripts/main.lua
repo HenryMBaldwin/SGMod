@@ -14,6 +14,8 @@ local mod = sg.mod({
         physics = true,
         -- "local" uses sg.player.attach, "player" passes the local PlayerState, "actor" uses sg.attach.
         attach_mode = "local",
+        -- Passed to sg.player.attach as options.offset when set.
+        offset = nil,
     },
 })
 
@@ -138,7 +140,7 @@ local function track_veil(component, label, move_frames, move, frames, done)
     sample()
 end
 
-local attach_options = { bone = mod.config.bone, physics = mod.config.physics }
+local attach_options = { bone = mod.config.bone, physics = mod.config.physics, offset = mod.config.offset }
 local hat
 if mod.config.attach_mode == "local" then
     hat = sg.player.attach(mod.config.mesh_path, attach_options)
@@ -166,6 +168,20 @@ local function measure(pawn)
     step("material", util.safe(function()
         return component:GetMaterial(0):GetFullName()
     end) or "none")
+    step("placement", util.safe(function()
+        local at = component:K2_GetComponentLocation()
+        local head = pawn.Mesh:GetSocketLocation(FName(mod.config.bone))
+        local scale = component:K2_GetComponentScale()
+        return string.format(
+            "%.0f %.0f %.0f cm from the %s bone, scale %.2f, visible %s",
+            at.X - head.X,
+            at.Y - head.Y,
+            at.Z - head.Z,
+            mod.config.bone,
+            scale.X,
+            tostring(component:IsVisible())
+        )
+    end) or "unknown")
     if not mod.config.physics then
         screenshot()
         return sg.timer.after_frames(SCREENSHOT_WAIT_FRAMES, finish)
