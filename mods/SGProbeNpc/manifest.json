@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeNpc",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Spawns the game's base interactable in the hub with an NPC's mesh and checks the game offers to interact with it.",
+  "dependencies": []
+}
