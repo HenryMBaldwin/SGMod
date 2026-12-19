@@ -102,6 +102,7 @@ local function swiftness()
 end
 
 local ITEM_MOD = "SGCheckRegistrationItem"
+local LOADER_MOD = "SGModLoader"
 
 -- The object in the game's item pool under the seed's tag, or nil.
 local function pooled()
@@ -135,11 +136,11 @@ local function wait_until(fn, done)
     end)
 end
 
--- Restarts and then uninstalls the item mod, checking its seed and claim at each step.
+-- Restarts the loader, which owns the seed, then uninstalls the loader and the item mod, checking the seed and claim.
 local function check_lifecycle(seed, done)
     local address = util.address(seed.object)
     report.claim_while_held = try_claim()
-    RestartMod(ITEM_MOD)
+    RestartMod(LOADER_MOD)
     wait_until(function()
         return pooled() == nil
     end, function(removed, frames)
@@ -152,6 +153,7 @@ local function check_lifecycle(seed, done)
             report.restart_returned_same_object = returned
             report.restart_returned_frames = returned_frames
             report.catalog_after_restart = sg.content.items.by_tag(SEED_TAG) ~= nil
+            UninstallMod(LOADER_MOD)
             UninstallMod(ITEM_MOD)
             wait_until(function()
                 return pooled() == nil
@@ -224,10 +226,10 @@ local function verify(seed)
                     not held.active and tostring(held.reason):find(ITEM_MOD, 1, true),
                     "the item mod's claim was not enforced"
                 )
-                expect(report.restart_removed, "restarting the item mod did not remove its seed")
-                expect(report.restart_returned_same_object, "the restarted item mod did not register the same object")
+                expect(report.restart_removed, "restarting the loader did not remove the seed")
+                expect(report.restart_returned_same_object, "the restarted loader did not register the same object")
                 expect(report.catalog_after_restart, "the seed is missing from this mod's catalog after the restart")
-                expect(report.uninstall_removed, "uninstalling the item mod did not remove its seed")
+                expect(report.uninstall_removed, "uninstalling the loader did not remove the seed")
                 expect(not report.catalog_after_uninstall, "the seed stayed in this mod's catalog after uninstall")
                 expect(report.claim_after_uninstall.active, "the item mod's claim outlived it")
                 finish(#report.failures == 0 and "complete" or "fail")

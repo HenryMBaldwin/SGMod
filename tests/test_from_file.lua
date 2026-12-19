@@ -71,18 +71,19 @@ return {
     },
 
     {
-        "items_from_file logs and returns the problems without registering",
+        "register logs each entry it cannot add",
         function(stub)
-            local sg = require("sgmod")
-            local ok, err = sg.register.items_from_file(content_file('{ "items": [ { "id": "x" } ] }'))
-            assert(ok == false and err and err:match("from must be"), err)
+            local added = require("sgmod.register.from_file").register(
+                "SomeMod",
+                "content.json",
+                { { id = "Lost", from = "seed:NoSuchSeed" } }
+            )
+            assert(added == 0)
             local logged = false
             for _, line in ipairs(stub.printed) do
-                logged = logged or line:find("from must be", 1, true) ~= nil
+                logged = logged or line:find("Lost: no seed named NoSuchSeed", 1, true) ~= nil
             end
             assert(logged)
-            local bad = pcall(sg.register.items_from_file, 5)
-            assert(not bad)
         end,
     },
 }

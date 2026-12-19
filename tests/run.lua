@@ -44,6 +44,7 @@ local test_files = {
     "test_items",
     "test_register",
     "test_from_file",
+    "test_loader",
     "test_deities",
     "test_events",
     "test_ui",

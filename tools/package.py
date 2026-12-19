@@ -44,6 +44,7 @@ def build_library(out):
     path = out / f"SGMod-{version()}.zip"
     with zipfile.ZipFile(path, "w") as archive:
         add_tree(archive, REPO / "shared/sgmod", f"{UE4SS}/Mods/shared/sgmod")
+        add_tree(archive, REPO / "core/SGModLoader", f"{UE4SS}/Mods/SGModLoader")
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS.lua", (REPO / "types/UE4SS/Types.lua").read_bytes())
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS-LICENSE", (REPO / "types/UE4SS/LICENSE").read_bytes())
         add_tree(archive, REPO / "types/game", f"{UE4SS}/Mods/shared/types")

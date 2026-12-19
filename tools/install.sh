@@ -6,7 +6,8 @@ usage() {
     cat <<'EOF'
 Usage: tools/install.sh [--dry-run] [--game DIR] [--uninstall] [MOD...]
 
-Installs the SGMod library to ue4ss/Mods/shared/sgmod and each named mod from
+Installs the SGMod library to ue4ss/Mods/shared/sgmod, its loader to
+ue4ss/Mods/SGModLoader, and each named mod from
 mods/ to ue4ss/Mods/<MOD>, adding it to mods.txt. On a supported game build it
 also installs the Blueprint-hook signature and enables
 HookProcessLocalScriptFunction.
@@ -14,7 +15,7 @@ HookProcessLocalScriptFunction.
   --dry-run    Show every change without making it.
   --game DIR   The game folder (default: $SG_GAME_DIR, then the Steam default).
   --uninstall  Remove each named mod: its folder (config and state included),
-               its mods.txt line and its gameplay tag file. The library stays.
+               its mods.txt line and its gameplay tag file. The library and loader stay.
 EOF
 }
 
@@ -261,6 +262,7 @@ if [[ "$dll_hash" != "$supported_dll" ]]; then
 fi
 
 sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
+sync_folder "$repo/core/SGModLoader" "$ue4ss/Mods/SGModLoader"
 if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
     change "create NinjaGarden/Config/Tags for gameplay tags registered by mods"
     [[ $dry_run -eq 1 ]] || mkdir -p "$tags_directory"

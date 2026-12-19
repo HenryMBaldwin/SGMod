@@ -1,0 +1,149 @@
+local function listing(folders)
+    local result = {}
+    for name, files in pairs(folders) do
+        local directory = { __files = {} }
+        for _, file in ipairs(files) do
+            if file == "scripts/main.lua" then
+                directory.scripts = { __files = { { __name = "main.lua" } } }
+            else
+                table.insert(directory.__files, { __name = file })
+            end
+        end
+        result[name] = directory
+    end
+    return result
+end
+
+local function write(path, text)
+    os.execute('mkdir -p "' .. path:match("^(.*)/[^/]+$") .. '"')
+    local file = assert(io.open(path, "w"))
+    file:write(text)
+    file:close()
+end
+
+local function mod(name, dependencies)
+    return { folder = name, name = name, dependencies = dependencies or {}, data_only = true }
+end
+
+local function names(mods)
+    local result = {}
+    for i, entry in ipairs(mods) do
+        result[i] = entry.name
+    end
+    return table.concat(result, " ")
+end
+
+return {
+    {
+        "lists folders with their files and whether they have Lua",
+        function()
+            local loader = require("sgmod.loader")
+            local folders = loader.mod_folders(listing({
+                Data = { "content.json", "Enabled.txt" },
+                Code = { "enabled.txt", "scripts/main.lua" },
+                shared = { "x.lua" },
+            }))
+            assert(#folders == 2 and folders[1].folder == "Code" and folders[2].folder == "Data")
+            assert(folders[1].has_scripts and not folders[2].has_scripts)
+            assert(folders[2].files["enabled.txt"] and folders[2].files["content.json"])
+        end,
+    },
+
+    {
+        "reads mods.txt the way UE4SS does",
+        function()
+            write(SGMOD_ROOT .. "/mods.txt", "; comment : 1\nOn : 1\nOff : 0\n  Spaced  :  1  \nx:1\n")
+            local switched = require("sgmod.loader").mods_txt()
+            assert(switched.On == true and switched.Off == false and switched.Spaced == true)
+            assert(switched.x == nil and switched[";comment"] == nil)
+        end,
+    },
+
+    {
+        "takes enabled folders with content.json and names them from their manifests",
+        function()
+            write(SGMOD_ROOT .. "/FolderA/manifest.json", '{ "name": "Alpha", "dependencies": ["Someone-Beta-1.0.0"] }')
+            write(SGMOD_ROOT .. "/Listed/manifest.json", '{ "name": "Listed" }')
+            write(SGMOD_ROOT .. "/Broken/manifest.json", "{ nope")
+            local loader = require("sgmod.loader")
+            local mods, problems = loader.content_mods(
+                loader.mod_folders(listing({
+                    FolderA = { "content.json", "enabled.txt", "scripts/main.lua" },
+                    Listed = { "content.json" },
+                    Off = { "content.json" },
+                    NoContent = { "enabled.txt" },
+                    Broken = { "content.json", "enabled.txt" },
+                })),
+                { Listed = true, Off = false }
+            )
+            assert(names(mods) == "Alpha Listed", names(mods))
+            assert(mods[1].folder == "FolderA" and mods[1].dependencies[1] == "Beta" and not mods[1].data_only)
+            assert(mods[2].data_only)
+            assert(#problems == 1 and problems[1]:find("Broken/manifest.json", 1, true), problems[1])
+        end,
+    },
+
+    {
+        "skips a second folder with the same mod name",
+        function()
+            write(SGMOD_ROOT .. "/One/manifest.json", '{ "name": "Same" }')
+            write(SGMOD_ROOT .. "/Two/manifest.json", '{ "name": "Same" }')
+            local loader = require("sgmod.loader")
+            local mods, problems = loader.content_mods(
+                loader.mod_folders(listing({
+                    One = { "content.json", "enabled.txt" },
+                    Two = { "content.json", "enabled.txt" },
+                })),
+                {}
+            )
+            assert(#mods == 1 and mods[1].folder == "One")
+            assert(problems[1]:find("skipping Two", 1, true), problems[1])
+        end,
+    },
+
+    {
+        "orders mods after their dependencies, then by name",
+        function()
+            local ordered, cycle = require("sgmod.loader").order({
+                mod("Zeta"),
+                mod("Alpha", { "Zeta" }),
+                mod("Beta"),
+                mod("Gamma", { "Alpha", "Missing" }),
+            })
+            assert(names(ordered) == "Beta Zeta Alpha Gamma", names(ordered))
+            assert(cycle == nil)
+        end,
+    },
+
+    {
+        "puts mods in a dependency cycle last, by name",
+        function()
+            local ordered, cycle = require("sgmod.loader").order({
+                mod("B", { "A" }),
+                mod("A", { "B" }),
+                mod("C"),
+                mod("D", { "A" }),
+            })
+            assert(names(ordered) == "C A B D", names(ordered))
+            assert(cycle == "A, B, D", cycle)
+        end,
+    },
+
+    {
+        "logs a mod whose content.json fails its checks and loads the rest",
+        function(stub)
+            write(SGMOD_ROOT .. "/Good/content.json", '{ "items": [] }')
+            write(SGMOD_ROOT .. "/Bad/content.json", '{ "items": [ { "id": "x" } ] }')
+            local loaded = require("sgmod.loader").run(listing({
+                Good = { "content.json", "enabled.txt" },
+                Bad = { "content.json", "enabled.txt" },
+            }))
+            assert(names(loaded) == "Good", names(loaded))
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("Bad/content.json", 1, true) ~= nil
+            end
+            assert(logged)
+        end,
+    },
+}

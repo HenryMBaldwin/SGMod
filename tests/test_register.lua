@@ -243,7 +243,7 @@ return {
     },
 
     {
-        "items_from_file registers each entry once the catalog is ready",
+        "the loader registers a mod's content.json items under the manifest's name",
         function(stub)
             allow_construction(stub)
             local _, entries = asset_manager(stub)
@@ -251,27 +251,33 @@ return {
             local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
             local effect = weed(stub)
             catalog_with(stub, { source.object, effect.object })
-            local path = SGMOD_ROOT .. "/content_register.json"
-            local file = assert(io.open(path, "w"))
-            file:write([[{ "items": [ { "id": "Swift", "from": "seed:TemporaryHeals", "name": "Swift Relief",
-                "rarity": "legendary", "effect_from": "weed:Swiftness" },
-              { "id": "Lost", "from": "seed:NoSuchSeed" } ] }]])
-            file:close()
-            local sg = require("sgmod")
-            assert(sg.register.items_from_file(path))
-            local registered = sg.content.items.get(
-                "seed",
-                (require("sgmod.mod").find_name() or "unknown"):gsub("[^%w_]", "_") .. "_Swift"
+            local folder = SGMOD_ROOT .. "/RegisterFolder"
+            os.execute('mkdir -p "' .. folder .. '"')
+            local function write(name, contents)
+                local file = assert(io.open(folder .. "/" .. name, "w"))
+                file:write(contents)
+                file:close()
+            end
+            write("manifest.json", '{ "name": "DataSeeds" }')
+            write(
+                "content.json",
+                [[{ "items": [ { "id": "Swift", "from": "seed:TemporaryHeals",
+                "name": "Swift Relief", "rarity": "legendary", "effect_from": "weed:Swiftness" } ] }]]
             )
+            local sg = require("sgmod")
+            local loaded = require("sgmod.loader").run({
+                RegisterFolder = {
+                    __files = { { __name = "manifest.json" }, { __name = "content.json" }, { __name = "enabled.txt" } },
+                },
+            })
+            assert(#loaded == 1 and loaded[1].name == "DataSeeds" and loaded[1].data_only)
+            local registered = sg.content.items.get("seed", "DataSeeds_Swift")
             assert(registered, "the item was not registered")
+            assert(registered.tag == "Item.Seed.DataSeeds_Swift")
             assert(registered.name == "Swift Relief" and registered.rarity == "legendary")
             assert(entries[registered.tag] == registered.object)
             assert(registered.object.GameplayEffect == "GE_Weed_StatSwiftness_C")
-            local logged = false
-            for _, line in ipairs(stub.printed) do
-                logged = logged or line:find("Lost: no seed named NoSuchSeed", 1, true) ~= nil
-            end
-            assert(logged)
+            assert(registered.object:GetFName():ToString() == "SGMod_DataSeeds_Swift")
         end,
     },
 

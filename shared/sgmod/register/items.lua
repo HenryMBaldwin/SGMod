@@ -81,7 +81,7 @@ function Register.item(item)
     if not family then
         return false, "the source item has no Item.<Family>.<Name> tag: " .. tostring(item.source.tag)
     end
-    local mod_name = require("sgmod.mod").find_name() or "unknown"
+    local mod_name = item.owner or require("sgmod.mod").find_name() or "unknown"
     local id = mod_name:gsub("[^%w_]", "_") .. "_" .. item.local_id
     local tag = "Item." .. family .. "." .. id
     local manager = require("sgmod.find").first(game_paths.short_name(game_paths.classes.asset_manager))

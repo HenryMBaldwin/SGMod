@@ -30,7 +30,7 @@ make_repo() {
     rm -rf "$fake_repo"
     mkdir -p "$fake_repo/tools" "$fake_repo/mods/SGInstallTest/scripts"
     cp "$repo/tools/install.sh" "$fake_repo/tools/"
-    cp -r "$repo/shared" "$repo/compat" "$fake_repo/"
+    cp -r "$repo/shared" "$repo/core" "$repo/compat" "$fake_repo/"
     echo 'local sg = require("sgmod")' >"$fake_repo/mods/SGInstallTest/scripts/main.lua"
     local exe_hash
     exe_hash="$(printf 'supported exe' | sha256sum | cut -d' ' -f1)"
@@ -83,6 +83,7 @@ check "dry run lists the signature" contains "$out" "would: install Blueprint-ho
 
 "$install" --game "$game" SGInstallTest >"$out"
 check "library installed" [ -f "$ue4ss/Mods/shared/sgmod/sgmod.lua" ]
+check "loader installed and enabled" [ -f "$ue4ss/Mods/SGModLoader/scripts/main.lua" -a -f "$ue4ss/Mods/SGModLoader/enabled.txt" ]
 check "other shared libraries kept" [ -d "$ue4ss/Mods/shared/UEHelpers" ]
 check "mod installed" [ -f "$ue4ss/Mods/SGInstallTest/scripts/main.lua" ]
 check "signature installed" cmp -s "$fake_repo/compat/UE4SS_Signatures/ProcessLocalScriptFunction.lua" "$signature"
@@ -165,6 +166,7 @@ check "uninstall keeps the Keybinds line" grep -q '^Keybinds' "$ue4ss/Mods/mods.
 check "uninstall removes the mod's tag file" missing "$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
 check "uninstall keeps other tag files" [ -f "$game/NinjaGarden/Config/Tags/SGMod_Other.ini" ]
 check "uninstall keeps the library" [ -f "$ue4ss/Mods/shared/sgmod/sgmod.lua" ]
+check "uninstall keeps the loader" [ -f "$ue4ss/Mods/SGModLoader/scripts/main.lua" ]
 check "uninstall of a mod not in the repo works" "$install" --game "$game" --uninstall NotInRepo
 
 # The unattended updater can prepare a fresh capture without launching Steam.

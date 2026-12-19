@@ -111,7 +111,7 @@ local function find_item(reference)
     return item, string.format("no %s named %s", kind, id)
 end
 
-local function register_entry(entry, path)
+local function register_entry(owner, entry, path)
     local source, missing = find_item(entry.from)
     if not source then
         return false, string.format("%s: %s: %s in this game version", path, entry.id, missing)
@@ -124,7 +124,7 @@ local function register_entry(entry, path)
             return false, string.format("%s: %s: effect_from: %s", path, entry.id, effect_missing)
         end
     end
-    local clone, clone_error = require("sgmod.register.clone").item(source, {
+    local clone, clone_error = require("sgmod.register.clone").make(owner, source, {
         id = entry.id,
         name = entry.name,
         description = entry.description,
@@ -142,36 +142,23 @@ local function register_entry(entry, path)
     return true
 end
 
---- Adds the items in a content file to the game once the catalog is ready.
---- Checks the whole file first, and returns every problem without adding anything if it finds any.
----@param path string? Defaults to content.json in the calling mod's folder.
----@return boolean ok
----@return string? err
-function FromFile.items(path)
-    if path ~= nil and type(path) ~= "string" then
-        error("sg.register.items_from_file: path must be a string", 2)
-    end
-    if path == nil then
-        local mod_name = require("sgmod.mod").find_name()
-        if not mod_name then
-            error("sg.register.items_from_file: could not find the mod's folder; pass the file's path", 2)
+--- Adds checked entries from FromFile.read to the game as the named mod's items, logging each that fails.
+--- Call it once the catalog is ready.
+---@param owner string
+---@param path string The file the entries came from, for messages.
+---@param entries table[]
+---@return integer added
+function FromFile.register(owner, path, entries)
+    local added = 0
+    for _, entry in ipairs(entries) do
+        local ok, err = register_entry(owner, entry, path)
+        if ok then
+            added = added + 1
+        else
+            log.core:error("%s", err)
         end
-        path = require("sgmod.core.paths").for_mod(mod_name).root .. "/content.json"
     end
-    local entries, err = FromFile.read(path)
-    if not entries then
-        log.core:error("%s", err)
-        return false, err
-    end
-    require("sgmod.events").on("catalog_ready", function()
-        for _, entry in ipairs(entries) do
-            local ok, register_error = register_entry(entry, path)
-            if not ok then
-                log.core:error("%s", register_error)
-            end
-        end
-    end)
-    return true
+    return added
 end
 
 return FromFile

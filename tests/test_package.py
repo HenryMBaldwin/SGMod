@@ -23,6 +23,8 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(path.name, f"SGMod-{package.version()}.zip")
         self.assertIn(f"{UE4SS}/Mods/shared/sgmod/sgmod.lua", names)
         self.assertIn(f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS.lua", names)
+        self.assertIn(f"{UE4SS}/Mods/SGModLoader/scripts/main.lua", names)
+        self.assertIn(f"{UE4SS}/Mods/SGModLoader/enabled.txt", names)
         self.assertIn(f"{UE4SS}/Mods/shared/types/NinjaGarden.lua", names)
         self.assertIn(f"{UE4SS}/UE4SS_Signatures/ProcessLocalScriptFunction.lua", names)
         self.assertIn("NinjaGarden/Config/Tags/", names)

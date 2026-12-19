@@ -17,6 +17,7 @@ local Clone = {}
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
 ---@field local_id string The id passed to sg.register.clone.
+---@field owner string The name of the mod that made it.
 
 local RF_MARK_AS_ROOT_SET = 0x80
 local TRANSIENT_PACKAGE = "/Engine/Transient"
@@ -82,8 +83,17 @@ end
 ---@return string? err
 function Clone.item(source, options)
     check_options(source, options)
-    local mod_name = require("sgmod.mod").find_name() or "unknown"
-    local name = object_name(mod_name, options.id)
+    return Clone.make(require("sgmod.mod").find_name() or "unknown", source, options)
+end
+
+--- Clone.item for a named mod, with options already checked.
+---@param owner string
+---@param source SG.Item
+---@param options SG.CloneOptions
+---@return SG.ClonedItem? item
+---@return string? err
+function Clone.make(owner, source, options)
+    local name = object_name(owner, options.id)
     local ok, result = pcall(function()
         local class = source.object:GetClass()
         local object = find_existing(name, class)
@@ -111,6 +121,7 @@ function Clone.item(source, options)
     entry.local_id = options.id
     entry.kind = source.kind
     entry.source = source
+    entry.owner = owner
     return entry
 end
 
