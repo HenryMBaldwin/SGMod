@@ -19,18 +19,40 @@ v4.0.0 release, which lacks a fix SGMod relies on to add items. Download
 
 1. Install that UE4SS build into the game by following UE4SS's
    [installation steps](https://github.com/UE4SS-RE/RE-UE4SS#basic-installation).
-2. Download `SGMod-<version>.zip` from the
-   [releases page](https://github.com/HenryMBaldwin/sgmod/releases) and extract
-   it into the game's folder, the one that contains `NinjaGarden`. On Steam,
-   right-click the game and choose **Manage > Browse local files** to open it.
-3. For each mod, open its zip, copy the `mod` folder inside it into
-   `NinjaGarden/Binaries/Win64/ue4ss/Mods`, and rename the copy to the mod's
-   name.
+2. Download the `sgmod` tool from the
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases): `sgmod.exe`
+   on Windows, `sgmod` on Linux.
+3. In a terminal in the folder you downloaded it to, install SGMod into the
+   game:
 
-Each mod switches itself on, and UE4SS's default settings already enable
-everything SGMod needs. A mod that adds new items may ask you to restart the
-game once after its first launch. To remove a mod, delete its folder from
-`Mods`.
+   ```sh
+   sgmod setup
+   ```
+
+   On Windows, type `.\sgmod.exe` in place of `sgmod`.
+
+4. Install mods by GitHub repository, by link, or from a zip you downloaded:
+
+   ```sh
+   sgmod install someone/SomeMod
+   sgmod install https://example.com/SomeMod-1.0.0.zip
+   sgmod install SomeMod-1.0.0.zip
+   ```
+
+`sgmod list` shows what's installed, `sgmod remove SomeMod` removes a mod, and
+running `sgmod setup` or `sgmod install` again upgrades. A mod keeps your
+settings when it upgrades. `sgmod` looks for the game in your Steam libraries;
+if it can't find it, add `--game <folder>` with the folder that contains
+`NinjaGarden`. To open that folder, right-click the game in Steam and choose
+**Manage > Browse local files**.
+
+UE4SS's default settings already enable everything SGMod needs.
+
+To install without the tool, extract `SGMod-<version>.zip` from the releases
+page into the game's folder. For each mod, copy the `mod` folder inside its zip
+into `NinjaGarden/Binaries/Win64/ue4ss/Mods` and rename the copy to the mod's
+name. A mod installed this way that adds new items may ask you to restart the
+game once after its first launch.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it

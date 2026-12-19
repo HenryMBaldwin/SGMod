@@ -10,8 +10,9 @@ You need:
 1. The game with UE4SS and SGMod installed, as described in the
    [README](../README.md#installing). You'll test your mod in it.
 2. The `sgmod` tool, which creates mod projects, copies them into the game while
-   you work, and packages them for release. Install it with
-   [Rust](https://rustup.rs/)'s package manager:
+   you work, and packages them for release. Download it from the
+   [releases page](https://github.com/HenryMBaldwin/sgmod/releases), or build it
+   with [Rust](https://rustup.rs/)'s package manager:
 
    ```sh
    cargo install --git https://github.com/HenryMBaldwin/sgmod sgmod
@@ -21,7 +22,7 @@ You need:
    such as VS Code with the Lua extension, which gives you completion,
    documentation and error checking as you type.
 
-`sgmod` looks for the game where Steam installs it. If yours is elsewhere, pass
+`sgmod` looks for the game in your Steam libraries. If yours is elsewhere, pass
 `--game <folder>` or set the `SG_GAME_DIR` environment variable to the folder
 that contains `NinjaGarden`.
 
@@ -123,8 +124,20 @@ sgmod package
 This writes `dist/HelloBuild-<version>.zip` in the format
 [Thunderstore](https://thunderstore.io/) uses, and refuses with a list of
 problems if anything in the manifest, README or icon breaks Thunderstore's
-rules. Share the zip, and players install it as the
-[README](../README.md#installing) describes.
+rules.
+
+To share it, attach the zip to a release of your mod's GitHub repository.
+Players then install it, and later upgrade it, with:
+
+```sh
+sgmod install <your GitHub name>/<repository>
+```
+
+They can also install the zip from a link or a file, as the
+[README](../README.md#installing) describes. List other mods your mod needs in
+`dependencies` in `manifest.json`, as `<owner>-<name>-<version>`, such as
+`someone-SomeMod-1.0.0`. `sgmod install` warns when one isn't installed, and
+SGMod adds your items after theirs.
 
 Versions follow [semantic versioning](https://semver.org/): `1.2.3`, where you
 raise the last number for fixes, the middle one for new features, and the first
