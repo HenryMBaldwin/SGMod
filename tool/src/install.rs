@@ -16,7 +16,7 @@ const MANIFEST_FILE: &str = "manifest.json";
 const LIBRARY_DIR: &str = "shared/sgmod";
 const LOADER_DIR: &str = "SGModLoader";
 const LIBRARY_ENTRY: &str = "NinjaGarden/Binaries/Win64/ue4ss/Mods/shared/sgmod/sgmod.lua";
-/// The name SGMod's own package will have on Thunderstore.
+/// The name other mods' dependencies use for SGMod itself.
 const LIBRARY_NAME: &str = "SGMod";
 
 /// What installing a mod did.
@@ -235,7 +235,7 @@ fn remove_dir_if_present(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The mod name in a Thunderstore dependency, Owner-Name-1.2.3.
+/// The mod name in a dependency, Owner-Name-1.2.3.
 fn dependency_name(dependency: &str) -> &str {
     dependency.split('-').nth(1).unwrap_or(dependency)
 }

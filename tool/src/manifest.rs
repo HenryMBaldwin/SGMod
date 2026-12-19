@@ -1,4 +1,4 @@
-//! The Thunderstore manifest every mod project carries.
+//! The manifest.json every mod project carries.
 
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 const MAX_NAME_LENGTH: usize = 128;
 const MAX_DESCRIPTION_LENGTH: usize = 250;
 
-/// The fields of Thunderstore's `manifest.json`, in its order.
+/// The fields of `manifest.json`, in their order.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Manifest {
     pub name: String,
@@ -41,7 +41,7 @@ impl Manifest {
         serde_json::to_string_pretty(self).expect("a manifest always serializes") + "\n"
     }
 
-    /// Every way the manifest breaks Thunderstore's rules; empty when it is valid.
+    /// Every problem with the manifest; empty when it is valid.
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         if !is_valid_name(&self.name) {
@@ -74,7 +74,7 @@ impl Manifest {
     }
 }
 
-/// Whether name is a valid Thunderstore package name, which is also the mod's folder name.
+/// Whether name is a valid mod name, which is also the mod's folder name.
 pub fn is_valid_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_NAME_LENGTH
@@ -128,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn json_round_trips_in_thunderstore_field_order() {
+    fn json_round_trips_in_field_order() {
         let manifest = Manifest::new("MyMod");
         let json = manifest.to_json();
         assert!(json.find("\"name\"") < json.find("\"version_number\""));

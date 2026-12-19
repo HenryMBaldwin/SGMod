@@ -47,7 +47,7 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Build the Thunderstore package into dist/
+    /// Build the mod's release zip into dist/
     Package,
     /// Write the gameplay tags for the items in content.json, which dev also does
     Tags {

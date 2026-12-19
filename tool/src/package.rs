@@ -1,4 +1,4 @@
-//! `sgmod package`: builds the Thunderstore zip.
+//! `sgmod package`: builds the mod's release zip.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ const MOD_DIR: &str = "mod";
 ///
 /// # Errors
 ///
-/// Fails with every problem found when the manifest, README.md or icon.png breaks Thunderstore's rules.
+/// Fails with every problem found in the manifest, README.md or icon.png.
 pub fn build(project: &Project) -> Result<PathBuf> {
     let mut problems = project.manifest.problems();
     if !project.root.join("README.md").is_file() {
@@ -27,11 +27,11 @@ pub fn build(project: &Project) -> Result<PathBuf> {
     match imagesize::size(&icon) {
         Ok(size) if size.width == ICON_SIZE && size.height == ICON_SIZE => {}
         Ok(size) => problems.push(format!(
-            "icon.png is {}x{}; Thunderstore needs {ICON_SIZE}x{ICON_SIZE}",
+            "icon.png is {}x{}; it must be {ICON_SIZE}x{ICON_SIZE}",
             size.width, size.height
         )),
         Err(_) => problems.push(format!(
-            "icon.png is missing or not a PNG; Thunderstore needs a {ICON_SIZE}x{ICON_SIZE} PNG"
+            "icon.png is missing or not a PNG; it must be a {ICON_SIZE}x{ICON_SIZE} PNG"
         )),
     }
     if !problems.is_empty() {
@@ -99,7 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn packages_a_new_project_in_thunderstore_layout() {
+    fn packages_a_new_project_with_the_mod_under_mod() {
         let parent = tempfile::tempdir().unwrap();
         let root = new::create(parent.path(), "MyMod").unwrap();
         let path = build(&Project::find(&root).unwrap()).unwrap();
