@@ -30,9 +30,10 @@ impl Model {
         match &self.game {
             Err(error) => format!("error: {error}"),
             Ok(game) => format!(
-                "found Serpent's Gaze at {} with {} mods",
+                "found Serpent's Gaze at {} with {} {}",
                 game.root().display(),
-                self.mods.len()
+                self.mods.len(),
+                if self.mods.len() == 1 { "mod" } else { "mods" }
             ),
         }
     }
