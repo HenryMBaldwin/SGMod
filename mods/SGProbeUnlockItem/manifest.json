@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeUnlockItem",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks whether a hidden item whose unlock tag is a mod's unlock puts that unlock on the game's unlock screen.",
+  "dependencies": []
+}
