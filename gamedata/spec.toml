@@ -14,6 +14,7 @@ asset_manager = "NG_AssetManager"
 player_character = "NG_Player_Character"
 enemy_character = "BP_Enemy_Character_Base_C"
 loot_manager = "NG_LootManager"
+interactable = "BP_Interactable_Base_C"
 
 [functions]
 setup_statue = "BP_Prayer_Statue_Group_C:SetupStatue"
@@ -28,6 +29,8 @@ spawn_loot = "NG_LootManager:SpawnLoot"
 get_loot_manager = "NG_LootManager:GetLootManager"
 add_progression_tag = "NG_PlayerState:ServerAddProgressionTag"
 give_reward = "NG_PlayerState:ServerGiveReward"
+interaction_info = "BP_Interactable_Base_C:GetInteractionInfo"
+post_interact = "BP_Interactable_Base_C:PostInteract"
 reset_progression = "NG_PlayerState:ServerResetProgression"
 
 [objects]

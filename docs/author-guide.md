@@ -17,6 +17,7 @@ assumes you can read and write a little Lua.
 - [Unlocks and drops](#unlocks-and-drops)
 - [Data for other mods](#data-for-other-mods)
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
+- [Characters and objects to interact with](#characters-and-objects-to-interact-with)
 - [Hooks](#hooks)
 - [Other tools](#other-tools)
 - [Using UE4SS directly](#using-ue4ss-directly)
@@ -788,6 +789,43 @@ sg.attach(enemy, "/Game/Mods/MyHat/SM_Hat.SM_Hat", { bone = "head" })
 
 It takes the same options as `sg.player.attach` (except `player`), attaches to
 the actor's mesh, and is gone when the actor is.
+
+## Characters and objects to interact with
+
+`sg.interactable.spawn` puts something on a map that the player can walk up to
+and use, such as a character who sells hats. It is the game's own interactable,
+so the game shows its usual prompt and handles the key, the range and which way
+the player faces:
+
+```lua
+sg.interactable.spawn({
+    map = "L_Hub",
+    location = { X = 1200, Y = -340, Z = 20 },
+    yaw = 180,
+    mesh = "/Game/Mods/MyMod/SK_Tailor.SK_Tailor",
+    animation = "/Game/Mods/MyMod/A_Tailor_Idle.A_Tailor_Idle",
+    text = "Change cosmetics",
+    on_interact = function(pawn)
+        mod.log:info("%s wants a new hat", tostring(pawn:GetFullName()))
+    end,
+})
+```
+
+| Option        | Meaning                                               |
+| ------------- | ----------------------------------------------------- |
+| `map`         | The map's name, such as `"L_Hub"`.                    |
+| `location`    | Where its feet go, in cm, as `X`, `Y` and `Z`.        |
+| `yaw`         | Which way it faces, in degrees.                       |
+| `mesh`        | A static or skeletal mesh, from the game or your pak. |
+| `animation`   | An animation to loop on a skeletal mesh.              |
+| `text`        | The prompt next to the interact key.                  |
+| `description` | A second line under the prompt.                       |
+| `on_interact` | Runs with the pawn of the player who used it.         |
+
+It is placed again each time the map loads. `remove()` on the returned handle
+takes it away, and so does unloading your mod. To find a location, stand where
+you want it and log `sg.player.controller().Pawn:K2_GetActorLocation()`. That is
+the middle of the player's body, so take about 90 off `Z` for the feet.
 
 ## Hooks
 

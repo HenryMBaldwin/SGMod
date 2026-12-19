@@ -248,6 +248,9 @@ function Stub.param(value)
         get = function()
             return value
         end,
+        set = function(_, new_value)
+            value = new_value
+        end,
     }
 end
 
