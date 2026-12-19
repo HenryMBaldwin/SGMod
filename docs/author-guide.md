@@ -610,7 +610,12 @@ unlocks in `content.json`:
 {
   "unlocks": ["ValiCirclet"],
   "drops": [
-    { "enemy": "BP_BerserkerBoss", "chance": 0.1, "unlock": "ValiCirclet" },
+    {
+      "enemy": "BP_BerserkerBoss",
+      "chance": 0.1,
+      "unlock": "ValiCirclet",
+      "message": "Vali's Circlet"
+    },
     {
       "enemy_tag": "Character.Type.Elite",
       "chance": 0.05,
@@ -633,6 +638,7 @@ A drop gives an enemy a chance to give an unlock or drop an item when it dies:
 | `chance`    | From 0 to 1.                                                                  |
 | `unlock`    | One of your unlocks, or any unlock's full tag.                                |
 | `item`      | An item to drop as a pickup, as `<kind>:<id>`.                                |
+| `message`   | Shown in the pickup list when the unlock is given.                            |
 
 A drop needs `enemy`, `enemy_tag` or both, and `unlock`, `item` or both. Bosses
 have no tag of their own, so name a boss by its class. Each player rolls for an

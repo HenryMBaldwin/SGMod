@@ -311,4 +311,21 @@ return {
             assert(#unlocks.recorded() == 0)
         end,
     },
+    {
+        "a drop's message goes to the game's reward toast with the unlock",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            tag_library(stub, { [TAG] = true })
+            local unlocked = {}
+            local state = player_state(stub, "PlayerState_0", unlocked)
+            accept_rewards(stub, state, unlocked)
+            session(stub, { state })
+            local sg = require("sgmod")
+            local ok, err = pcall(sg.register.drop, { enemy = "BP_BerserkerBoss", chance = 1, message = "Hat" })
+            assert(not ok and err:find("message needs unlock", 1, true), err)
+            sg.register.drop({ enemy = "BP_BerserkerBoss", chance = 1, unlock = TAG, message = "Vali's Circlet" })
+            die(stub, enemy(stub, { "BP_BerserkerBoss_C", "BP_Enemy_Character_Base_C" }))
+            assert(state.rewards[1].Text:ToString() == "Vali's Circlet" and unlocked[TAG])
+        end,
+    },
 }

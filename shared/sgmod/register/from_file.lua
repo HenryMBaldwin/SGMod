@@ -8,7 +8,7 @@ local util = require("sgmod.core.util")
 local FromFile = {}
 
 local RARITIES = { common = true, rare = true, legendary = true }
-local DROP_FIELDS = { enemy = true, enemy_tag = true, chance = true, item = true, unlock = true }
+local DROP_FIELDS = { enemy = true, enemy_tag = true, chance = true, item = true, unlock = true, message = true }
 local EDIT_FIELDS = {
     item = true,
     name = true,
@@ -87,7 +87,7 @@ local function check_drop(entry, label, problems)
             problem("unknown field %q", tostring(key))
         end
     end
-    for _, field in ipairs({ "enemy", "enemy_tag", "unlock" }) do
+    for _, field in ipairs({ "enemy", "enemy_tag", "unlock", "message" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -100,6 +100,9 @@ local function check_drop(entry, label, problems)
     end
     if entry.item == nil and entry.unlock == nil then
         problem("needs item, unlock or both")
+    end
+    if entry.message ~= nil and entry.unlock == nil then
+        problem("message needs unlock")
     end
     if entry.item ~= nil and not item_reference(entry.item) then
         problem('item must be "<kind>:<id>", such as "relic:Lantern"')

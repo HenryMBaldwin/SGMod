@@ -14,6 +14,7 @@ local Drops = {}
 ---@field chance number From 0 to 1.
 ---@field item string? An item to drop as a pickup, "<kind>:<id>", such as "relic:Lantern".
 ---@field unlock string? An unlock to give: a bare id is the mod's own (sg.register.unlock), or a full tag.
+---@field message string? Shown in the game's reward toast when the unlock is given.
 
 ---@class SG.Drop
 ---@field options SG.DropOptions
@@ -93,7 +94,8 @@ local function give_unlocks(drop)
     local unlocks = require("sgmod.unlocks")
     for _, player in ipairs(unlocks.players()) do
         if not unlocks.has(drop.unlock_tag, player) and math.random() < drop.options.chance then
-            local granted, reason = unlocks.grant(drop.unlock_tag, player)
+            local message = drop.options.message
+            local granted, reason = unlocks.grant(drop.unlock_tag, player, message and { message = message } or nil)
             if not granted then
                 log.core:warn("drop from %s: %s: %s", drop.owner, drop.unlock_tag, tostring(reason))
             end
@@ -125,6 +127,10 @@ local function check(options)
     arguments.check("sg.register.drop", "options.chance", options.chance, "number", false, 4)
     arguments.check("sg.register.drop", "options.item", options.item, "string", true, 4)
     arguments.check("sg.register.drop", "options.unlock", options.unlock, "string", true, 4)
+    arguments.check("sg.register.drop", "options.message", options.message, "string", true, 4)
+    if options.message and not options.unlock then
+        error("sg.register.drop: message needs unlock", 3)
+    end
     if not options.enemy and not options.enemy_tag then
         error("sg.register.drop: pass enemy, enemy_tag or both", 3)
     end
