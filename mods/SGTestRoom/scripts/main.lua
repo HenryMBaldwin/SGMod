@@ -255,6 +255,41 @@ local function redirect_first_stages()
     return #FIRST_STAGES
 end
 
+local COMMONER = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
+local COMMONER_ROW = "Attaresh_Commoner"
+local EDITED_HEALTH = 777.0
+
+-- Sets the Commoner's max health in the enemy table and returns what it was.
+local function edit_commoner(max_health)
+    ---@type any
+    local enemies = sg.assets.load("/Game/Data/EnemyData.EnemyData")
+    local before = enemies:FindRow(COMMONER_ROW).MaxHealth
+    enemies:FindRow(COMMONER_ROW).MaxHealth = max_health
+    return before
+end
+
+local function spawn_commoner(done)
+    ---@type any
+    local enemy = attempt("spawn a commoner", function()
+        ---@type any
+        local pawn = sg.player.controller().Pawn
+        local location = pawn:K2_GetActorLocation()
+        return pawn:GetWorld():SpawnActor(sg.assets.load(COMMONER), {
+            X = location.X + 1500,
+            Y = location.Y + 1500,
+            Z = location.Z + 50,
+        }, { Pitch = 0, Yaw = 0, Roll = 0 })
+    end)
+    sg.timer.after(3000, function()
+        attempt("commoner health", function()
+            local component =
+                enemy:GetComponentByClass(sg.assets.find("/Script/NinjaGarden.NG_SharedAttributeComponent"))
+            return string.format("max %s, now %s", tostring(component:GetMaxHealth()), tostring(component:GetHealth()))
+        end)
+        done()
+    end)
+end
+
 local room_started = false
 local function report_room()
     room_started = true
@@ -271,11 +306,16 @@ local function report_room()
             local location = pawn:K2_GetActorLocation()
             return string.format("%.0f, %.0f, %.0f", location.X, location.Y, location.Z)
         end)
-        attempt("screenshot", function()
-            local controller = sg.player.controller()
-            kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
+        spawn_commoner(function()
+            attempt("screenshot", function()
+                local controller = sg.player.controller()
+                kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
+            end)
+            attempt("restore the commoner's row", function()
+                edit_commoner(report.commoner_health)
+            end)
+            sg.timer.after(3000, finish)
         end)
-        sg.timer.after(3000, finish)
     end)
 end
 
@@ -287,6 +327,10 @@ sg.events.on("map_loaded", function()
         if loads == 1 then
             attempt("hook rolls", hook_rolls)
             attempt("redirect the first stages", redirect_first_stages)
+            attempt("edit the commoner's row", function()
+                report.commoner_health = edit_commoner(EDITED_HEALTH)
+                return report.commoner_health .. " to " .. EDITED_HEALTH
+            end)
             attempt("hook portal", hook_portal)
             start_run()
         elseif not room_started then
