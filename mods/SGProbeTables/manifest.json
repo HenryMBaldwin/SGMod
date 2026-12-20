@@ -1,7 +1,0 @@
-{
-  "name": "SGProbeTables",
-  "version_number": "0.1.0",
-  "website_url": "",
-  "description": "Reads the game's level, event and loot tables and the asset manager's content lists, and adds and removes a table row.",
-  "dependencies": []
-}

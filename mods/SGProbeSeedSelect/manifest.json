@@ -1,7 +1,0 @@
-{
-  "name": "SGProbeSeedSelect",
-  "version_number": "0.1.0",
-  "website_url": "",
-  "description": "Drives the player into a run, opens a seed chest, takes a seed and checks which functions report it.",
-  "dependencies": []
-}

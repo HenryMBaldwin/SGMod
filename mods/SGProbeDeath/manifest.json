@@ -1,7 +1,0 @@
-{
-  "name": "SGProbeDeath",
-  "version_number": "0.1.0",
-  "website_url": "",
-  "description": "Drives the player into a run, kills the enemies and then the player, and checks which death callbacks fire.",
-  "dependencies": []
-}
