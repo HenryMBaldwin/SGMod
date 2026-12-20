@@ -1,5 +1,5 @@
 diff --git a/UAssetAPI/FieldTypes/FField.cs b/UAssetAPI/FieldTypes/FField.cs
-index bf319d8..21cca01 100644
+index bf319d8..d9e3e1a 100644
 --- a/UAssetAPI/FieldTypes/FField.cs
 +++ b/UAssetAPI/FieldTypes/FField.cs
 @@ -21,7 +21,7 @@ namespace UAssetAPI.FieldTypes
@@ -10,4 +10,13 @@ index bf319d8..21cca01 100644
 +            if (!(reader.Asset.IsFilterEditorOnly && System.Environment.GetEnvironmentVariable("KA_UE58") != null)) Flags = (EObjectFlags)reader.ReadUInt32();
  
              if (!reader.Asset.IsFilterEditorOnly && !reader.Asset.PackageFlags.HasFlag(EPackageFlags.PKG_Cooked))
+             {
+@@ -36,7 +36,7 @@ namespace UAssetAPI.FieldTypes
+         public virtual void Write(AssetBinaryWriter writer)
+         {
+             writer.Write(Name);
+-            writer.Write((uint)Flags);
++            if (!(writer.Asset.IsFilterEditorOnly && System.Environment.GetEnvironmentVariable("KA_UE58") != null)) writer.Write((uint)Flags);
+ 
+             if (!writer.Asset.IsFilterEditorOnly && !writer.Asset.PackageFlags.HasFlag(EPackageFlags.PKG_Cooked))
              {

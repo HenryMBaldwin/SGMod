@@ -1,4 +1,4 @@
--- Records what the game's settings hold for each deity and tries to pin a statue to a new one. Run with SGTestRoom.
+-- Adds a deity, pins a statue to it and prays there. Its pak holds an edited copy of the game's statue Blueprint. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")

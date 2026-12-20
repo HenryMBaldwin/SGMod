@@ -2,6 +2,6 @@
   "name": "SGProbeDeity",
   "version_number": "0.1.0",
   "website_url": "",
-  "description": "Records what the game's settings hold for each deity and tries to pin a statue to a new one. Run with SGTestRoom.",
+  "description": "Adds a deity, pins a statue to it and prays there. Its pak holds an edited copy of the game's statue Blueprint. Run with SGTestRoom.",
   "dependencies": []
 }

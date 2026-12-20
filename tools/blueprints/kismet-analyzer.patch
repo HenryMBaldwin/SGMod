@@ -1,8 +1,8 @@
 diff --git a/Program.cs b/Program.cs
-index 98fa5cf..3f5918c 100644
+index 98fa5cf..86c50b9 100644
 --- a/Program.cs
 +++ b/Program.cs
-@@ -348,8 +348,21 @@ Leading underscores can be used to work around special function names being ille
+@@ -348,12 +348,45 @@ Leading underscores can be used to work around special function names being ille
      }
      static void Read(EngineVersion ueVersion, string? mappings, string assetInput)
      {
@@ -25,6 +25,31 @@ index 98fa5cf..3f5918c 100644
 +        }
      }
      static void FromJson(EngineVersion ueVersion, string? mappings, string assetOutput)
+     {
+-        UAsset.DeserializeJson(Console.OpenStandardInput()).Write(assetOutput);
++        var asset = UAsset.DeserializeJson(Console.OpenStandardInput());
++        if (mappings != null) asset.Mappings = new Usmap(mappings);
++        // Every export but the functions is copied byte for byte from the asset the JSON came from.
++        var original = Environment.GetEnvironmentVariable("KA_RAW_FROM");
++        if (original != null)
++        {
++            var header = File.ReadAllBytes(original);
++            var body = File.ReadAllBytes(Path.ChangeExtension(original, ".uexp"));
++            for (int i = 0; i < asset.Exports.Count; i++)
++            {
++                var export = asset.Exports[i];
++                if (export is FunctionExport) continue;
++                var data = new byte[export.SerialSize];
++                Array.Copy(body, export.SerialOffset - header.Length, data, 0, export.SerialSize);
++                var raw = export.ConvertToChildExport<RawExport>();
++                raw.Data = data;
++                raw.Extras = Array.Empty<byte>();
++                asset.Exports[i] = raw;
++            }
++        }
++        asset.Write(assetOutput);
+     }
+     static void CopyImports(EngineVersion ueVersion, string? mappings, string assetSource, string assetDestination, IList<int> imports)
      {
 diff --git a/kismet-analyzer.csproj b/kismet-analyzer.csproj
 index d0e8c82..18e2220 100644

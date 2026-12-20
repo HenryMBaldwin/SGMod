@@ -81,6 +81,7 @@ run() {
 }
 if [[ ! -s "$decoded/$asset.json" || "$found" -nt "$decoded/$asset.json" ]]; then
     run to-json >"$decoded/$asset.json"
+    # shellcheck disable=SC2162
     run read | grep '^OFFSETS ' >"$decoded/$asset.offsets"
 fi
 
