@@ -86,7 +86,7 @@ local function event_actors()
     local names = {}
     for _, actor in ipairs(FindAllOf("Actor") or {}) do
         local name = util.name(actor:GetClass()) or ""
-        if name:find("EventShrine", 1, true) or name:find("Blacksmith", 1, true) then
+        if name:find("EventShrine", 1, true) or name:find("Blacksmith", 1, true) or name:find("TestAltar", 1, true) then
             names[name] = (names[name] or 0) + 1
         end
     end

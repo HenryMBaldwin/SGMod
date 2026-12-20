@@ -15,6 +15,16 @@ box = editor_assets.duplicate_asset("/Engine/BasicShapes/Cube", FOLDER + "/SM_Bo
 box.set_material(0, material)
 editor_assets.save_loaded_asset(box)
 
+# A plain actor with a mesh, for probes that need an actor class from a mod's pak.
+altar_factory = unreal.BlueprintFactory()
+altar_factory.set_editor_property("parent_class", unreal.StaticMeshActor)
+altar = tools.create_asset("BP_TestAltar", FOLDER, unreal.Blueprint, altar_factory)
+altar_defaults = unreal.get_default_object(altar.generated_class())
+altar_defaults.static_mesh_component.set_static_mesh(box)
+altar_defaults.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+unreal.BlueprintEditorLibrary.compile_blueprint(altar)
+editor_assets.save_loaded_asset(altar)
+
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 unreal.log("PROBE new level: %s" % levels.new_level(FOLDER + "/L_SGTestRoom"))
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

@@ -90,6 +90,73 @@ local function check(kind)
     )
 end
 
+local EQUIP_SETTLE_FRAMES = 90
+local ADDED_STRENGTH = 40
+
+local function strength()
+    ---@type any
+    local state = sg.player.state()
+    return state.PlayerAttributeSet.Strength.CurrentValue
+end
+
+local function equipped_ids()
+    local ids = {}
+    for _, item in ipairs(sg.player.equipped_items()) do
+        ids[#ids + 1] = item.kind .. ":" .. item.id
+    end
+    table.sort(ids)
+    return table.concat(ids, ", ")
+end
+
+-- Equips a copy of the player's own weapon that has more Strength and records what the player ends up with.
+local function equip_stronger_weapon(done)
+    ---@type any
+    local state = sg.player.state()
+    local current
+    for _, item in ipairs(sg.player.equipped_items()) do
+        current = item.kind == "weapon" and item or current
+    end
+    if not current then
+        step("equip", "the player has no weapon equipped: " .. equipped_ids())
+        return done()
+    end
+    ---@type any
+    local source_object = current.object
+    local base = source_object.Strength
+    local copy = attempt("copy the equipped weapon", function()
+        local made, err = sg.register.item({
+            id = "Stronger",
+            from = current,
+            name = "Stronger " .. current.name,
+            unlock = false,
+            set = { Strength = base + ADDED_STRENGTH },
+        })
+        assert(made, err)
+        return made
+    end)
+    if not copy then
+        return done()
+    end
+    step("weapon", string.format("%s has Strength %s, the copy %s", current.id, base, copy.object.Strength))
+    step("player Strength before", strength())
+    step("equipped before", equipped_ids())
+    attempt("equip the copy", function()
+        state:EquipItem(copy.object, 1, false)
+    end)
+    sg.timer.after_frames(EQUIP_SETTLE_FRAMES, function()
+        step("player Strength with the copy", strength())
+        step("equipped with the copy", equipped_ids())
+        attempt("equip the original again", function()
+            state:EquipItem(source_object, 1, false)
+        end)
+        sg.timer.after_frames(EQUIP_SETTLE_FRAMES, function()
+            step("player Strength with the original", strength())
+            step("equipped with the original", equipped_ids())
+            done()
+        end)
+    end)
+end
+
 local started = false
 sg.events.on("map_loaded", function()
     if started then
@@ -112,6 +179,6 @@ sg.events.on("map_loaded", function()
                 return check(kind)
             end)
         end
-        finish()
+        equip_stronger_weapon(finish)
     end)
 end)
