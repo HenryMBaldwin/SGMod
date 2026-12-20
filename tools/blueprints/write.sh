@@ -37,7 +37,7 @@ relative="${original#"$cache/legacy/"}"
 edited="$work/legacy/$relative"
 mkdir -p "$(dirname "$edited")"
 analyzer() {
-    KA_UE58=1 KA_RAW_FROM="$original" nix-shell -p dotnet-sdk_10 --run \
+    KA_RAW_FROM="$original" nix-shell -p dotnet-sdk_10 --run \
         "dotnet '$dll' --ue-version VER_UE5_8 -m '$re_tools/game.usmap' $1"
 }
 analyzer "from-json '$edited' < '$work/edited.json'" >"$work/write.log" 2>&1 ||

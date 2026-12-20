@@ -1,5 +1,223 @@
+diff --git a/UAssetAPI/CustomVersions/CustomVersions.cs b/UAssetAPI/CustomVersions/CustomVersions.cs
+index 39328e6..e483cec 100644
+--- a/UAssetAPI/CustomVersions/CustomVersions.cs
++++ b/UAssetAPI/CustomVersions/CustomVersions.cs
+@@ -935,6 +935,178 @@ namespace UAssetAPI.CustomVersions
+         [Introduced(EngineVersion.VER_UE5_7)]
+         LandscapeAdvancedWeightBlending,
+ 
++        /// <summary>Add support for FastGeo transformer setting assets</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        FastGeoTransformerSettingAssets,
++
++        /// <summary>UAF can now generate procedural systems for assets</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        UAFProceduralSystems,
++
++        /// <summary>Firefight: version 228 was introduced and backed out, adding it back to allow assets created in the meantime to load</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        Firefight_228,
++
++        /// <summary>Add default runtime state to FDataLayerInstanceDesc</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        WorldPartitionDataLayerDefaultRuntimeState,
++
++        /// <summary>Introducing FGuid to UAF variable entries</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        UAFVariablesGuid,
++
++        /// <summary>Introducing FGuid cached to FAnimNext(Soft)VariableReference</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        UAFVariableReferenceGUID,
++
++        /// <summary>Unified source color settings between img media &amp; media io</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        MediaColorSettingsUnification,
++
++        /// <summary>Changed behavior of the String Operation metadata node in PCG for Substring and Matches</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCGMetadataOpStringTypeChange,
++
++        /// <summary>Compress LiveLink SubSection data</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        LiveLinkCompressSubSectionData,
++
++        /// <summary>Added option to quantize chaos tri mesh BVH's per-face bounds</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        OptionalQuantizePerFaceBoundsInChaosTriMeshBVH,
++
++        /// <summary>Add Dataflow Graph Topology Guid to UE::Dataflow:FGraph</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        DataflowAddGraphTopologyGuid,
++
++        /// <summary>Add material usage flag for mesh deformers</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AddMeshDeformerUsageFlag,
++
++        /// <summary>Add landscape texture patch alpha override for height/weight patches</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        LandscapeTexturePatchAlphaOverride,
++
++        /// <summary>For SpawnActor/AddComponent, allow template to be used for the spawned actor.</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCGAllowTemplateWhenSpawningFromAttribute,
++
++        /// <summary>Chaos collision filters extension from 32 to 64 bit</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        CollisionFilter64Bit,
++
++        /// <summary>Add the concept of UAFAssetData</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        UAFAssetData,
++
++        /// <summary>Add an additional rotation offset to root motion modifier and deprecate the 'Opposite' rotation methods</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        RootMotionModifierRotationOffset,
++
++        /// <summary>Update PolyBezierSpline internal storage structure to use 3 control points per segment instead of 4</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PolyBezierSplineAnchorTripleLayout,
++
++        /// <summary>Repairing verse data where we introduced -0.0 value when we flipped the coordinate system</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        VerseRepairDataWithMinusZeroValue,
++
++        /// <summary>Add new enum property to composite (plugin) UCompositePassColorKeyer to control keying settings</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        CompositePassKeyerSource,
++
++        /// <summary>OpenColorIO library update to v2.5.1 which transitions from ACES 1.3 to ACES 2.0 defaults</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        OpenColorIOv251,
++
++        /// <summary>Reparameterize Spline in SplineComponent based on SplineCurves parameterization</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        SplineComponentReparameterizeOnLoad,
++
++        /// <summary>Deprecating support for external UPackage storing UAF asset entries</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        DeprecateUAFExternalPackages,
++
++        /// <summary>RigVM object pins hold an object ptr</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        RigVMPinDefaultValueObjectPtr,
++
++        /// <summary>AnimSequenceTracks now have timestamps</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AnimSequenceTrackTimestamps,
++
++        /// <summary>Outdated version bump that was kept for data integrity.</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCG_PropertyBagHierarchySupport_Outdated,
++
++        /// <summary>PCG Graph's Instanced Property Bags now support Hierarchy Editor, post loading existing data into new format</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCG_PropertyBagHierarchySupport,
++
++        /// <summary>Introduce per-proxy overridable landscape grass</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        OverridableLandscapeGrassTypes,
++
++        /// <summary>AnimSequenceTransformProviderData now has bounds.</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AnimSequenceTransformProviderBounds,
++
++        /// <summary>UEnum now have Underlyingtype</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        EnumUnderlyingType,
++
++        /// <summary>Composite layer name deprecation</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        Composite_LayerNameDeprecation,
++
++        /// <summary>FDynamicMeshAttributeSet has triangle labels</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        DynamicMeshAttributesTriangleLabels,
++
++        /// <summary>Remove RF_Public on entity components and subobjects</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        FixPublicEntityComponentsAndSubobjects,
++
++        /// <summary>Added override flag for Physical Material</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AddPhysMatOverrideFlag,
++
++        /// <summary>Added context DevNotes for translators to FText</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AddDevNotesToFText,
++
++        /// <summary>Added default color override for PCG Mesh Sampler and fix bounds in PCG Subdivide Spline</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCGMeshSamplerDefaultColorPCGSubdivideSplineBoundsFixes,
++
++        /// <summary>Serializable dynamic delegate payloads</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        DynamicDelegatePayloads,
++
++        /// <summary>Compact representation of serializable dynamic delegate payloads which avoids shifting binary data</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        CompactDynamicDelegatePayloads,
++
++        /// <summary>Added bone attachment serialization for UInstancedSkinnedMeshComponent</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        InstancedSkinnedMeshBoneAttachments,
++
++        /// <summary>Added toggle to show/hide per-pin attribute creation settings on PCG Custom HLSL nodes</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        PCGCustomHLSLAttributeCreationSettingsToggle,
++
++        /// <summary>Converting FPCGMetadataAttribute&lt;T&gt; to Generic attributes.</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        ConvertFPCGMetadataAttributeToGenericAttributes,
++
++        /// <summary>Merging PCG Metadata Attribute base and Generic ones.</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        MergePCGMetadataAttributeBaseAndGeneric,
++
++        /// <summary>AnimSequenceTransformProviderData supports multiple layers</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AnimSequenceTransformProviderLayers,
++
+         [Introduced(EngineVersion.VER_UE4_AUTOMATIC_VERSION_PLUS_ONE)]
+         VersionPlusOne,
+         [Introduced(EngineVersion.VER_UE4_AUTOMATIC_VERSION)]
+@@ -2059,6 +2231,34 @@ namespace UAssetAPI.CustomVersions
+         [Introduced(EngineVersion.VER_UE5_7)]
+         AddSimulationPropertySupportToClothUSDImportNodeV2,
+ 
++        /// <summary>Audio section: add bRepeating property alongside legacy bLooping</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AudioSectionRepeating,
++
++        /// <summary>mesh_part: Serialize body/shape associations separately, new Verse interface serialization, enforce unique shape names</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        MeshPartAssetUserDataBodyShapeSeparateAndInterfaceFNameAndUniqueShapeNames,
++
++        /// <summary>USkeleton no longer serializes the FSmartNameContainer legacy payload; drained only for assets older than this version</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        RemovedSmartNameContainerPayload,
++
++        /// <summary>Composite plugin: UCompositeDepthMeshComponent's default StaticMesh is no longer set on the CDO</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        CompositeDepthMeshDefaultRemovedFromCDO,
++
++        /// <summary>Add RotationBlendSpace enum to FAnimNode_BlendProfileLayeredBlend, replacing bMeshSpaceRotationBlend</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        BlendProfileLayeredBlendRotationSpace,
++
++        /// <summary>Add guarding against negative blend times in AlphaBlends</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AlphaBlendNegativeBlendTimeGuard,
++
++        /// <summary>Audio section: add bPlayUntilFinished property and stop using CompletionMode for play/stop decisions</summary>
++        [Introduced(EngineVersion.VER_UE5_8)]
++        AudioSectionPlayUntilFinished,
++
+         /// <summary>-----new versions can be added above this line-------------------------------------------------</summary>
+         [Introduced(EngineVersion.VER_UE4_AUTOMATIC_VERSION_PLUS_ONE)]
+         VersionPlusOne,
 diff --git a/UAssetAPI/FieldTypes/FField.cs b/UAssetAPI/FieldTypes/FField.cs
-index bf319d8..d9e3e1a 100644
+index bf319d8..ac93df8 100644
 --- a/UAssetAPI/FieldTypes/FField.cs
 +++ b/UAssetAPI/FieldTypes/FField.cs
 @@ -21,7 +21,7 @@ namespace UAssetAPI.FieldTypes
@@ -7,7 +225,7 @@ index bf319d8..d9e3e1a 100644
          {
              Name = reader.ReadFName();
 -            Flags = (EObjectFlags)reader.ReadUInt32();
-+            if (!(reader.Asset.IsFilterEditorOnly && System.Environment.GetEnvironmentVariable("KA_UE58") != null)) Flags = (EObjectFlags)reader.ReadUInt32();
++            if (!reader.Asset.IsFilterEditorOnly || reader.Asset.GetEngineVersion() < EngineVersion.VER_UE5_8) Flags = (EObjectFlags)reader.ReadUInt32();
  
              if (!reader.Asset.IsFilterEditorOnly && !reader.Asset.PackageFlags.HasFlag(EPackageFlags.PKG_Cooked))
              {
@@ -16,7 +234,163 @@ index bf319d8..d9e3e1a 100644
          {
              writer.Write(Name);
 -            writer.Write((uint)Flags);
-+            if (!(writer.Asset.IsFilterEditorOnly && System.Environment.GetEnvironmentVariable("KA_UE58") != null)) writer.Write((uint)Flags);
++            if (!writer.Asset.IsFilterEditorOnly || writer.Asset.GetEngineVersion() < EngineVersion.VER_UE5_8) writer.Write((uint)Flags);
  
              if (!writer.Asset.IsFilterEditorOnly && !writer.Asset.PackageFlags.HasFlag(EPackageFlags.PKG_Cooked))
              {
+diff --git a/UAssetAPI/Kismet/Bytecode/EBlueprintTextLiteralType.cs b/UAssetAPI/Kismet/Bytecode/EBlueprintTextLiteralType.cs
+index aa11183..2c07c5c 100644
+--- a/UAssetAPI/Kismet/Bytecode/EBlueprintTextLiteralType.cs
++++ b/UAssetAPI/Kismet/Bytecode/EBlueprintTextLiteralType.cs
+@@ -24,6 +24,10 @@ namespace UAssetAPI.Kismet.Bytecode
+         /// <summary>
+         /// Text is from a string table. The bytecode will contain an object pointer (not used) and two strings - the table ID, and key - and should be found via FText::FromStringTable
+         /// </summary>
+-        StringTableEntry
++        StringTableEntry,
++        /// <summary>
++        /// Text is localized. The bytecode will contain four strings - source, key, namespace, and devnotes - and should be loaded via FInternationalization. Added in 5.8, where it is serialized as 2 and the values after it are one higher.
++        /// </summary>
++        LocalizedTextWithNotes
+     }
+ }
+diff --git a/UAssetAPI/Kismet/Bytecode/Expressions/EX_TextConst.cs b/UAssetAPI/Kismet/Bytecode/Expressions/EX_TextConst.cs
+index b52bd9a..e1f0a1c 100644
+--- a/UAssetAPI/Kismet/Bytecode/Expressions/EX_TextConst.cs
++++ b/UAssetAPI/Kismet/Bytecode/Expressions/EX_TextConst.cs
+@@ -48,9 +48,11 @@ namespace UAssetAPI.Kismet.Bytecode.Expressions
+                 case EBlueprintTextLiteralType.Empty:
+                     break;
+                 case EBlueprintTextLiteralType.LocalizedText:
++                case EBlueprintTextLiteralType.LocalizedTextWithNotes:
+                     Value.LocalizedSource.Visit(asset, ref offset, visitor);
+                     Value.LocalizedKey.Visit(asset, ref offset, visitor);
+                     Value.LocalizedNamespace.Visit(asset, ref offset, visitor);
++                    if (Value.TextLiteralType == EBlueprintTextLiteralType.LocalizedTextWithNotes) Value.LocalizedDevNotes.Visit(asset, ref offset, visitor);
+                     break;
+                 case EBlueprintTextLiteralType.InvariantText:
+                     Value.InvariantLiteralString.Visit(asset, ref offset, visitor);
+diff --git a/UAssetAPI/Kismet/Bytecode/FScriptText.cs b/UAssetAPI/Kismet/Bytecode/FScriptText.cs
+index 31abf28..1df15dd 100644
+--- a/UAssetAPI/Kismet/Bytecode/FScriptText.cs
++++ b/UAssetAPI/Kismet/Bytecode/FScriptText.cs
+@@ -14,6 +14,19 @@ namespace UAssetAPI.Kismet.Bytecode
+         [JsonProperty]
+         public EBlueprintTextLiteralType TextLiteralType;
+ 
++        /// <summary>
++        /// The order the types are serialized in from 5.8 on, which put LocalizedTextWithNotes after LocalizedText.
++        /// </summary>
++        private static readonly EBlueprintTextLiteralType[] SerializedOrderWithNotes =
++        [
++            EBlueprintTextLiteralType.Empty,
++            EBlueprintTextLiteralType.LocalizedText,
++            EBlueprintTextLiteralType.LocalizedTextWithNotes,
++            EBlueprintTextLiteralType.InvariantText,
++            EBlueprintTextLiteralType.LiteralString,
++            EBlueprintTextLiteralType.StringTableEntry,
++        ];
++
+         /// <summary>
+         /// Source of this text if it is localized text. Used when <see cref="TextLiteralType"/> is <see cref="EBlueprintTextLiteralType.InvariantText"/>.
+         /// </summary>
+@@ -32,6 +45,12 @@ namespace UAssetAPI.Kismet.Bytecode
+         [JsonProperty]
+         public KismetExpression LocalizedNamespace;
+ 
++        /// <summary>
++        /// Developer notes of this text if it is localized text. Used when <see cref="TextLiteralType"/> is <see cref="EBlueprintTextLiteralType.LocalizedTextWithNotes"/>.
++        /// </summary>
++        [JsonProperty]
++        public KismetExpression LocalizedDevNotes;
++
+         /// <summary>
+         /// Value of this text if it is an invariant string literal. Used when <see cref="TextLiteralType"/> is <see cref="EBlueprintTextLiteralType.InvariantText"/>.
+         /// </summary>
+@@ -68,15 +87,19 @@ namespace UAssetAPI.Kismet.Bytecode
+         /// <param name="reader">The BinaryReader to read from.</param>
+         public virtual void Read(AssetBinaryReader reader)
+         {
+-            TextLiteralType = (EBlueprintTextLiteralType)reader.ReadByte();
++            byte serializedType = reader.ReadByte();
++            bool hasNotesType = reader.Asset.GetEngineVersion() >= EngineVersion.VER_UE5_8;
++            TextLiteralType = hasNotesType && serializedType < SerializedOrderWithNotes.Length ? SerializedOrderWithNotes[serializedType] : (EBlueprintTextLiteralType)serializedType;
+             switch (TextLiteralType)
+             {
+                 case EBlueprintTextLiteralType.Empty:
+                     break;
+                 case EBlueprintTextLiteralType.LocalizedText:
++                case EBlueprintTextLiteralType.LocalizedTextWithNotes:
+                     LocalizedSource = ExpressionSerializer.ReadExpression(reader);
+                     LocalizedKey = ExpressionSerializer.ReadExpression(reader);
+                     LocalizedNamespace = ExpressionSerializer.ReadExpression(reader);
++                    if (TextLiteralType == EBlueprintTextLiteralType.LocalizedTextWithNotes) LocalizedDevNotes = ExpressionSerializer.ReadExpression(reader);
+                     break;
+                 case EBlueprintTextLiteralType.InvariantText: // IsCultureInvariant
+                     InvariantLiteralString = ExpressionSerializer.ReadExpression(reader);
+@@ -103,15 +126,19 @@ namespace UAssetAPI.Kismet.Bytecode
+         public virtual int Write(AssetBinaryWriter writer)
+         {
+             int offset = 0;
+-            writer.Write((byte)TextLiteralType); offset += sizeof(byte);
++            bool hasNotesType = writer.Asset.GetEngineVersion() >= EngineVersion.VER_UE5_8;
++            byte serializedType = hasNotesType ? (byte)Array.IndexOf(SerializedOrderWithNotes, TextLiteralType) : (byte)TextLiteralType;
++            writer.Write(serializedType); offset += sizeof(byte);
+             switch (TextLiteralType)
+             {
+                 case EBlueprintTextLiteralType.Empty:
+                     break;
+                 case EBlueprintTextLiteralType.LocalizedText:
++                case EBlueprintTextLiteralType.LocalizedTextWithNotes:
+                     offset += ExpressionSerializer.WriteExpression(LocalizedSource, writer);
+                     offset += ExpressionSerializer.WriteExpression(LocalizedKey, writer);
+                     offset += ExpressionSerializer.WriteExpression(LocalizedNamespace, writer);
++                    if (TextLiteralType == EBlueprintTextLiteralType.LocalizedTextWithNotes) offset += ExpressionSerializer.WriteExpression(LocalizedDevNotes, writer);
+                     break;
+                 case EBlueprintTextLiteralType.InvariantText: // IsCultureInvariant
+                     offset += ExpressionSerializer.WriteExpression(InvariantLiteralString, writer);
+diff --git a/UAssetAPI/Kismet/KismetSerializer.cs b/UAssetAPI/Kismet/KismetSerializer.cs
+index 084fef1..ed6f0d5 100644
+--- a/UAssetAPI/Kismet/KismetSerializer.cs
++++ b/UAssetAPI/Kismet/KismetSerializer.cs
+@@ -989,6 +989,15 @@ namespace UAssetAPI.Kismet
+                                     jexp.Add("LocalizationNamespace", ReadString(exp.Value.LocalizedNamespace, ref index));
+                                     break;
+                                 }
++                            case EBlueprintTextLiteralType.LocalizedTextWithNotes:
++                                {
++                                    jexp.Add("TextLiteralType", "LocalizedTextWithNotes");
++                                    jexp.Add("SourceString", ReadString(exp.Value.LocalizedSource, ref index));
++                                    jexp.Add("LocalizationKey", ReadString(exp.Value.LocalizedKey, ref index));
++                                    jexp.Add("LocalizationNamespace", ReadString(exp.Value.LocalizedNamespace, ref index));
++                                    jexp.Add("DevNotes", ReadString(exp.Value.LocalizedDevNotes, ref index));
++                                    break;
++                                }
+                             case EBlueprintTextLiteralType.InvariantText:
+                                 {
+                                     jexp.Add("TextLiteralType", "InvariantText");
+diff --git a/UAssetAPI/UAsset.cs b/UAssetAPI/UAsset.cs
+index 809441b..8b791c6 100644
+--- a/UAssetAPI/UAsset.cs
++++ b/UAssetAPI/UAsset.cs
+@@ -910,6 +910,8 @@ namespace UAssetAPI
+                 }
+             }
+ 
++            // Enum.GetNames orders by unsigned value, so an entry valued -1 comes last; take the highest value instead
++            int res = -1;
+             for (int i = allVals.Length - 1; i >= 0; i--)
+             {
+                 string val = allVals[i];
+@@ -927,9 +929,9 @@ namespace UAssetAPI
+                     cachedCustomVersionReflectionData[cacheKey] = attributeIntroducedVersion;
+                 }
+ 
+-                if (attributeIntroducedVersion != EngineVersion.UNKNOWN && chosenVersion >= attributeIntroducedVersion) return i;
++                if (attributeIntroducedVersion != EngineVersion.UNKNOWN && chosenVersion >= attributeIntroducedVersion) res = Math.Max(res, (int)Enum.Parse(typ, val));
+             }
+-            return -1;
++            return res;
+         }
+ 
+         /// <summary>

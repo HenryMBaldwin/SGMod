@@ -51,7 +51,10 @@ def show(e):
     if t in ("PrimitiveCast", "Cast"): return f"{show(g('Target'))}"
     if t == "SwitchValue": return f"switch({show(g('IndexTerm'))}: {', '.join(show(c.get('CaseIndexValueTerm'))+'=>'+show(c.get('CaseTerm')) for c in g('Cases') or [])}; default {show(g('DefaultTerm'))})"
     if t == "BindDelegate": return f"bind {g('FunctionName')} on {show(g('ObjectTerm'))} to {show(g('Delegate'))}"
-    if t in ("TextConst",): return "text " + json.dumps(str(g("Value"))[:80])
+    if t == "TextConst":
+        text = g("Value") or {}
+        parts = [show(text[k]) for k in ("StringTableId", "StringTableKey", "LocalizedNamespace", "LocalizedKey", "LocalizedSource", "InvariantLiteralString", "LiteralString") if text.get(k)]
+        return f"text {text.get('TextLiteralType')}({', '.join(parts)})"
     if t == "ArrayGetByRef": return f"{show(g('ArrayVariable'))}[{show(g('ArrayIndex'))}]"
     rest = {k: v for k, v in e.items() if k not in ("$type", "Token", "Inst", "RawValue")}
     return f"{t}({', '.join(k + '=' + (show(v) if isinstance(v, dict) else json.dumps(v)[:60]) for k, v in rest.items())})"

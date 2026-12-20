@@ -76,7 +76,7 @@ fi
 decoded="$cache/decoded"
 mkdir -p "$decoded"
 run() {
-    KA_UE58=1 nix-shell -p dotnet-sdk_10 --run \
+    nix-shell -p dotnet-sdk_10 --run \
         "dotnet '$dll' --ue-version VER_UE5_8 -m '$re_tools/game.usmap' $1 '$found'" 2>/dev/null
 }
 if [[ ! -s "$decoded/$asset.json" || "$found" -nt "$decoded/$asset.json" ]]; then
