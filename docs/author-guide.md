@@ -897,6 +897,9 @@ end
 - A hook on a function the game hasn't loaded yet starts working as soon as the
   game loads it.
 - Blueprint hooks only see calls made from Blueprint code, not calls from C++.
+- Hooking a function that takes a player's network id (`FUniqueNetIdRepl`), such
+  as `BP_PlayerController_C:Server_OnSeedSelected`, crashed the game. Use an
+  event or another function instead. Taking a seed fires `item_equipped`.
 
 ## Other tools
 
