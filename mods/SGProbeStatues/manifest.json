@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeStatues",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Limits prayer statues to two deities with an offer rule and records the statues of two event rooms. Run with SGTestRoom.",
+  "dependencies": []
+}

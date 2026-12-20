@@ -1102,12 +1102,35 @@ sg.offers.rule("seed_chest", function(offer)
 end)
 ```
 
-| Kind         | The offer                                  | `offer.source` |
-| ------------ | ------------------------------------------ | -------------- |
-| `seed_chest` | The seeds a chest offers when it is opened | The chest      |
+| Kind             | The offer                                      | `offer.source`   |
+| ---------------- | ---------------------------------------------- | ---------------- |
+| `seed_chest`     | The seeds a chest offers when it is opened     | The chest        |
+| `prayer_statues` | The deities a set of prayer statues picks from | The statue group |
 
-`offer.items` holds items like those from `sg.content.items`. To put another
-item in, add one from the catalog.
+For `seed_chest`, `offer.items` holds items like those from `sg.content.items`.
+To put another item in, add one from the catalog.
+
+For `prayer_statues`, `offer.items` holds deities like those from
+`sg.content.deities`, and `offer.count` is how many statues the set has, 1 or 2.
+The rule runs when the set is created:
+
+```lua
+-- Statues only offer three deities, one statue at a time.
+local KEPT = { heretic = true, tree = true, matriarch = true }
+
+sg.offers.rule("prayer_statues", function(offer)
+    for index = #offer.items, 1, -1 do
+        if not KEPT[offer.items[index].id] then
+            table.remove(offer.items, index)
+        end
+    end
+    offer.count = 1
+end)
+```
+
+When a rule changes the deities, SGMod picks each statue's deity at random from
+the ones left. The game's own pick, which avoids deities the players have just
+used, no longer applies to that set.
 
 Rules run on the host. A mod's rules run from the lowest `priority` to the
 highest. Pass it as `{ priority = 10 }` in a third argument. The default is 0.

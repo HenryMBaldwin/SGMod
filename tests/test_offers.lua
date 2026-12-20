@@ -134,9 +134,92 @@ return {
         function()
             local sg = require("sgmod")
             local ok, err = pcall(sg.offers.rule, "statue", function() end)
-            assert(not ok and tostring(err):find('unknown kind "statue"; known kinds: seed_chest', 1, true), err)
+            assert(
+                not ok and tostring(err):find('unknown kind "statue"; known kinds: prayer_statues, seed_chest', 1, true),
+                err
+            )
             ok, err = pcall(sg.offers.rule, "seed_chest", nil)
             assert(not ok and tostring(err):find("fn must be a function", 1, true), err)
+        end,
+    },
+
+    {
+        "a prayer_statues rule trims the deity pool and the number of statues as the set is created",
+        function(stub)
+            local sg = require("sgmod")
+            add_player_and_catalog(stub, {})
+            local function group_with(deity_names)
+                local pool = {}
+                for index, name in ipairs(deity_names) do
+                    pool[index] = { TagName = FName("Gameplay.Prayer." .. name) }
+                end
+                return stub.object("BP_Prayer_Statue_Group_C_0", "BP_Prayer_Statue_Group_C", {
+                    PrayerTags = pool,
+                    DisableSecondStatue = false,
+                })
+            end
+            local function pool_of(group)
+                local found = {}
+                for index, tag in ipairs(group.PrayerTags) do
+                    found[index] = tag.TagName:ToString():match("[^.]+$")
+                end
+                return table.concat(found, ",")
+            end
+            local seen
+            local rule = sg.offers.rule("prayer_statues", function(offer)
+                seen = { count = offer.count, first = offer.items[1].name, total = #offer.items }
+                table.remove(offer.items)
+                offer.count = 1
+            end)
+            local group = group_with({ "Tree", "Dream", "Heretic" })
+            stub.construct(paths.classes.statue_group, group)
+            assert(pool_of(group) == "Tree,Dream,Heretic" and group.DisableSecondStatue == true)
+            local pinned = group.OverrideTag_Statue1.TagName:ToString()
+            assert(pinned == "Gameplay.Prayer.Tree" or pinned == "Gameplay.Prayer.Dream", pinned)
+            assert(group.OverrideTag_Statue2 == nil)
+            assert(seen.count == 2 and seen.total == 3 and type(seen.first) == "string")
+
+            rule:remove()
+            local pair_rule = sg.offers.rule("prayer_statues", function(offer)
+                table.remove(offer.items, 1)
+            end)
+            local pair = group_with({ "Tree", "Dream", "Heretic" })
+            stub.construct(paths.classes.statue_group, pair)
+            local first, second =
+                pair.OverrideTag_Statue1.TagName:ToString(), pair.OverrideTag_Statue2.TagName:ToString()
+            assert(first ~= second and not (first .. second):find("Tree", 1, true), first .. " " .. second)
+            assert(pair.DisableSecondStatue == false)
+            pair_rule:remove()
+
+            local single_rule = sg.offers.rule("prayer_statues", function(offer)
+                offer.items = { offer.items[3] }
+            end)
+            local single = group_with({ "Tree", "Dream", "Heretic" })
+            stub.construct(paths.classes.statue_group, single)
+            assert(single.OverrideTag_Statue1.TagName:ToString() == "Gameplay.Prayer.Heretic")
+            assert(single.OverrideTag_Statue2 == nil and single.DisableSecondStatue == true)
+            single_rule:remove()
+
+            local count_rule = sg.offers.rule("prayer_statues", function(offer)
+                offer.count = 1
+            end)
+            local counted = group_with({ "Tree", "Dream" })
+            stub.construct(paths.classes.statue_group, counted)
+            assert(counted.OverrideTag_Statue1 == nil and counted.DisableSecondStatue == true)
+            count_rule:remove()
+
+            sg.offers.rule("prayer_statues", function(offer)
+                offer.count = 3
+            end)
+            local kept = group_with({ "Tree", "Dream" })
+            stub.construct(paths.classes.statue_group, kept)
+            assert(pool_of(kept) == "Tree,Dream" and kept.DisableSecondStatue == false)
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged
+                    or line:find("prayer_statues offer was left as the game made it: .*count must be 1 or 2") ~= nil
+            end
+            assert(logged)
         end,
     },
 }

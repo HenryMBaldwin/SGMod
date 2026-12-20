@@ -4,17 +4,20 @@ local arguments = require("sgmod.core.arguments")
 local game_paths = require("sgmod.game.paths")
 local items = require("sgmod.content.items")
 local log = require("sgmod.log")
+local tags = require("sgmod.core.tags")
 local util = require("sgmod.core.util")
 
 local Offers = {}
 
 ---@alias SG.OfferKind
 ---| "seed_chest" The seeds a chest offers when it is opened.
+---| "prayer_statues" The deities a set of prayer statues picks from, and how many statues it has.
 
 ---@class SG.Offer
 ---@field kind SG.OfferKind
----@field items SG.Item[] What is offered. A rule changes this list in place.
----@field source any The game object making the offer, such as the chest.
+---@field items (SG.Item|SG.Deity)[] What is offered or picked from. A rule changes this list in place.
+---@field count integer? For prayer_statues, how many statues the set has: 1 or 2.
+---@field source any The game object making the offer, such as the chest or the statue group.
 
 ---@class SG.OfferRule
 ---@field active boolean False once removed.
@@ -25,7 +28,16 @@ local Offers = {}
 local OfferRule = {}
 OfferRule.__index = OfferRule
 
--- For each kind: the function hooked, and how to read and write the offer on the object it runs on.
+local function pool_tags(offer)
+    local names = {}
+    for index, deity in ipairs(offer.items) do
+        names[index] = tostring(deity.tag)
+    end
+    return names
+end
+
+-- For each kind: how to watch for the offer, read it from the game object, tell whether rules changed it, and
+-- write it back.
 local KINDS = {
     seed_chest = {
         hook = function(run)
@@ -36,10 +48,63 @@ local KINDS = {
             })
         end,
         read = function(chest)
-            return util.list(chest.LootList)
+            local offered = {}
+            for index, object in ipairs(util.list(chest.LootList)) do
+                offered[index] = items.from_object(object) or items.describe(object)
+            end
+            return { items = offered }
         end,
-        write = function(chest, objects)
+        signature = function(offer)
+            local parts = {}
+            for index, item in ipairs(offer.items) do
+                parts[index] = tostring(util.address(item.object))
+            end
+            return table.concat(parts, ",")
+        end,
+        write = function(chest, offer)
+            local objects = {}
+            for index, item in ipairs(offer.items) do
+                objects[index] = item.object
+            end
             chest.LootList = objects
+        end,
+    },
+    prayer_statues = {
+        hook = function(run)
+            require("sgmod.construct").on_construct(game_paths.classes.statue_group, run)
+            return { active = true }
+        end,
+        read = function(group)
+            local deities = require("sgmod.content.deities")
+            local pool = {}
+            for index, name in ipairs(tags.names(group.PrayerTags)) do
+                pool[index] = deities.by_tag(name) or { tag = name }
+            end
+            return { items = pool, count = group.DisableSecondStatue and 1 or 2 }
+        end,
+        signature = function(offer)
+            return table.concat(pool_tags(offer), ",") .. "|" .. tostring(offer.count)
+        end,
+        -- The game does not pick from PrayerTags, so a changed pool is applied by pinning each statue to a deity
+        -- drawn from it.
+        write = function(group, offer, before)
+            if offer.count ~= 1 and offer.count ~= 2 then
+                error("count must be 1 or 2, not " .. tostring(offer.count))
+            end
+            if #offer.items == 0 then
+                error("the deity pool is empty")
+            end
+            local count = math.min(offer.count, #offer.items)
+            local pool_changed = before:match("^[^|]*") ~= table.concat(pool_tags(offer), ",")
+            if pool_changed then
+                local remaining = pool_tags(offer)
+                for _, property in ipairs({ "OverrideTag_Statue1", "OverrideTag_Statue2" }) do
+                    if #remaining > 0 and (property == "OverrideTag_Statue1" or count == 2) then
+                        group[property] = tags.struct(table.remove(remaining, math.random(#remaining)))
+                    end
+                end
+            end
+            group.DisableSecondStatue = count == 1
         end,
     },
 }
@@ -50,24 +115,21 @@ local hooks = {}
 -- Runs the kind's rules over the offer source makes, lowest priority first, and writes the result back if it changed.
 local function run(kind, source)
     local spec = KINDS[kind]
-    local before = spec.read(source)
-    local offer = { kind = kind, source = source, items = {} }
-    for index, object in ipairs(before) do
-        offer.items[index] = items.from_object(object) or items.describe(object)
-    end
+    local offer = spec.read(source)
+    offer.kind, offer.source = kind, source
+    local before = spec.signature(offer)
     for _, rule in ipairs(rules[kind]) do
         local ok, err = pcall(rule.fn, offer)
         if not ok then
             log.core:error("%s's %s rule failed: %s", rule.owner, kind, tostring(err))
         end
     end
-    local after, changed = {}, #offer.items ~= #before
-    for index, item in ipairs(offer.items) do
-        after[index] = item.object
-        changed = changed or util.address(item.object) ~= util.address(before[index])
+    if spec.signature(offer) == before then
+        return
     end
-    if changed then
-        spec.write(source, after)
+    local ok, err = pcall(spec.write, source, offer, before)
+    if not ok then
+        log.core:error("the %s offer was left as the game made it: %s", kind, tostring(err))
     end
 end
 
