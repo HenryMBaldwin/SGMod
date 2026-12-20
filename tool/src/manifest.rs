@@ -5,6 +5,8 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::overrides::Override;
+
 const MAX_NAME_LENGTH: usize = 128;
 const MAX_DESCRIPTION_LENGTH: usize = 250;
 
@@ -16,6 +18,9 @@ pub struct Manifest {
     pub website_url: String,
     pub description: String,
     pub dependencies: Vec<String>,
+    /// Game assets the mod replaces with edited copies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overrides: Vec<Override>,
 }
 
 impl Manifest {
@@ -27,6 +32,7 @@ impl Manifest {
             website_url: String::new(),
             description: "A Serpent's Gaze mod built on SGMod.".to_string(),
             dependencies: Vec::new(),
+            overrides: Vec::new(),
         }
     }
 
@@ -68,6 +74,15 @@ impl Manifest {
                 problems.push(format!(
                     "dependency {dependency:?} must look like Team-Package-1.2.3"
                 ));
+            }
+        }
+        for (index, entry) in self.overrides.iter().enumerate() {
+            problems.extend(entry.problems());
+            let repeated = self.overrides[..index]
+                .iter()
+                .any(|earlier| earlier.asset.eq_ignore_ascii_case(&entry.asset));
+            if repeated {
+                problems.push(format!("override asset {} is listed twice", entry.asset));
             }
         }
         problems
@@ -118,9 +133,18 @@ mod tests {
             website_url: String::new(),
             description: "x".repeat(251),
             dependencies: vec!["NoVersion".to_string(), "Team-Package-1.2.3".to_string()],
+            overrides: vec![Override {
+                asset: "BP_Chest".to_string(),
+                pak: "Chest_P.utoc".to_string(),
+                game_build: "1.0".to_string(),
+                game_files_sha256: "abc".to_string(),
+            }],
         };
         let problems = manifest.problems();
-        assert_eq!(problems.len(), 4, "{problems:?}");
+        assert_eq!(problems.len(), 7, "{problems:?}");
+        assert!(problems[4].starts_with("override asset"));
+        assert!(problems[5].starts_with("override pak"));
+        assert!(problems[6].starts_with("override game_files_sha256"));
         assert!(problems[0].starts_with("name"));
         assert!(problems[1].starts_with("version_number"));
         assert!(problems[2].starts_with("description"));

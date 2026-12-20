@@ -70,6 +70,15 @@ pub fn find_projects(root: &Path) -> Result<Vec<Project>> {
 /// build, writing the zip into build_dir.
 fn build_into(project: &Project, build_dir: &Path) -> Result<PathBuf> {
     let mut problems = project.manifest.problems();
+    let pak_files = project.pak_files()?;
+    for entry in &project.manifest.overrides {
+        if !pak_files.iter().any(|name| entry.holds(name)) {
+            problems.push(format!(
+                "override pak {:?} has no files in paks/",
+                entry.pak
+            ));
+        }
+    }
     if !project.root.join("README.md").is_file() {
         problems.push("README.md is missing".to_string());
     }

@@ -223,6 +223,9 @@ fn main() -> Result<()> {
                                 report.paks
                             );
                         }
+                        for line in &report.left_out {
+                            println!("{line}");
+                        }
                     }
                     Err(error) => eprintln!("error: {error:#}"),
                 }

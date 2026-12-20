@@ -119,6 +119,7 @@ impl InstallOutcome {
                     installed.paks, installed.name
                 ));
             }
+            lines.extend(installed.left_out.iter().cloned());
             match &installed.tags {
                 Ok(Some(declared)) if declared.added > 0 => lines.push(format!(
                     "wrote {} new gameplay tags for {}",

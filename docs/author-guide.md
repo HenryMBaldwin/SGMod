@@ -1034,6 +1034,36 @@ sgmod unreal --update
 This replaces `unreal/Source/` and the kit's plugin, and leaves your assets
 alone.
 
+### An edited copy of one of the game's Blueprints
+
+A pak in `paks/` can hold an edited copy of a game Blueprint, which the game
+loads in place of its own. List each one in `manifest.json`:
+
+```json
+{
+  "overrides": [
+    {
+      "asset": "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue",
+      "pak": "MyMod_Statue_P",
+      "game_build": "1.0.16307",
+      "game_files_sha256": "3d28321cdeda5bfc1ab6282677a2c0f80fe9091fb426f6e98066bee35d29926f"
+    }
+  ]
+}
+```
+
+| Field               | What it holds                                                    |
+| ------------------- | ---------------------------------------------------------------- |
+| `asset`             | The game asset the copy replaces                                 |
+| `pak`               | The name of its files in `paks/`, without an extension           |
+| `game_build`        | The game version the copy was made from, shown in messages       |
+| `game_files_sha256` | The sha256 of the game's `NinjaGarden-Windows.utoc` at that time |
+
+A copy made from older game files can break the game, so `sgmod install` and
+`sgmod dev` leave a copy out when the game's files have changed since, and say
+so. The rest of the mod is installed. Only one installed mod can replace an
+asset, and installing a second one that replaces it fails.
+
 ## Characters and objects to interact with
 
 `sg.interactable.spawn` puts something on a map that the player can walk up to

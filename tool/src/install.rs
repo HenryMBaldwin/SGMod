@@ -9,6 +9,7 @@ use zip::ZipArchive;
 use crate::deploy::KEPT_FILES;
 use crate::game::Game;
 use crate::manifest::{Manifest, is_valid_name};
+use crate::overrides::{self, Override};
 use crate::project::PAKS_DIR;
 use crate::tags::{self, Declared};
 
@@ -35,6 +36,8 @@ pub struct Installed {
     pub tags: Result<Option<Declared>>,
     /// How many pak files it put in the game's pak folder.
     pub paks: usize,
+    /// A line for each edited copy of a game asset it left out.
+    pub left_out: Vec<String>,
 }
 
 /// An installed mod.
@@ -74,6 +77,8 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
             manifest.name
         );
     }
+    overrides::check_owners(&manifest.name, &manifest.overrides, game)?;
+    let stale = overrides::stale(&manifest.overrides, game)?;
     let mods_dir = game.mods_dir();
     let staging = mods_dir.join(format!(".sgmod-install-{}", manifest.name));
     remove_dir_if_present(&staging)?;
@@ -114,7 +119,8 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
     }
     std::fs::rename(&staging, &target)
         .with_context(|| format!("could not move the mod into {}", target.display()))?;
-    let paks = install_paks(&mut archive, game, &manifest.name)?;
+    let paks = install_paks(&mut archive, game, &manifest.name, &stale)?;
+    let left_out = stale.iter().map(|entry| entry.left_out()).collect();
 
     let missing = manifest
         .dependencies
@@ -129,18 +135,27 @@ pub fn install_mod(bytes: &[u8], game: &Game) -> Result<Installed> {
         previous,
         missing,
         paks,
+        left_out,
     })
 }
 
-/// Replaces the mod's folder of paks with the package's paks/ files, or removes it when there are none; returns how
-/// many it wrote.
-fn install_paks(archive: &mut ZipArchive<Cursor<&[u8]>>, game: &Game, name: &str) -> Result<usize> {
+/// Replaces the mod's folder of paks with the package's paks/ files but those of stale overrides, or removes it when
+/// there are none; returns how many it wrote.
+fn install_paks(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    game: &Game,
+    name: &str,
+    stale: &[&Override],
+) -> Result<usize> {
     let target = game.mod_paks_dir(name);
     let staging = game.paks_dir().join(format!(".sgmod-install-{name}"));
     remove_dir_if_present(&staging)?;
     let written = extract(archive, &staging, |path| {
         let relative = path.strip_prefix(PAKS_DIR).ok()?;
-        (relative.components().count() == 1).then(|| relative.to_path_buf())
+        let left_out = stale
+            .iter()
+            .any(|entry| entry.holds(&relative.to_string_lossy()));
+        (relative.components().count() == 1 && !left_out).then(|| relative.to_path_buf())
     })?;
     remove_dir_if_present(&target)?;
     if written > 0 {
@@ -379,6 +394,67 @@ mod tests {
         assert!(target.join("config.lua").is_file() && target.join("state.lua").is_file());
         assert!(!target.join("scripts/old.lua").exists());
         assert!(!game.mods_dir().join(".sgmod-install-Speedy").exists());
+    }
+
+    fn manifest_with_override(name: &str, asset: &str, game_files_sha256: &str) -> String {
+        let mut manifest = Manifest::new(name);
+        manifest.version_number = "1.0.0".to_string();
+        manifest.overrides = vec![Override {
+            asset: asset.to_string(),
+            pak: format!("{name}Edit_P"),
+            game_build: "1.0.1".to_string(),
+            game_files_sha256: game_files_sha256.to_string(),
+        }];
+        manifest.to_json()
+    }
+
+    fn packaged_override(name: &str, asset: &str, game_files_sha256: &str) -> Vec<u8> {
+        let edit = format!("paks/{name}Edit_P.utoc");
+        packaged_with(
+            name,
+            "1.0.0",
+            &[],
+            false,
+            &[
+                (
+                    "manifest.json",
+                    &manifest_with_override(name, asset, game_files_sha256),
+                ),
+                (&edit, "edit"),
+                ("paks/Own_P.utoc", "own"),
+            ],
+        )
+    }
+
+    #[test]
+    fn an_edited_copy_is_installed_only_for_the_game_files_it_was_made_from() {
+        let (_folder, game) = game();
+        let container = game
+            .root()
+            .join("NinjaGarden/Content/Paks/NinjaGarden-Windows.utoc");
+        std::fs::create_dir_all(container.parent().unwrap()).unwrap();
+        std::fs::write(&container, "build one").unwrap();
+        let current = overrides::game_files_sha256(&game).unwrap();
+        let asset = "/Game/Blueprints/BP_Chest";
+
+        let installed = install_mod(&packaged_override("Chesty", asset, &current), &game).unwrap();
+        assert_eq!(installed.paks, 2);
+        assert!(installed.left_out.is_empty());
+
+        let error = install_mod(
+            &packaged_override("Rival", "/Game/Blueprints/bp_chest", &current),
+            &game,
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("Rival and Chesty both replace"));
+        assert!(!game.mods_dir().join("Rival").exists());
+
+        std::fs::write(&container, "build two").unwrap();
+        let installed = install_mod(&packaged_override("Chesty", asset, &current), &game).unwrap();
+        assert_eq!(installed.paks, 1);
+        assert!(installed.left_out[0].contains("made from game build 1.0.1"));
+        let folder = game.paks_dir().join("Chesty");
+        assert!(folder.join("Own_P.utoc").is_file() && !folder.join("ChestyEdit_P.utoc").exists());
     }
 
     #[test]

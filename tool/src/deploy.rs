@@ -10,6 +10,7 @@ use notify::{RecursiveMode, Watcher};
 use walkdir::WalkDir;
 
 use crate::game::Game;
+use crate::overrides::{self, Override};
 use crate::project::Project;
 
 /// Files the player or the mod creates in the installed folder, which a deploy keeps.
@@ -24,6 +25,8 @@ pub struct DeployReport {
     pub removed: usize,
     /// Pak files copied into or removed from the game's pak folder.
     pub paks: usize,
+    /// A line for each edited copy of a game asset it left out.
+    pub left_out: Vec<String>,
 }
 
 /// Mirrors the project's mod files into the game's Mods folder, with enabled.txt so UE4SS starts the mod.
@@ -74,13 +77,19 @@ pub fn deploy(project: &Project, game: &Game) -> Result<DeployReport> {
             std::fs::remove_dir(entry.path())?;
         }
     }
-    report.paks = deploy_paks(project, game)?;
+    let overrides = &project.manifest.overrides;
+    overrides::check_owners(project.name(), overrides, game)?;
+    let stale = overrides::stale(overrides, game)?;
+    report.paks = deploy_paks(project, game, &stale)?;
+    report.left_out = stale.iter().map(|entry| entry.left_out()).collect();
     Ok(report)
 }
 
-/// Mirrors the project's paks/ into the mod's folder of paks in the game; returns how many files it copied or removed.
-fn deploy_paks(project: &Project, game: &Game) -> Result<usize> {
-    let names = project.pak_files()?;
+/// Mirrors the project's paks/ but those of stale overrides into the mod's folder of paks in the game; returns how
+/// many files it copied or removed.
+fn deploy_paks(project: &Project, game: &Game, stale: &[&Override]) -> Result<usize> {
+    let mut names = project.pak_files()?;
+    names.retain(|name| !stale.iter().any(|entry| entry.holds(name)));
     let target = game.mod_paks_dir(project.name());
     let mut changed = 0;
     if !names.is_empty() {
@@ -192,7 +201,8 @@ mod tests {
             DeployReport {
                 copied: 2,
                 removed: 0,
-                paks: 0
+                paks: 0,
+                left_out: Vec::new()
             }
         );
         assert!(installed.join("manifest.json").is_file());
@@ -218,7 +228,8 @@ mod tests {
             DeployReport {
                 copied: 1,
                 removed: 1,
-                paks: 0
+                paks: 0,
+                left_out: Vec::new()
             }
         );
         assert!(!game.mods_dir().join("MyMod/scripts/extra.lua").exists());

@@ -50,3 +50,11 @@ libstdcxx="$(nix-build '<nixpkgs>' -A stdenv.cc.cc.lib --no-out-link 2>/dev/null
 (cd "$re_tools/retoc" && LD_LIBRARY_PATH="$libstdcxx" ./retoc to-zen --version UE5_7 "$work/legacy" "$out" \
     >"$work/retoc.log" 2>&1) || { cat "$work/retoc.log" >&2; exit 1; }
 echo "wrote $out"
+
+game_path="/Game/${relative#NinjaGarden/Content/}"
+build="$(sed -n 's/.*game_build = "\([^"]*\)".*/\1/p' "$repo/compat/manifest.lua")"
+files_hash="$(sha256sum "$cache/paks/NinjaGarden-Windows.utoc" | cut -d' ' -f1)"
+cat <<EOF
+manifest.json entry for "overrides":
+  { "asset": "${game_path%.uasset}", "pak": "$(basename "$out" .utoc)", "game_build": "$build", "game_files_sha256": "$files_hash" }
+EOF

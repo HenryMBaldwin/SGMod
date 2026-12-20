@@ -3,5 +3,13 @@
   "version_number": "0.1.0",
   "website_url": "",
   "description": "Adds a deity, pins a statue to it and prays there. Its pak holds an edited copy of the game's statue Blueprint. Run with SGTestRoom.",
-  "dependencies": []
+  "dependencies": [],
+  "overrides": [
+    {
+      "asset": "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue",
+      "pak": "SGProbeDeity_P",
+      "game_build": "1.0.16307",
+      "game_files_sha256": "3d28321cdeda5bfc1ab6282677a2c0f80fe9091fb426f6e98066bee35d29926f"
+    }
+  ]
 }
