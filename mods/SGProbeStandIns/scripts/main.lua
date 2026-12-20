@@ -1,4 +1,4 @@
--- Loads an item and effect built against stand-ins of the game's classes, equips the item and records what changes.
+-- Checks an item, an effect and a Blueprint subclass that were built against stand-ins of the game's classes.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -6,7 +6,12 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({})
 
 local ITEM = "/Game/Mods/SGProbeStandIns/Item_ProbeFused.Item_ProbeFused"
+local NPC_CLASS = "/Game/Mods/SGProbeStandIns/BP_ProbeNpc.BP_ProbeNpc_C"
+local INTERACT_ACTION = "/Game/Input/Actions/IA_Interact.IA_Interact"
 local SETTLE_FRAMES = 60
+local PROMPT_FRAMES = 90
+local INTERACT_HOLD_FRAMES = 10
+local SPAWN_DISTANCE_CM = 150
 
 local report = { steps = {}, status = "partial" }
 
@@ -38,6 +43,84 @@ local function attributes()
     local state = sg.player.state()
     local set = state.PlayerAttributeSet
     return string.format("Swiftness %s, Strength %s", set.Swiftness.CurrentValue, set.Strength.CurrentValue)
+end
+
+local function popup_text()
+    local found = {}
+    for _, popup in ipairs(FindAllOf("W_InteractPopup_C") or {}) do
+        ---@type any
+        local widget = popup
+        local text = util.safe(function()
+            return widget.CommonInteractionText:GetText():ToString()
+        end)
+        if text then
+            found[#found + 1] = string.format("visible %s, text %q", tostring(widget:IsVisible()), text)
+        end
+    end
+    return #found > 0 and table.concat(found, "; ") or "none live"
+end
+
+local function press_interact(done)
+    local input = FindFirstOf("EnhancedInputLocalPlayerSubsystem")
+    local interact = sg.assets.load(INTERACT_ACTION)
+    local held = 0
+    local function hold()
+        held = held + 1
+        ---@diagnostic disable-next-line: undefined-field
+        input:InjectInputVectorForAction(interact, { X = 1, Y = 0, Z = 0 }, {}, {})
+        if held < INTERACT_HOLD_FRAMES then
+            sg.timer.after_frames(1, hold)
+        else
+            sg.timer.after_frames(PROMPT_FRAMES, done)
+        end
+    end
+    hold()
+end
+
+-- Spawns the mod's Blueprint subclass of the game's interactable in front of the player and interacts with it.
+local function test_blueprint()
+    local interactions = 0
+    sg.hooks.blueprint(sg.game.paths.functions.post_interact, {
+        after = function(context)
+            interactions = interactions + 1
+            mod.log:info("PostInteract on %s", tostring(util.name(context:get():GetClass())))
+        end,
+    })
+    ---@type any
+    local npc = attempt("spawn blueprint", function()
+        ---@type any
+        local pawn = sg.player.controller().Pawn
+        local location = pawn:K2_GetActorLocation()
+        local forward = pawn:GetActorForwardVector()
+        local class = sg.assets.load(NPC_CLASS)
+        return pawn:GetWorld():SpawnActor(class, {
+            X = location.X + forward.X * SPAWN_DISTANCE_CM,
+            Y = location.Y + forward.Y * SPAWN_DISTANCE_CM,
+            Z = location.Z,
+        }, { Pitch = 0, Yaw = 0, Roll = 0 })
+    end)
+    if not util.valid(npc) then
+        return finish()
+    end
+    attempt("blueprint class", function()
+        return npc:GetClass():GetFullName()
+    end)
+    attempt("blueprint parent", function()
+        return npc:GetClass():GetSuperStruct():GetFullName()
+    end)
+    attempt("is the game's interactable", function()
+        return npc:IsA(sg.assets.load(sg.game.paths.classes.interactable))
+    end)
+    attempt("collider", function()
+        return util.name(npc.InteractableCollider:GetClass())
+    end)
+    sg.timer.after_frames(PROMPT_FRAMES, function()
+        attempt("popup", popup_text)
+        press_interact(function()
+            step("interactions", interactions)
+            finish()
+        end)
+    end)
 end
 
 local started = false
@@ -110,7 +193,7 @@ sg.events.on("map_loaded", function()
             end)
             sg.timer.after_frames(SETTLE_FRAMES, function()
                 attempt("attributes after", attributes)
-                finish()
+                test_blueprint()
             end)
         end)
     end)
