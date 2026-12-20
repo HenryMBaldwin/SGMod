@@ -54,7 +54,7 @@ class EditBytecodeTest(unittest.TestCase):
     def test_a_wrong_offset_an_unknown_function_and_no_edits_stop_it(self):
         for edits, message in (
             ('def edit(blueprint):\n    blueprint.replace("Graph", 11, [])\n', "no expression at offset 11"),
-            ('def edit(blueprint):\n    blueprint.at("Missing", 0)\n', "no expression at offset 0"),
+            ('def edit(blueprint):\n    blueprint.at("Missing", 0)\n', "no function named Missing"),
             ("def edit(blueprint):\n    pass\n", "made no edits"),
         ):
             with self.assertRaises(SystemExit) as stopped:
