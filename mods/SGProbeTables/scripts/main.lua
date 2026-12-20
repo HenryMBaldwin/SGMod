@@ -112,6 +112,43 @@ sg.events.on("map_loaded", function()
             local curse = util.unwrap(manager.Curses[1])
             return string.format("%s: %s, weight %s", util.name(curse), curse.Name:ToString(), tostring(curse.Weight))
         end)
+        attempt("append to the curse list", function()
+            ---@type any
+            local manager = sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
+            local curses = util.list(manager.Curses)
+            local before = #curses
+            local longer = { table.unpack(curses) }
+            longer[#longer + 1] = curses[1]
+            manager.Curses = longer
+            local after = #manager.Curses
+            local last = util.name(util.unwrap(manager.Curses[after]))
+            manager.Curses = curses
+            return string.format(
+                "%d before, %d after, last %s, %d restored, first still %s",
+                before,
+                after,
+                last,
+                #manager.Curses,
+                util.name(util.unwrap(manager.Curses[1]))
+            )
+        end)
+        local function say(text)
+            mod.log:info("about to %s", text)
+        end
+        say("find the commoner's row")
+        local row = tables.EnemyData:FindRow("Attaresh_Commoner")
+        say("read its max health")
+        local before = row.MaxHealth
+        step("commoner row max health", before)
+        say("read its movement speed")
+        step("commoner row movement speed", row.MovementSpeed)
+        say("write its max health")
+        row.MaxHealth = 777.0
+        say("read it back")
+        step("commoner row max health after the write", tables.EnemyData:FindRow("Attaresh_Commoner").MaxHealth)
+        say("restore it")
+        tables.EnemyData:FindRow("Attaresh_Commoner").MaxHealth = before
+        step("commoner row max health restored", tables.EnemyData:FindRow("Attaresh_Commoner").MaxHealth)
         finish()
     end)
 end)
