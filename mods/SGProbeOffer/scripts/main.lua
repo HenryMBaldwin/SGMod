@@ -1,4 +1,4 @@
--- Trims a seed chest to one seed with an offer rule, opens the chest in a run and takes what it offers.
+-- Sets how many seeds a chest shows with an offer rule, opens the chest in a run and takes the first.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -6,7 +6,7 @@ local util = require("sgmod.core.util")
 local mod = sg.mod({
     config = {
         quit_when_complete = true,
-        -- false opens both chests without making any seed unable to drop, as a control.
+        seed_count = 5,
     },
 })
 
@@ -285,14 +285,12 @@ end
 
 local rule_runs = {}
 sg.offers.rule("seed_chest", function(offer)
-    local before = {}
+    local ids = {}
     for index, item in ipairs(offer.items) do
-        before[index] = item.id
+        ids[index] = item.id
     end
-    while #offer.items > 1 do
-        table.remove(offer.items)
-    end
-    rule_runs[#rule_runs + 1] = string.format("%s to %s", table.concat(before, ", "), offer.items[1].id)
+    rule_runs[#rule_runs + 1] = string.format("%d of %s", offer.count, table.concat(ids, ", "))
+    offer.count = mod.config.seed_count
 end)
 
 local function choice_widgets()

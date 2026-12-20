@@ -10,14 +10,15 @@ local util = require("sgmod.core.util")
 local Offers = {}
 
 ---@alias SG.OfferKind
----| "seed_chest" The seeds a chest offers when it is opened.
+---| "seed_chest" The seeds a chest draws from when it is opened, and how many it shows.
 ---| "prayer_statues" The deities a set of prayer statues picks from, and how many statues it has.
 
 ---@class SG.Offer
 ---@field kind SG.OfferKind
 ---@field items (SG.Item|SG.Deity)[] What is offered or picked from. A rule changes this list in place.
----@field count integer? For prayer_statues, how many statues the set has: 1 or 2.
+---@field count integer How many of items are shown: seeds for seed_chest, and 1 or 2 statues for prayer_statues.
 ---@field source any The game object making the offer, such as the chest or the statue group.
+---@field refilled boolean? Internal.
 
 ---@class SG.OfferRule
 ---@field active boolean False once removed.
@@ -36,6 +37,9 @@ local function pool_tags(offer)
     return names
 end
 
+local run_rules
+local refilling = false
+
 -- For each kind: how to watch for the offer, read it from the game object, tell whether rules changed it, and
 -- write it back.
 local KINDS = {
@@ -43,7 +47,9 @@ local KINDS = {
         hook = function(run)
             return require("sgmod.hooks").blueprint(game_paths.functions.generate_loot_list, {
                 after = function(context)
-                    run(context:get())
+                    if not refilling then
+                        run(context:get())
+                    end
                 end,
             })
         end,
@@ -52,16 +58,38 @@ local KINDS = {
             for index, object in ipairs(util.list(chest.LootList)) do
                 offered[index] = items.from_object(object) or items.describe(object)
             end
-            return { items = offered }
+            return { items = offered, count = chest.NumberOfItems }
         end,
         signature = function(offer)
             local parts = {}
             for index, item in ipairs(offer.items) do
                 parts[index] = tostring(util.address(item.object))
             end
-            return table.concat(parts, ",")
+            return table.concat(parts, ",") .. "|" .. tostring(offer.count)
         end,
-        write = function(chest, offer)
+        -- The chest shows NumberOfItems seeds drawn from LootList. When rules ask for more than the list holds, the
+        -- game rolls a longer list and the rules run once more on it with the count held.
+        write = function(chest, offer, before)
+            if math.type(offer.count) ~= "integer" or offer.count < 1 then
+                error("count must be a whole number of 1 or more, not " .. tostring(offer.count))
+            end
+            local raised = offer.count > tonumber(before:match("|(%-?%d+)$"))
+            if raised and offer.count > #offer.items and not offer.refilled then
+                local favor = chest.FathersFavor
+                refilling = true
+                chest.FathersFavor = false
+                chest.NumberOfItems = offer.count
+                local ok, err = pcall(function()
+                    chest:GenerateLootList()
+                end)
+                chest.FathersFavor = favor
+                refilling = false
+                if not ok then
+                    error(err, 0)
+                end
+                return run_rules("seed_chest", chest, offer.count)
+            end
+            chest.NumberOfItems = offer.count
             local objects = {}
             for index, item in ipairs(offer.items) do
                 objects[index] = item.object
@@ -113,16 +141,19 @@ local rules = {}
 local hooks = {}
 
 -- Runs the kind's rules over the offer source makes, lowest priority first, and writes the result back if it changed.
-local function run(kind, source)
+---@param held_count integer? Set on the second pass over a refilled seed chest.
+run_rules = function(kind, source, held_count)
     local spec = KINDS[kind]
     local offer = spec.read(source)
     offer.kind, offer.source = kind, source
+    offer.refilled = held_count ~= nil
     local before = spec.signature(offer)
     for _, rule in ipairs(rules[kind]) do
         local ok, err = pcall(rule.fn, offer)
         if not ok then
             log.core:error("%s's %s rule failed: %s", rule.owner, kind, tostring(err))
         end
+        offer.count = held_count or offer.count
     end
     if spec.signature(offer) == before then
         return
@@ -194,7 +225,7 @@ function Offers.rule(kind, fn, options)
     if not hooks[kind] then
         hooks[kind] = KINDS[kind].hook(function(source)
             if require("sgmod.player").is_host() and #rules[kind] > 0 then
-                run(kind, source)
+                run_rules(kind, source)
             end
         end)
         if not hooks[kind].active then

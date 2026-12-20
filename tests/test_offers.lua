@@ -42,7 +42,7 @@ end
 
 -- A chest offering the three items, and a function that opens it the way the game rolls its offer.
 local function chest_with(stub, objects)
-    local chest = stub.object("BP_SeedChoice_C_0", "BP_SeedChoice_C", { LootList = objects })
+    local chest = stub.object("BP_SeedChoice_C_0", "BP_SeedChoice_C", { LootList = objects, NumberOfItems = #objects })
     return chest, function()
         stub.call_hook(paths.functions.generate_loot_list, nil, stub.param(chest))
     end
@@ -88,6 +88,58 @@ return {
             chest.LootList = { objects[1], objects[2], objects[3] }
             open()
             assert(names(chest) == "Seed_Alpha,Seed_Beta,Seed_Gamma" and not rule.active)
+        end,
+    },
+
+    {
+        "a seed chest shows as many seeds as count, and a raised count has the game roll a longer list",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local sg = require("sgmod")
+            local objects = three_seeds(stub)
+            add_player_and_catalog(stub, objects)
+            local chest, open = chest_with(stub, { objects[1], objects[2], objects[3] })
+            chest.FathersFavor = true
+            local rolls = 0
+            function chest:GenerateLootList()
+                rolls = rolls + 1
+                assert(self.FathersFavor == false)
+                local list = {}
+                for index = 1, self.NumberOfItems do
+                    list[index] = objects[(index - 1) % 3 + 1]
+                end
+                self.LootList = list
+            end
+
+            local lower = sg.offers.rule("seed_chest", function(offer)
+                offer.count = 2
+            end)
+            open()
+            assert(chest.NumberOfItems == 2 and #chest.LootList == 3 and rolls == 0)
+            lower:remove()
+
+            chest.NumberOfItems = 3
+            local runs = 0
+            local raise = sg.offers.rule("seed_chest", function(offer)
+                runs = runs + 1
+                offer.count = offer.count + 2
+            end)
+            open()
+            assert(chest.NumberOfItems == 5 and #chest.LootList == 5, chest.NumberOfItems .. " " .. #chest.LootList)
+            assert(rolls == 1 and runs == 2 and chest.FathersFavor == true)
+            raise:remove()
+
+            chest.NumberOfItems, chest.LootList = 3, { objects[1], objects[2], objects[3] }
+            sg.offers.rule("seed_chest", function(offer)
+                offer.count = 0
+            end)
+            open()
+            assert(chest.NumberOfItems == 3)
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("seed_chest offer was left as the game made it: .*count must be") ~= nil
+            end
+            assert(logged)
         end,
     },
 

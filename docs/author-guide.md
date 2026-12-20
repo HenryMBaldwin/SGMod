@@ -1107,11 +1107,24 @@ end)
 
 | Kind             | The offer                                      | `offer.source`   |
 | ---------------- | ---------------------------------------------- | ---------------- |
-| `seed_chest`     | The seeds a chest offers when it is opened     | The chest        |
+| `seed_chest`     | The seeds a chest draws from when it is opened | The chest        |
 | `prayer_statues` | The deities a set of prayer statues picks from | The statue group |
 
-For `seed_chest`, `offer.items` holds items like those from `sg.content.items`.
-To put another item in, add one from the catalog.
+For `seed_chest`, `offer.items` holds items like those from `sg.content.items`,
+and `offer.count` is how many of them the chest shows. The game sets it to 3, or
+to 1 under Father's Favor. A chest with more items than `count` shows a random
+few of them. To put another item in, add one from the catalog.
+
+```lua
+-- Every seed chest shows five seeds.
+sg.offers.rule("seed_chest", function(offer)
+    offer.count = 5
+end)
+```
+
+When a rule raises `count` past the number of items, SGMod has the game roll
+that many seeds and runs the rules once more on the new list. The seed menu has
+room for six cards.
 
 For `prayer_statues`, `offer.items` holds deities like those from
 `sg.content.deities`, and `offer.count` is how many statues the set has, 1 or 2.
