@@ -116,12 +116,28 @@ return {
         function(stub)
             tag_library(stub, {})
             local sg = require("sgmod")
-            assert(sg.unlocks.declare("ValiCirclet", "Hats") == TAG)
+            local unlocks = require("sgmod.unlocks")
+            assert(unlocks.declare_for("Hats", "ValiCirclet") == TAG)
             assert(sg.unlocks.tag("My Mod", "Crown") == "Progression.Mod.My_Mod.Crown")
             local core_paths = require("sgmod.core.paths")
             local written = util.read_file(core_paths.tags_directory .. "/SGMod_Hats.ini")
             assert(written:find('Tag="' .. TAG .. '"', 1, true), written)
-            sg.unlocks.declare("ValiCirclet", "Hats")
+            unlocks.declare_for("Hats", "ValiCirclet")
+            assert(unlocks.declare_for("Hats", "Thorn", "seed") == "Progression.Item.Mod.Hats.Thorn")
+            assert(sg.unlocks.tag("Hats", "Thorn") == "Progression.Item.Mod.Hats.Thorn")
+            assert(unlocks.item_tag("Hats", "Thorn") == "Progression.Item.Mod.Hats.Thorn")
+            assert(unlocks.declare_for("Hats", "Blade", "weapon") == "Progression.Weapon.Mod.Hats.Blade")
+            written = util.read_file(core_paths.tags_directory .. "/SGMod_Hats.ini")
+            assert(written:find('Tag="Progression.Item.Mod.Hats.Thorn"', 1, true), written)
+            os.execute("mkdir -p '" .. core_paths.mods_directory .. "/Filed'")
+            util.write_file(
+                core_paths.mods_directory .. "/Filed/content.json",
+                '{ "unlocks": ["Plain", { "id": "Root", "kind": "calling" }] }'
+            )
+            assert(sg.unlocks.tag("Filed", "Root") == "Progression.Mushroom.Mod.Filed.Root")
+            assert(sg.unlocks.tag("Filed", "Plain") == "Progression.Mod.Filed.Plain")
+            local ok, err = pcall(sg.unlocks.declare, "Thorn", { kind = "blessing" })
+            assert(not ok and tostring(err):find("is not one of calling, class, relic, seed, weapon", 1, true), err)
             local warnings = 0
             for _, line in ipairs(stub.printed) do
                 warnings = warnings + (line:find("restart the game once", 1, true) and 1 or 0)

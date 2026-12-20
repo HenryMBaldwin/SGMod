@@ -734,9 +734,32 @@ right of the screen, where its own rewards appear:
 sg.unlocks.grant("ValiCirclet", nil, { message = "Vali's Circlet" })
 ```
 
-The game's unlock screen at the end of a run doesn't show a mod's unlock. It
-only lists tags from the game's own unlock families, and SGMod puts mod unlocks
-under `Progression.Mod`.
+### An unlock on the game's unlock screen
+
+The game's unlock screen shows what a player unlocked, each with the card of the
+item it unlocks. An unlock of yours appears there when you give it the `kind` of
+the item that needs it:
+
+```json
+{
+  "unlocks": [{ "id": "Thorn", "kind": "seed" }],
+  "items": [
+    {
+      "id": "Thorn",
+      "from": "seed:Wildfire",
+      "name": "Thorn Seed",
+      "unlock": "Thorn"
+    }
+  ]
+}
+```
+
+`kind` is `seed`, `relic`, `calling`, `weapon` or `class`. The unlock's tag is
+then under the game's family for that kind, such as
+`Progression.Item.Mod.<your mod>.Thorn`. In Lua the same thing is
+`sg.unlocks.declare("Thorn", { kind = "seed" })`.
+
+An unlock with no `kind`, such as one for a hat, isn't shown on that screen.
 
 If the game starts while a mod's tag file is missing, it drops that mod's
 unlocks from the save the next time it writes it. SGMod keeps its own record of

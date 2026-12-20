@@ -9,6 +9,16 @@ local util = require("sgmod.core.util")
 local Unlocks = {}
 
 local PARENT = "Progression.Mod"
+-- The progression family whose unlocks the game's unlock screen shows with each kind of item's card.
+local SCREEN_FAMILIES = {
+    seed = "Progression.Item",
+    relic = "Progression.Utility",
+    calling = "Progression.Mushroom",
+    weapon = "Progression.Weapon",
+    class = "Progression.Class",
+}
+-- kind_tags[owner][id] is the tag of an unlock declared with a kind.
+local kind_tags = {}
 local LEDGER_FILE = "sgmod_unlocks.sav"
 local warned_restart = false
 local rewards_made = 0
@@ -25,12 +35,34 @@ local function calling_mod(function_name)
     return name
 end
 
---- The tag of a mod's unlock: Progression.Mod.<Mod>.<id>.
+local function kind_tag(owner, id, kind)
+    return SCREEN_FAMILIES[kind] .. ".Mod." .. owner .. "." .. id
+end
+
+-- The mod's unlocks that have a kind, by id. Starts from its content.json, which the loader reads in another Lua state.
+local function kinds_of(mod_name)
+    local owner = tags.owner(mod_name)
+    if kind_tags[owner] then
+        return kind_tags[owner]
+    end
+    kind_tags[owner] = {}
+    local path = require("sgmod.core.paths").mods_directory .. "/" .. mod_name .. "/content.json"
+    local document = require("sgmod.core.json").decode(util.read_file(path) or "")
+    for _, entry in ipairs(type(document) == "table" and type(document.unlocks) == "table" and document.unlocks or {}) do
+        if type(entry) == "table" and type(entry.id) == "string" and SCREEN_FAMILIES[entry.kind] then
+            kind_tags[owner][entry.id] = kind_tag(owner, entry.id, entry.kind)
+        end
+    end
+    return kind_tags[owner]
+end
+
+--- The tag of a mod's unlock: Progression.Mod.<Mod>.<id>, or under a kind's family when declared with one.
 ---@param mod_name string
 ---@param id string
 ---@return string
 function Unlocks.tag(mod_name, id)
-    return PARENT .. "." .. tags.owner(mod_name) .. "." .. id
+    local owner = tags.owner(mod_name)
+    return kinds_of(mod_name)[id] or (PARENT .. "." .. owner .. "." .. id)
 end
 
 -- A bare id is the calling mod's. A full tag is used as given.
@@ -63,18 +95,29 @@ local function resolve(function_name, unlock)
     return Unlocks.tag(calling_mod(function_name), unlock)
 end
 
---- Declares one of the mod's unlocks and returns its tag. The game knows a new tag from its next start.
----@param id string Letters, digits and underscores.
----@param mod_name string? Defaults to the calling mod.
----@return string tag
-function Unlocks.declare(id, mod_name)
-    arguments.check("sg.unlocks.declare", "id", id, "string")
-    if not id:match("^[%w_]+$") then
-        error(string.format("sg.unlocks.declare: %q must be letters, digits and underscores", id), 2)
+--- The kinds of item whose unlocks the game's unlock screen shows, sorted.
+---@return string[]
+function Unlocks.screen_kinds()
+    local kinds = {}
+    for kind in pairs(SCREEN_FAMILIES) do
+        kinds[#kinds + 1] = kind
     end
-    mod_name = mod_name or calling_mod("sg.unlocks.declare")
+    table.sort(kinds)
+    return kinds
+end
+
+--- Declares the named mod's unlock and returns its tag. The game knows a new tag from its next start.
+---@param mod_name string
+---@param id string Letters, digits and underscores.
+---@param kind string? One of Unlocks.screen_kinds().
+---@return string tag
+function Unlocks.declare_for(mod_name, id, kind)
+    local owner = tags.owner(mod_name)
+    if kind then
+        kinds_of(mod_name)[id] = kind_tag(owner, id, kind)
+    end
     local tag = Unlocks.tag(mod_name, id)
-    if not tags.registered(tag, PARENT) then
+    if not tags.registered(tag, tag) then
         local declared, err = tags.declare(mod_name, tag)
         if not declared then
             log.core:warn("could not write the tag file for %s: %s", tag, tostring(err))
@@ -86,6 +129,33 @@ function Unlocks.declare(id, mod_name)
         end
     end
     return tag
+end
+
+---@class SG.UnlockOptions
+---@field kind string? The kind of item this unlocks: "seed", "relic", "calling", "weapon" or "class". The game's unlock screen then shows the unlock with the card of the item that needs it.
+
+--- Declares one of the mod's unlocks and returns its tag. The game knows a new tag from its next start.
+---@param id string Letters, digits and underscores.
+---@param options SG.UnlockOptions?
+---@return string tag
+function Unlocks.declare(id, options)
+    arguments.check("sg.unlocks.declare", "id", id, "string")
+    arguments.check("sg.unlocks.declare", "options", options, "table", true)
+    if not id:match("^[%w_]+$") then
+        error(string.format("sg.unlocks.declare: %q must be letters, digits and underscores", id), 2)
+    end
+    local kind = options and options.kind
+    if kind ~= nil and not SCREEN_FAMILIES[kind] then
+        error(
+            string.format(
+                "sg.unlocks.declare: kind %q is not one of %s",
+                tostring(kind),
+                table.concat(Unlocks.screen_kinds(), ", ")
+            ),
+            2
+        )
+    end
+    return Unlocks.declare_for(calling_mod("sg.unlocks.declare"), id, kind)
 end
 
 --- Every player's state in the session, the local player's first.

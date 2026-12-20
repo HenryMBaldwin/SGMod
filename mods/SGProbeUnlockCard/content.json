@@ -1,0 +1,12 @@
+{
+  "unlocks": [{ "id": "Thorn", "kind": "seed" }],
+  "items": [
+    {
+      "id": "Thorn",
+      "from": "seed:Wildfire",
+      "name": "Thorn Seed",
+      "description": "A seed that needs an unlock.",
+      "unlock": "Thorn"
+    }
+  ]
+}

@@ -18,7 +18,27 @@ struct Content {
     #[serde(default)]
     items: Vec<ContentItem>,
     #[serde(default)]
-    unlocks: Vec<String>,
+    unlocks: Vec<ContentUnlock>,
+}
+
+/// An unlock in content.json: its id, or its id and the kind of item it unlocks.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ContentUnlock {
+    Id(String),
+    WithKind { id: String, kind: Option<String> },
+}
+
+/// The progression family the game's unlock screen shows for a kind of item.
+fn screen_family(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "seed" => "Progression.Item",
+        "relic" => "Progression.Utility",
+        "calling" => "Progression.Mushroom",
+        "weapon" => "Progression.Weapon",
+        "class" => "Progression.Class",
+        _ => return None,
+    })
 }
 
 #[derive(Deserialize)]
@@ -91,9 +111,22 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
             item.id, name
         ));
     }
-    for id in &content.unlocks {
+    for unlock in &content.unlocks {
+        let (id, kind) = match unlock {
+            ContentUnlock::Id(id) => (id, None),
+            ContentUnlock::WithKind { id, kind } => (id, kind.as_deref()),
+        };
+        let parent = match kind {
+            None => "Progression.Mod".to_string(),
+            Some(kind) => match screen_family(kind) {
+                Some(family) => format!("{family}.Mod"),
+                None => bail!(
+                    "content.json: unlock {id} has kind {kind:?}; it must be seed, relic, calling, weapon or class"
+                ),
+            },
+        };
         lines.push(format!(
-            "GameplayTagList=(Tag=\"Progression.Mod.{owner}.{id}\",DevComment=\"SGMod {name}\")"
+            "GameplayTagList=(Tag=\"{parent}.{owner}.{id}\",DevComment=\"SGMod {name}\")"
         ));
     }
 
@@ -213,12 +246,17 @@ mod tests {
 
     #[test]
     fn writes_a_progression_tag_per_unlock() {
-        let (_folder, project, game) = setup(Some(r#"{ "unlocks": ["Crown"] }"#));
+        let (_folder, project, game) = setup(Some(
+            r#"{ "unlocks": ["Crown", { "id": "Thorn", "kind": "seed" }] }"#,
+        ));
         let declared = declare(&project, &game).unwrap().unwrap();
-        assert_eq!(declared.added, 1);
+        assert_eq!(declared.added, 2);
         let written = std::fs::read_to_string(&declared.file).unwrap();
         assert!(written.contains(
             "GameplayTagList=(Tag=\"Progression.Mod.MyMod.Crown\",DevComment=\"SGMod MyMod\")"
+        ));
+        assert!(written.contains(
+            "GameplayTagList=(Tag=\"Progression.Item.Mod.MyMod.Thorn\",DevComment=\"SGMod MyMod\")"
         ));
     }
 

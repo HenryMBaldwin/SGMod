@@ -278,14 +278,27 @@ local function check_edit(entry, label, problems)
 end
 
 local function check_unlock(entry, label, problems)
-    if type(entry) ~= "string" or not entry:match("^[%w_]+$") then
+    local id, kind = entry, nil
+    if type(entry) == "table" then
+        id, kind = entry.id, entry.kind
+        for key in pairs(entry) do
+            if key ~= "id" and key ~= "kind" then
+                problems[#problems + 1] = label .. ": unknown field " .. tostring(key)
+            end
+        end
+    end
+    if type(id) ~= "string" or not id:match("^[%w_]+$") then
         problems[#problems + 1] = label .. ": must be an id of letters, digits and underscores"
+    end
+    local kinds = require("sgmod.unlocks").screen_kinds()
+    if kind ~= nil and not table.concat(kinds, " "):find("%f[%w]" .. tostring(kind) .. "%f[%W]") then
+        problems[#problems + 1] = label .. ": kind must be one of " .. table.concat(kinds, ", ")
     end
 end
 
 ---@class SG.ContentFile
 ---@field items table[]
----@field unlocks string[]
+---@field unlocks (string|{ id: string, kind: string? })[]
 ---@field drops table[]
 ---@field edits table[]
 ---@field enemies table[]
@@ -521,8 +534,12 @@ end
 ---@param owner string
 ---@param content SG.ContentFile
 function FromFile.register_unlocks_and_drops(owner, content)
-    for _, id in ipairs(content.unlocks) do
-        require("sgmod.unlocks").declare(id, owner)
+    for _, entry in ipairs(content.unlocks) do
+        if type(entry) == "table" then
+            require("sgmod.unlocks").declare_for(owner, entry.id, entry.kind)
+        else
+            require("sgmod.unlocks").declare_for(owner, entry)
+        end
     end
     for _, drop in ipairs(content.drops) do
         require("sgmod.register.drops").add(owner, drop)

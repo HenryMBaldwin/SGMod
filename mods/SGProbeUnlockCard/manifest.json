@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeUnlockCard",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Gives an unlock declared with a kind and records whether the game's unlock screen shows the card of the item that needs it.",
+  "dependencies": []
+}
