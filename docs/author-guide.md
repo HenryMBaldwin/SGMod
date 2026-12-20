@@ -1115,16 +1115,19 @@ and `offer.count` is how many of them the chest shows. The game sets it to 3, or
 to 1 under Father's Favor. A chest with more items than `count` shows a random
 few of them. To put another item in, add one from the catalog.
 
+Change `count` by adding to it or taking from it. Several mods and the game's
+own blessings then add up, in any order:
+
 ```lua
--- Every seed chest shows five seeds.
+-- Seed chests show two more seeds.
 sg.offers.rule("seed_chest", function(offer)
-    offer.count = 5
+    offer.count = offer.count + 2
 end)
 ```
 
-When a rule raises `count` past the number of items, SGMod has the game roll
-that many seeds and runs the rules once more on the new list. The seed menu has
-room for six cards.
+A count below 1 becomes 1. When a rule raises `count` past the number of items,
+SGMod has the game roll that many seeds and runs the rules once more on the new
+list, holding `count`. The seed menu has room for six cards.
 
 For `prayer_statues`, `offer.items` holds deities like those from
 `sg.content.deities`, and `offer.count` is how many statues the set has, 1 or 2.

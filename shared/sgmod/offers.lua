@@ -70,9 +70,10 @@ local KINDS = {
         -- The chest shows NumberOfItems seeds drawn from LootList. When rules ask for more than the list holds, the
         -- game rolls a longer list and the rules run once more on it with the count held.
         write = function(chest, offer, before)
-            if math.type(offer.count) ~= "integer" or offer.count < 1 then
-                error("count must be a whole number of 1 or more, not " .. tostring(offer.count))
+            if math.type(offer.count) ~= "integer" then
+                error("count must be a whole number, not " .. tostring(offer.count))
             end
+            offer.count = math.max(offer.count, 1)
             local raised = offer.count > tonumber(before:match("|(%-?%d+)$"))
             if raised and offer.count > #offer.items and not offer.refilled then
                 local favor = chest.FathersFavor

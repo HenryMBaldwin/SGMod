@@ -130,8 +130,20 @@ return {
             raise:remove()
 
             chest.NumberOfItems, chest.LootList = 3, { objects[1], objects[2], objects[3] }
+            local first = sg.offers.rule("seed_chest", function(offer)
+                offer.count = offer.count - 2
+            end)
+            local second = sg.offers.rule("seed_chest", function(offer)
+                offer.count = offer.count - 2
+            end)
+            open()
+            assert(chest.NumberOfItems == 1, chest.NumberOfItems)
+            first:remove()
+            second:remove()
+
+            chest.NumberOfItems = 3
             sg.offers.rule("seed_chest", function(offer)
-                offer.count = 0
+                offer.count = 2.5
             end)
             open()
             assert(chest.NumberOfItems == 3)
