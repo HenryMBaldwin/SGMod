@@ -95,7 +95,7 @@ return {
                 sgmod.assets.find(nil)
             end)
             raises_here("object_paths must be a table", function()
-                sgmod.selfcheck.require("/Script/Engine.Actor")
+                require("sgmod.selfcheck").require("/Script/Engine.Actor")
             end)
         end,
     },

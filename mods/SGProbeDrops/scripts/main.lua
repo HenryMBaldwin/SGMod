@@ -112,7 +112,7 @@ local function check_results(state, tag, pickups_before)
     sg.timer.after_frames(60, finish)
 end
 
-local tag = sg.register.unlock("TestCrown")
+local tag = sg.unlocks.declare("TestCrown")
 step("unlock tag", tag)
 sg.hooks.blueprint("BP_Enemy_Character_Base_C:TrySpawnLoot", {
     after = function()

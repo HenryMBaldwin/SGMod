@@ -13,7 +13,7 @@ local Drops = {}
 ---@field enemy_tag string? A gameplay tag the enemy owns, such as "Character.Type.Boss".
 ---@field chance number From 0 to 1.
 ---@field item string? An item to drop as a pickup, "<kind>:<id>", such as "relic:Lantern".
----@field unlock string? An unlock to give: a bare id is the mod's own (sg.register.unlock), or a full tag.
+---@field unlock string? An unlock to give: a bare id is the mod's own (sg.unlocks.declare), or a full tag.
 ---@field message string? Shown in the game's reward toast when the unlock is given.
 
 ---@class SG.Drop

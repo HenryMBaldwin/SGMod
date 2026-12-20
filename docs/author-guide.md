@@ -528,30 +528,21 @@ mods listed in its manifest's `dependencies`. Mods that don't depend on each
 other go in the order UE4SS's `mods.txt` lists them, then by name.
 
 To build items in code instead, for example to compute their values, use
-`sg.register.clone(source, options)` to make the copy and
-`sg.register.item(copy)` to add it. The options are the same fields, with items
-from `sg.content.items` in place of the `<kind>:<id>` strings. Both return nil
-or false and a reason when they fail:
+`sg.register.item(options)`. The options are the same fields. `from` and
+`effect_from` take the `<kind>:<id>` strings or items from `sg.content.items`.
+It returns the new item, or nil and a reason:
 
 ```lua
 sg.events.on("catalog_ready", function()
-    local source = sg.content.items.get("seed", "HealStatBuff")
-    local effect = sg.content.items.get("attribute", "Resilience")
-    if not source or not effect then
-        return mod.log:error("the game no longer has the items this mod copies")
-    end
-    local copy, err = sg.register.clone(source, {
+    local item, err = sg.register.item({
         id = "Steadfast",
+        from = "seed:HealStatBuff",
         name = "Steadfast",
         description = "Gain 1 Toughness.",
-        effect_from = effect,
+        effect_from = "attribute:Resilience",
     })
-    if not copy then
-        return mod.log:error("could not copy the seed: %s", err)
-    end
-    local ok, register_err = sg.register.item(copy)
-    if not ok then
-        mod.log:error("could not add the seed: %s", register_err)
+    if not item then
+        mod.log:error("could not add the seed: %s", err)
     end
 end)
 ```
@@ -658,7 +649,7 @@ have no tag of their own, so name a boss by its class. Each player rolls for an
 unlock separately, and a player who already has it doesn't roll. An item drops
 once, as the game's own pickup. Drops run on the host.
 
-In Lua, the same things are `sg.register.unlock(id)`, which returns the tag, and
+In Lua, the same things are `sg.unlocks.declare(id)`, which returns the tag, and
 `sg.register.drop(options)`, which takes the fields above. To check or give an
 unlock yourself:
 
@@ -842,8 +833,8 @@ SGMod adds it to the game like any other new item, and gives it the tag
 editor. An item with an `asset` takes its name, price and the rest from the
 asset, so those fields aren't allowed beside it.
 
-In Lua, `sg.register.asset(path, { id = "Ember", kind = "seed" })` loads the
-item, and `sg.register.item` adds it.
+In Lua, pass the same fields to `sg.register.item`:
+`sg.register.item({ id = "Ember", kind = "seed", asset = path })`.
 
 The game's own items show how they're built. `types/game/NinjaGarden.lua` lists
 the properties of `UNG_ItemAsset` and the other classes.

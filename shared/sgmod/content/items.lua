@@ -351,7 +351,7 @@ function Items.from_object(object)
     return lookup("by_address", util.address(util.unwrap(object)))
 end
 
---- Adds an item registered at runtime to this mod's catalog, if the catalog is built. Used by sg.register.item.
+--- Adds an item registered at runtime to this mod's catalog, if the catalog is built. Used when a new item is added.
 ---@param entry SG.Item
 function Items.add(entry)
     local built = catalog

@@ -109,12 +109,11 @@ sg.events.on("catalog_ready", function()
     )
     attempt("register the hidden seed", function()
         local source = assert(sg.content.items.get("seed", "Wildfire"))
-        local made, err = sg.register.clone(source, { id = "SGProbeIconSeed", name = "Icon Seed", icon = ICON })
+        local made, err = sg.register.item({ id = "SGProbeIconSeed", from = source, name = "Icon Seed", icon = ICON })
         assert(made, err)
         copy = made
         copy.object.bCanDrop = false
         copy.object.UnlockedTag = tags.struct(UNLOCK)
-        assert(sg.register.item(copy))
         return soft_path(copy.object.SoftItemIcon)
     end)
 end)

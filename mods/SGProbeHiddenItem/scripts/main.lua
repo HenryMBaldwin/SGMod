@@ -82,11 +82,10 @@ local function register_hidden_items()
     for _, hidden in ipairs(HIDDEN) do
         local source = sg.content.items.get(hidden.kind, hidden.source)
         assert(source, hidden.source)
-        local copy, err = sg.register.clone(source, { id = hidden.id, name = hidden.id })
+        local copy, err = sg.register.item({ id = hidden.id, from = source, name = hidden.id })
         assert(copy, err)
         copy.object.bCanDrop = false
         copy.object.UnlockedTag = tags.struct(hidden.unlock)
-        assert(sg.register.item(copy))
         hidden_names[util.name(copy.object)] = hidden.kind
         done[#done + 1] = util.name(copy.object)
     end

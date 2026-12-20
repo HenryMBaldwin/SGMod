@@ -98,8 +98,8 @@ sg.events.on("progression_tag_added", function(event)
     )
 end)
 
-local silent = sg.register.unlock("Silent")
-local toast = sg.register.unlock("Toast")
+local silent = sg.unlocks.declare("Silent")
+local toast = sg.unlocks.declare("Toast")
 
 local started = false
 sg.events.on("map_loaded", function()

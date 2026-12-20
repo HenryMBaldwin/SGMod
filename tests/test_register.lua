@@ -24,9 +24,9 @@ return {
         "clone copies the source, applies the options and roots the object",
         function(stub)
             local constructed = allow_construction(stub)
-            local sg = require("sgmod")
+            require("sgmod")
             local source, donor = seed(stub), attribute(stub)
-            local item, err = sg.register.clone(source, {
+            local item, err = require("sgmod.register.clone").item(source, {
                 id = "SwiftRelief",
                 name = "Swift Relief",
                 description = "Gain <Math>1</> Dexterity.",
@@ -49,10 +49,10 @@ return {
         "cloning the same id again reuses the object and reapplies the options",
         function(stub)
             local constructed = allow_construction(stub)
-            local sg = require("sgmod")
+            require("sgmod")
             local source = seed(stub)
-            local first = sg.register.clone(source, { id = "Relief", price = 10 })
-            local second = sg.register.clone(source, { id = "Relief", price = 20 })
+            local first = require("sgmod.register.clone").item(source, { id = "Relief", price = 10 })
+            local second = require("sgmod.register.clone").item(source, { id = "Relief", price = 20 })
             assert(#constructed == 1 and first.object == second.object and second.price == 20)
         end,
     },
@@ -61,7 +61,7 @@ return {
         "bad options are errors at the call and a failed construction returns the reason",
         function(stub)
             allow_construction(stub)
-            local sg = require("sgmod")
+            require("sgmod")
             local source = seed(stub)
             local cases = {
                 { nil, { id = "A" }, "source must be an item" },
@@ -72,13 +72,13 @@ return {
                 { source, { id = "A", effect_from = {} }, "options.effect_from must be an item" },
             }
             for _, case in ipairs(cases) do
-                local ok, err = pcall(sg.register.clone, case[1], case[2])
+                local ok, err = pcall(require("sgmod.register.clone").item, case[1], case[2])
                 assert(not ok and tostring(err):match(case[3]), tostring(err))
             end
             StaticConstructObject = function()
                 error("no memory")
             end
-            local item, err = sg.register.clone(source, { id = "Broken" })
+            local item, err = require("sgmod.register.clone").item(source, { id = "Broken" })
             assert(item == nil and err:match("could not clone TemporaryHeals as Broken: .*no memory"), err)
         end,
     },
@@ -91,13 +91,13 @@ return {
             tag_library(stub, {})
             local file = tag_file()
             os.remove(file)
-            local sg = require("sgmod")
+            require("sgmod")
             local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals", "Gameplay.Prayer.Tree" }, {
                 "Item.Seed",
                 "Item",
             })
-            local item = sg.register.clone(source, { id = "SwiftRelief" })
-            local ok, err = sg.register.item(item)
+            local item = require("sgmod.register.clone").item(source, { id = "SwiftRelief" })
+            local ok, err = require("sgmod.register.items").add(item)
             assert(ok, err)
             local prefix = item.id:match("^(.+)_SwiftRelief$")
             assert(prefix and item.tag == "Item.Seed." .. item.id, item.tag)
@@ -107,7 +107,7 @@ return {
             assert(container_names(source.object) == "Item.Seed.TemporaryHeals,Gameplay.Prayer.Tree")
             local contents = require("sgmod.core.util").read_file(file)
             assert(contents and contents:find('GameplayTagList=(Tag="' .. item.tag .. '"', 1, true), contents)
-            assert(sg.register.item(item))
+            assert(require("sgmod.register.items").add(item))
             local _, count = require("sgmod.core.util").read_file(file):gsub("GameplayTagList", "")
             assert(count == 1)
             stub.unload()
@@ -116,19 +116,81 @@ return {
     },
 
     {
-        "asset loads an item asset as a new item that register adds under the mod's tag",
+        "sg.register.item copies an item named by a string or given as an item and adds it to the pool",
+        function(stub)
+            allow_construction(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {})
+            local donor = attribute(stub)
+            catalog_with(stub, { source.object, donor.object })
+            local item, err = sg.register.item({
+                id = "SwiftRelief",
+                from = "seed:TemporaryHeals",
+                name = "Swift Relief",
+                price = 250,
+                effect_from = "attribute:Swiftness",
+            })
+            assert(item, err)
+            assert(item.name == "Swift Relief" and item.price == 250 and item.kind == "seed")
+            assert(item.object.GameplayEffect == "GE_Weed_StatSwiftness_C")
+            assert(item.tag:match("^Item%.Seed%..+_SwiftRelief$") and entries[item.tag] == item.object)
+            assert(sg.content.items.get("seed", item.id) == item)
+
+            local second, second_err = sg.register.item({ id = "Other", from = source, effect_from = donor })
+            assert(second and entries[second.tag] == second.object, second_err)
+
+            local missing, missing_err = sg.register.item({ id = "Lost", from = "seed:NoSuchSeed" })
+            assert(missing == nil and missing_err == "from: no seed named NoSuchSeed", missing_err)
+            local _, effect_err = sg.register.item({ id = "Lost", from = source, effect_from = "relic:Gone" })
+            assert(effect_err == "effect_from: no relic named Gone", effect_err)
+        end,
+    },
+
+    {
+        "sg.register.item adds an item asset and rejects options that do not fit",
         function(stub)
             local _, entries = asset_manager(stub)
             tag_library(stub, {})
             local sg = require("sgmod")
             local path = "/Game/Mods/SomeMod/Item_Ember.Item_Ember"
+            stub.loadable[path] = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {}).object
+            local item, err = sg.register.item({ id = "Ember", kind = "seed", asset = path })
+            assert(item and entries[item.tag] == stub.loadable[path], err)
+            local gone, gone_err =
+                sg.register.item({ id = "Gone", kind = "seed", asset = "/Game/Mods/SomeMod/Gone.Gone" })
+            assert(gone == nil and gone_err == "no item asset at /Game/Mods/SomeMod/Gone.Gone", gone_err)
+            for _, case in ipairs({
+                { nil, "options must be a table" },
+                { { id = "A" }, 'options.from must be an item or "<kind>:<id>"' },
+                { { id = "A", from = "spell:Fire" }, 'options.from must be an item or "<kind>:<id>"' },
+                { { id = "A", from = seed(stub), effect_from = 3 }, "options.effect_from must be an item" },
+                { { id = "A", from = seed(stub), asset = path }, "pass from or asset, not both" },
+                { { id = "A", kind = "seed", asset = path, price = 3 }, "options.price belongs in the asset" },
+                { { id = "A", asset = path }, "options.kind must be an item kind" },
+                { { id = "bad id", from = seed(stub) }, "options.id must be" },
+            }) do
+                local ok, call_err = pcall(sg.register.item, case[1])
+                assert(not ok and tostring(call_err):find(case[2], 1, true), tostring(call_err))
+            end
+        end,
+    },
+
+    {
+        "asset loads an item asset as a new item that register adds under the mod's tag",
+        function(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            require("sgmod")
+            local path = "/Game/Mods/SomeMod/Item_Ember.Item_Ember"
             stub.loadable[path] =
                 with_container(seed(stub), { "Item.Seed.TemporaryHeals", "Gameplay.Prayer.Tree" }, {}).object
-            local item, err = sg.register.asset(path, { id = "Ember", kind = "relic" })
+            local item, err = require("sgmod.register.asset").item(path, { id = "Ember", kind = "relic" })
             assert(item, err)
             assert(item.object == stub.loadable[path] and item.id == "Ember" and item.kind == "relic")
             assert(item.name == "Temporary Relief" and rawget(item, "source") == nil)
-            local ok, register_err = sg.register.item(item)
+            local ok, register_err = require("sgmod.register.items").add(item)
             assert(ok, register_err)
             assert(item.tag:match("^Item%.Utility%..+_Ember$"), item.tag)
             assert(entries[item.tag] == item.object)
@@ -141,20 +203,22 @@ return {
     {
         "asset reports a missing asset, one that is not an item, and bad options",
         function(stub)
-            local sg = require("sgmod")
-            local item, err =
-                sg.register.asset("/Game/Mods/SomeMod/Item_Gone.Item_Gone", { id = "Gone", kind = "seed" })
+            require("sgmod")
+            local item, err = require("sgmod.register.asset").item(
+                "/Game/Mods/SomeMod/Item_Gone.Item_Gone",
+                { id = "Gone", kind = "seed" }
+            )
             assert(item == nil and err == "no item asset at /Game/Mods/SomeMod/Item_Gone.Item_Gone", err)
             local texture = "/Game/Mods/SomeMod/T_Icon.T_Icon"
             stub.loadable[texture] = stub.object("T_Icon", "Texture2D")
-            local _, texture_err = sg.register.asset(texture, { id = "Icon", kind = "seed" })
+            local _, texture_err = require("sgmod.register.asset").item(texture, { id = "Icon", kind = "seed" })
             assert(texture_err == texture .. " is a Texture2D, not an item asset", texture_err)
             for _, case in ipairs({
                 { 4, { id = "A", kind = "seed" }, "path must be a string" },
                 { texture, { id = "bad id", kind = "seed" }, "options.id must be" },
                 { texture, { id = "A", kind = "spell" }, "options.kind must be an item kind" },
             }) do
-                local ok, call_err = pcall(sg.register.asset, case[1], case[2])
+                local ok, call_err = pcall(require("sgmod.register.asset").item, case[1], case[2])
                 assert(not ok and tostring(call_err):match(case[3]), tostring(call_err))
             end
         end,
@@ -165,22 +229,22 @@ return {
         function(stub)
             allow_construction(stub)
             local _, entries = asset_manager(stub)
-            local sg = require("sgmod")
+            require("sgmod")
             local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
-            local item = sg.register.clone(source, { id = "Known" })
+            local item = require("sgmod.register.clone").item(source, { id = "Known" })
             local file = tag_file()
             os.remove(file)
             local mod_prefix = (require("sgmod.mod").find_name() or "unknown"):gsub("[^%w_]", "_")
             tag_library(stub, { ["Item.Seed." .. mod_prefix .. "_Known"] = true })
-            assert(sg.register.item(item))
+            assert(require("sgmod.register.items").add(item))
             assert(require("sgmod.core.util").read_file(file) == nil)
 
-            local other = sg.register.clone(source, { id = "Taken" })
+            local other = require("sgmod.register.clone").item(source, { id = "Taken" })
             entries["Item.Seed." .. mod_prefix .. "_Taken"] = stub.object("Seed_Other", "NG_ItemAsset")
-            local ok, err = sg.register.item(other)
+            local ok, err = require("sgmod.register.items").add(other)
             assert(not ok and err:match("another item already uses the tag"), err)
-            local ok2, err2 = pcall(sg.register.item, source)
-            assert(not ok2 and tostring(err2):match("item must come from sg.register.clone"), err2)
+            local ok2, err2 = pcall(require("sgmod.register.items").add, source)
+            assert(not ok2 and tostring(err2):match("item must come from Clone.item"), err2)
         end,
     },
 
@@ -229,10 +293,10 @@ return {
             local constructed = allow_construction(stub)
             local _, entries = asset_manager(stub)
             tag_library(stub, {})
-            local sg = require("sgmod")
+            require("sgmod")
             local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, { "Item.Seed" })
-            local item = sg.register.clone(source, { id = "Reloaded" })
-            assert(sg.register.item(item))
+            local item = require("sgmod.register.clone").item(source, { id = "Reloaded" })
+            assert(require("sgmod.register.items").add(item))
             local tag = item.tag
             local object = item.object
             stub.unload()
@@ -244,9 +308,9 @@ return {
                 end
             end
             ModRef = stub.new_mod_ref()
-            sg = require("sgmod")
-            local again = sg.register.clone(source, { id = "Reloaded" })
-            local ok, err = sg.register.item(again)
+            require("sgmod")
+            local again = require("sgmod.register.clone").item(source, { id = "Reloaded" })
+            local ok, err = require("sgmod.register.items").add(again)
             assert(ok, err)
             assert(again.object == object and #constructed == 1)
             assert(again.tag == tag and entries[tag] == object)

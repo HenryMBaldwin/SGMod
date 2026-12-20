@@ -50,11 +50,11 @@ end
 ---@param mod_name string? Defaults to the calling mod.
 ---@return string tag
 function Unlocks.declare(id, mod_name)
-    arguments.check("sg.register.unlock", "id", id, "string")
+    arguments.check("sg.unlocks.declare", "id", id, "string")
     if not id:match("^[%w_]+$") then
-        error(string.format("sg.register.unlock: %q must be letters, digits and underscores", id), 2)
+        error(string.format("sg.unlocks.declare: %q must be letters, digits and underscores", id), 2)
     end
-    mod_name = mod_name or calling_mod("sg.register.unlock")
+    mod_name = mod_name or calling_mod("sg.unlocks.declare")
     local tag = Unlocks.tag(mod_name, id)
     if not tags.registered(tag, PARENT) then
         local declared, err = tags.declare(mod_name, tag)

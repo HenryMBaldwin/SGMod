@@ -17,7 +17,7 @@ local Clone = {}
 
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
----@field local_id string The id passed to sg.register.clone.
+---@field local_id string The id it was made with.
 ---@field owner string The name of the mod that made it.
 
 local RF_MARK_AS_ROOT_SET = 0x80
@@ -58,7 +58,7 @@ local function apply(object, options)
 end
 
 local function check_options(source, options)
-    local name = "sg.register.clone"
+    local name = "sg.register.item"
     if type(source) ~= "table" or source.object == nil then
         error(name .. ": source must be an item from sg.content.items", 4)
     end

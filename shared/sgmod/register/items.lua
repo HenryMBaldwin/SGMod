@@ -32,17 +32,13 @@ local function unregister(manager, entry)
     items.remove(entry)
 end
 
---- Adds an item made with sg.register.clone or sg.register.asset to the game's item pool under its own gameplay tag.
---- The game then offers it like its own items: rolled by rarity, filtered by deity and by what the player owns.
---- Its tag is Item.<Family>.<Mod>_<id>, and its id becomes <Mod>_<id>. A new tag works fully from the game's
---- next start: SGMod lists it in NinjaGarden/Config/Tags, and until then owning the item does not stop the game
---- offering it. The item leaves the pool when the mod unloads.
+--- Adds an item from Clone.item or Asset.item to the game's item pool under its own gameplay tag.
 ---@param item SG.ClonedItem|SG.AssetItem
 ---@return boolean ok
 ---@return string? err
-function Register.item(item)
+function Register.add(item)
     if type(item) ~= "table" or item.object == nil or item.local_id == nil then
-        error("sg.register.item: item must come from sg.register.clone or sg.register.asset", 2)
+        error("Register.add: item must come from Clone.item or Asset.item", 2)
     end
     local source_tag = item.source and item.source.tag
     local family = game_paths.item_families[item.kind] or (source_tag and source_tag:match("^Item%.([^.]+)%."))
@@ -92,6 +88,95 @@ function Register.item(item)
         end)
     end
     return true
+end
+
+---@class SG.NewItemOptions
+---@field id string Unique within the mod: letters, digits and underscores.
+---@field from (SG.Item|string)? The item to copy, or "<kind>:<id>" such as "seed:HealStatBuff".
+---@field asset string? An item asset in the mod's pak, such as "/Game/Mods/MyMod/Item_Ember.Item_Ember". Not with from.
+---@field kind SG.ItemKind? What the game treats an asset item as. Required with asset.
+---@field name string? Display name. Not with asset.
+---@field description string? Supports the game's rich text. Not with asset.
+---@field rarity ("common"|"rare"|"legendary")? Not with asset.
+---@field price integer? Not with asset.
+---@field effect_from (SG.Item|string)? An item, or "<kind>:<id>", whose effect the copy has. Not with asset.
+---@field icon string? A texture's full path. Not with asset.
+
+local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon" }
+
+-- The catalog item a "<kind>:<id>" string or an item names; or nil, why, and whether the value was malformed.
+local function resolve(value, field)
+    if type(value) == "table" and value.object ~= nil then
+        return value
+    end
+    local kind, id
+    if type(value) == "string" then
+        kind, id = value:match("^([%w_]+):(.+)$")
+    end
+    if not kind or not game_paths.item_families[kind] then
+        return nil, string.format('options.%s must be an item or "<kind>:<id>"', field), true
+    end
+    local item = items.get(kind, id)
+    if not item then
+        return nil, string.format("%s: no %s named %s", field, kind, id)
+    end
+    return item
+end
+
+--- Adds a new item to the game: a copy of an existing item with changes, or an item asset from the mod's pak.
+--- The game then offers it like its own items: rolled by rarity, filtered by deity and by what the player owns.
+--- Its tag is Item.<Family>.<Mod>_<id>, and its id becomes <Mod>_<id>. A new tag works fully from the game's
+--- next start: SGMod lists it in NinjaGarden/Config/Tags, and until then owning the item does not stop the game
+--- offering it. The item leaves the pool when the mod unloads.
+---@param options SG.NewItemOptions
+---@return SG.Item? item
+---@return string? err
+function Register.item(options)
+    local api = "sg.register.item"
+    require("sgmod.core.arguments").check(api, "options", options, "table")
+    local item, err
+    if options.asset ~= nil then
+        if options.from ~= nil then
+            error(api .. ": pass from or asset, not both", 2)
+        end
+        for _, field in ipairs(COPY_FIELDS) do
+            if options[field] ~= nil then
+                error(string.format("%s: options.%s belongs in the asset when asset is given", api, field), 2)
+            end
+        end
+        item, err = require("sgmod.register.asset").item(options.asset, { id = options.id, kind = options.kind })
+    else
+        local source, source_err, malformed = resolve(options.from, "from")
+        if malformed then
+            error(api .. ": " .. source_err, 2)
+        end
+        if not source then
+            return nil, source_err
+        end
+        local changes = { id = options.id }
+        for _, field in ipairs(COPY_FIELDS) do
+            changes[field] = options[field]
+        end
+        if options.effect_from ~= nil then
+            local effect, effect_err, effect_malformed = resolve(options.effect_from, "effect_from")
+            if effect_malformed then
+                error(api .. ": " .. effect_err, 2)
+            end
+            if not effect then
+                return nil, effect_err
+            end
+            changes.effect_from = effect
+        end
+        item, err = require("sgmod.register.clone").item(source, changes)
+    end
+    if not item then
+        return nil, err
+    end
+    local ok, register_err = Register.add(item)
+    if not ok then
+        return nil, register_err
+    end
+    return item
 end
 
 return Register

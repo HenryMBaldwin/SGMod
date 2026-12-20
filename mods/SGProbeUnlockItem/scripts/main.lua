@@ -64,14 +64,14 @@ local function hidden_item(kind, source_id, id, name, unlock)
     if not source then
         return "no " .. kind .. " named " .. source_id
     end
-    local copy, err = sg.register.clone(source, { id = id, name = name, description = "A cosmetic from SGHeadwear." })
+    local copy, err =
+        sg.register.item({ id = id, from = source, name = name, description = "A cosmetic from SGHeadwear." })
     if not copy then
         return err
     end
     copy.object.bCanDrop = false
     copy.object.UnlockedTag = tags.struct(unlock)
-    local ok, register_err = sg.register.item(copy)
-    return ok and copy.tag or register_err
+    return copy.tag
 end
 
 local function register_hidden_item()

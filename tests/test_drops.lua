@@ -112,16 +112,16 @@ end
 
 return {
     {
-        "sg.register.unlock lists the tag in the mod's tag file and warns once about restarting",
+        "sg.unlocks.declare lists the tag in the mod's tag file and warns once about restarting",
         function(stub)
             tag_library(stub, {})
             local sg = require("sgmod")
-            assert(sg.register.unlock("ValiCirclet", "Hats") == TAG)
+            assert(sg.unlocks.declare("ValiCirclet", "Hats") == TAG)
             assert(sg.unlocks.tag("My Mod", "Crown") == "Progression.Mod.My_Mod.Crown")
             local core_paths = require("sgmod.core.paths")
             local written = util.read_file(core_paths.tags_directory .. "/SGMod_Hats.ini")
             assert(written:find('Tag="' .. TAG .. '"', 1, true), written)
-            sg.register.unlock("ValiCirclet", "Hats")
+            sg.unlocks.declare("ValiCirclet", "Hats")
             local warnings = 0
             for _, line in ipairs(stub.printed) do
                 warnings = warnings + (line:find("restart the game once", 1, true) and 1 or 0)

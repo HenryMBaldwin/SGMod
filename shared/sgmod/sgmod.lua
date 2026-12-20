@@ -11,9 +11,6 @@ Sgmod.hooks = require("sgmod.hooks")
 Sgmod.input = require("sgmod.input")
 Sgmod.find = require("sgmod.find")
 Sgmod.assets = require("sgmod.assets")
-Sgmod.capabilities = require("sgmod.capabilities")
-Sgmod.claims = require("sgmod.claims")
-Sgmod.selfcheck = require("sgmod.selfcheck")
 Sgmod.game = { paths = require("sgmod.game.paths") }
 Sgmod.player = require("sgmod.player")
 Sgmod.events = require("sgmod.events")
@@ -25,14 +22,12 @@ Sgmod.content = {
     section = require("sgmod.content.sections").read,
 }
 Sgmod.register = {
-    clone = require("sgmod.register.clone").item,
-    asset = require("sgmod.register.asset").item,
     item = require("sgmod.register.items").item,
-    unlock = require("sgmod.unlocks").declare,
     drop = require("sgmod.register.drops").drop,
     edit = require("sgmod.register.edits").edit,
 }
 Sgmod.unlocks = {
+    declare = require("sgmod.unlocks").declare,
     tag = require("sgmod.unlocks").tag,
     has = require("sgmod.unlocks").has,
     grant = require("sgmod.unlocks").grant,

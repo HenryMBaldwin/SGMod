@@ -13,11 +13,11 @@ local Asset = {}
 ---@field kind SG.ItemKind What the game treats it as, such as "seed" or "relic".
 
 ---@class SG.AssetItem : SG.Item
----@field local_id string The id passed to sg.register.asset.
+---@field local_id string The id it was made with.
 ---@field owner string The name of the mod that made it.
 
 local function check_options(path, options)
-    local name = "sg.register.asset"
+    local name = "sg.register.item"
     arguments.check(name, "path", path, "string")
     arguments.check(name, "options", options, "table")
     if type(options.id) ~= "string" or not options.id:match("^[%w_]+$") then
@@ -28,7 +28,7 @@ local function check_options(path, options)
     end
 end
 
---- Loads an item asset from a mod's pak as a new item, ready for sg.register.item.
+--- Loads an item asset from a mod's pak as a new item, ready for Register.add.
 ---@param path string The asset's full path, such as "/Game/Mods/MyMod/Item_Ember.Item_Ember".
 ---@param options SG.AssetItemOptions
 ---@return SG.AssetItem? item

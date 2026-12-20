@@ -264,7 +264,7 @@ local function register_asset(owner, entry, path)
     if not item then
         return false, string.format("%s: %s: %s", path, entry.id, asset_error)
     end
-    local ok, register_error = require("sgmod.register.items").item(item)
+    local ok, register_error = require("sgmod.register.items").add(item)
     if not ok then
         return false, string.format("%s: %s: %s", path, entry.id, register_error)
     end
@@ -299,7 +299,7 @@ local function register_entry(owner, entry, path)
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)
     end
-    local ok, register_error = require("sgmod.register.items").item(clone)
+    local ok, register_error = require("sgmod.register.items").add(clone)
     if not ok then
         return false, string.format("%s: %s: %s", path, entry.id, register_error)
     end

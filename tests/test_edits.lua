@@ -51,13 +51,15 @@ return {
     {
         "a clone takes its icon from a texture path",
         function(stub)
-            local sg = require("sgmod")
+            require("sgmod")
             icon_textures(stub)
             fixtures.allow_construction(stub)
-            local clone = assert(sg.register.clone(seed(stub), { id = "Iconic", icon = ICON }))
+            local clone = assert(require("sgmod.register.clone").item(seed(stub), { id = "Iconic", icon = ICON }))
             assert(clone.object.SoftItemIcon.soft == "T_Icon")
-            local missing, err =
-                sg.register.clone(seed(stub), { id = "Missing", icon = "/Game/Mods/Test/T_Gone.T_Gone" })
+            local missing, err = require("sgmod.register.clone").item(
+                seed(stub),
+                { id = "Missing", icon = "/Game/Mods/Test/T_Gone.T_Gone" }
+            )
             assert(missing == nil and err:find("no texture at", 1, true), err)
         end,
     },
