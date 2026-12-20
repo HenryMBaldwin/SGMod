@@ -2,6 +2,6 @@
   "name": "SGProbeCurse",
   "version_number": "0.1.0",
   "website_url": "",
-  "description": "Adds the test room's curse from content.json and checks that a run makes it the active curse. Run with SGTestRoom.",
+  "description": "Adds a curse from its pak through content.json and checks that a run makes it the active curse. Run with SGTestRoom.",
   "dependencies": []
 }

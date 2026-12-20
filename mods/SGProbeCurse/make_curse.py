@@ -1,6 +1,6 @@
 import unreal
 
-FOLDER = "/Game/Mods/SGTestRoom"
+FOLDER = "/Game/Mods/SGProbeCurse"
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 
 factory = unreal.BlueprintFactory()

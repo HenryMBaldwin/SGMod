@@ -1,4 +1,4 @@
--- Checks that a curse added from content.json becomes a run's active curse. Run with SGTestRoom, whose pak holds it.
+-- Checks that a curse added from content.json becomes a run's active curse. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -50,7 +50,7 @@ end
 
 ModRef:SetSharedVariable("SGTestRoom.Guest", true)
 
-local CURSE = "/Game/Mods/SGTestRoom/CA_TestCurse.CA_TestCurse"
+local CURSE = "/Game/Mods/SGProbeCurse/CA_TestCurse.CA_TestCurse"
 
 local function asset_manager()
     ---@type any
