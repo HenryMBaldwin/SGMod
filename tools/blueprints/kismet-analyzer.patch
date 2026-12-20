@@ -1,0 +1,50 @@
+diff --git a/Program.cs b/Program.cs
+index 98fa5cf..3f5918c 100644
+--- a/Program.cs
++++ b/Program.cs
+@@ -348,8 +348,21 @@ Leading underscores can be used to work around special function names being ille
+     }
+     static void Read(EngineVersion ueVersion, string? mappings, string assetInput)
+     {
+-        LoadAsset(ueVersion, mappings, assetInput);
+-        Console.WriteLine("complete");
++        var asset = LoadAsset(ueVersion, mappings, assetInput);
++        foreach (var export in asset.Exports)
++        {
++            if (export is UAssetAPI.ExportTypes.FunctionExport function && function.ScriptBytecode != null)
++            {
++                uint offset = 0;
++                var offsets = new List<string>();
++                foreach (var expression in function.ScriptBytecode)
++                {
++                    offsets.Add(offset.ToString());
++                    offset += expression.GetSize(asset);
++                }
++                Console.WriteLine("OFFSETS " + function.ObjectName + " " + string.Join(" ", offsets));
++            }
++        }
+     }
+     static void FromJson(EngineVersion ueVersion, string? mappings, string assetOutput)
+     {
+diff --git a/kismet-analyzer.csproj b/kismet-analyzer.csproj
+index d0e8c82..18e2220 100644
+--- a/kismet-analyzer.csproj
++++ b/kismet-analyzer.csproj
+@@ -1,7 +1,7 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+     <OutputType>Exe</OutputType>
+-    <TargetFramework>net9.0</TargetFramework>
++    <TargetFramework>net10.0</TargetFramework>
+     <RootNamespace>kismet_analyzer</RootNamespace>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <Nullable>enable</Nullable>
+@@ -26,7 +26,7 @@
+   </ItemGroup>
+   <ItemGroup>
+     <PackageReference Include="Goblinfactory.Konsole" Version="6.2.2" />
+-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
++    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+     <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(Configuration)' == 'Release'">

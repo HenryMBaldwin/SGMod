@@ -1,0 +1,13 @@
+diff --git a/UAssetAPI/FieldTypes/FField.cs b/UAssetAPI/FieldTypes/FField.cs
+index bf319d8..21cca01 100644
+--- a/UAssetAPI/FieldTypes/FField.cs
++++ b/UAssetAPI/FieldTypes/FField.cs
+@@ -21,7 +21,7 @@ namespace UAssetAPI.FieldTypes
+         public virtual void Read(AssetBinaryReader reader)
+         {
+             Name = reader.ReadFName();
+-            Flags = (EObjectFlags)reader.ReadUInt32();
++            if (!(reader.Asset.IsFilterEditorOnly && System.Environment.GetEnvironmentVariable("KA_UE58") != null)) Flags = (EObjectFlags)reader.ReadUInt32();
+ 
+             if (!reader.Asset.IsFilterEditorOnly && !reader.Asset.PackageFlags.HasFlag(EPackageFlags.PKG_Cooked))
+             {

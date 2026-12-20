@@ -67,6 +67,10 @@ types *args:
 standins *args:
     tools/gen_standins.sh {{ args }}
 
+# Print the code of one of the game's Blueprints, such as: just blueprint BP_Prayer_Statue Init
+blueprint *args:
+    tools/blueprints/read.sh {{ args }}
+
 # Run a research probe mod unattended and print where its capture was copied
 probe mod *args:
     tools/run_unattended.sh {{ args }} {{ mod }}
