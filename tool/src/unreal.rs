@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::project::Project;
 
-/// The project file; its name makes cooked asset paths start /Game, like the game's.
+/// The project file, named so that cooked asset paths start /Game.
 pub const PROJECT_FILE: &str = "NinjaGarden.uproject";
 
 static KIT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../modkit/template");

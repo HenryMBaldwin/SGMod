@@ -33,7 +33,7 @@ function Unlocks.tag(mod_name, id)
     return PARENT .. "." .. tags.owner(mod_name) .. "." .. id
 end
 
--- A full tag stays as it is; a bare id is the calling mod's.
+-- A bare id is the calling mod's. A full tag is used as given.
 local function resolve(function_name, unlock)
     arguments.check(function_name, "unlock", unlock, "string", false, 4)
     if unlock:find(".", 1, true) then
@@ -120,7 +120,7 @@ local function read_ledger(path)
     return ledger
 end
 
--- Reads the ledger again before each write so other mods' records are kept.
+-- Reads the ledger again before each write, which keeps other mods' records.
 local function update_ledger(change)
     local path = ledger_path()
     if not path then

@@ -7,7 +7,7 @@ local mod = sg.mod({})
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
--- Frames after the hub loads by which SGMod's loader has applied content.json; SGTestRoom starts the run at 180.
+-- Frames after the hub loads by which SGMod's loader has applied content.json. SGTestRoom starts the run at 180.
 local CONTENT_APPLIED_FRAMES = 120
 
 local report = { steps = {}, status = "partial" }
@@ -57,7 +57,7 @@ local function asset_manager()
     return sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
 end
 
--- Reports the curse and whether SGMod listed it, then leaves it as the game's only curse so the run must roll it.
+-- Reports the curse and whether SGMod listed it, then leaves it as the game's only curse.
 local function check_listed_curse()
     ---@type any
     local curse = attempt("load the curse", function()

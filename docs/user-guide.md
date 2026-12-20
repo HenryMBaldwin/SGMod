@@ -80,7 +80,7 @@ The **Browse** tab searches GitHub for repositories with the topic
 The **Settings** tab sets the game folder if the manager can't find the game,
 and an optional GitHub token. GitHub allows 60 requests an hour without a token,
 which checking many mods for updates can use up. A token with no permissions
-raises the limit; create one under **Settings > Developer settings > Personal
+raises the limit. Create one under **Settings > Developer settings > Personal
 access tokens** on GitHub.
 
 The log at the bottom shows what each action did, with problems in color.
@@ -141,7 +141,7 @@ set the `SG_GAME_DIR` environment variable, with the folder that contains
 
 ## Installing by hand
 
-Installing by hand works, but isn't well supported: you don't get mods'
+Installing by hand works, but isn't well supported. You don't get mods'
 dependencies, updates, or a load order that respects dependencies, and mods that
 add items may ask you to restart the game once. Use the manager or the `sgmod`
 tool if you can.
@@ -179,9 +179,9 @@ install a mod, so you only see it for mods installed by hand. Restart once and
 it won't come back.
 
 **Something else went wrong.** Look in the logs, in the game's
-`NinjaGarden/Binaries/Win64/ue4ss` folder: `UE4SS.log` for UE4SS and SGMod, and
-`Mods/<mod name>/<mod name>.log` for each mod. SGMod logs a mod's errors with
-the line they came from and keeps the game running.
+`NinjaGarden/Binaries/Win64/ue4ss` folder. `UE4SS.log` covers UE4SS and SGMod,
+and `Mods/<mod name>/<mod name>.log` covers each mod. SGMod logs a mod's errors
+with the line they came from and keeps the game running.
 
 **The game was updated and mods stopped working.** A game update can break parts
 of SGMod until a new SGMod release supports the new version. Run `sgmod setup`,

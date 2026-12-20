@@ -104,7 +104,7 @@ end
 
 local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon" }
 
--- The catalog item a "<kind>:<id>" string or an item names; or nil, why, and whether the value was malformed.
+-- Returns the catalog item that an item or a "<kind>:<id>" string names, or nil, why, and whether the value was malformed.
 local function resolve(value, field)
     if type(value) == "table" and value.object ~= nil then
         return value

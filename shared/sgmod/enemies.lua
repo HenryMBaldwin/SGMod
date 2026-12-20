@@ -17,7 +17,7 @@ local KISMET = "/Script/Engine.Default__KismetSystemLibrary"
 local EnemyEdit = {}
 EnemyEdit.__index = EnemyEdit
 
--- originals[enemy][field] is the game's value; applied[enemy][field] lists the edits of it, newest last.
+-- originals holds the game's value of each edited stat. applied lists each stat's edits, newest last.
 local originals, applied = {}, {}
 local unload_registered = false
 
@@ -25,7 +25,7 @@ local function class_name(enemy)
     return (enemy:gsub("_C$", ""))
 end
 
--- Calls fn with the stats struct of the enemy class named enemy; false and why if the game has none.
+-- Calls fn with the stats struct of the enemy class named enemy. Returns false and why if the game has none.
 local function with_stats(enemy, fn)
     local manager = require("sgmod.find").first(game_paths.short_name(game_paths.classes.asset_manager))
     if not util.valid(manager) then

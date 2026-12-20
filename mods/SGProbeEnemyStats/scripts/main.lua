@@ -7,7 +7,7 @@ local mod = sg.mod({})
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
--- Frames after the hub loads by which SGMod's loader has applied content.json; SGTestRoom starts the run at 180.
+-- Frames after the hub loads by which SGMod's loader has applied content.json. SGTestRoom starts the run at 180.
 local CONTENT_APPLIED_FRAMES = 120
 
 local report = { steps = {}, status = "partial" }

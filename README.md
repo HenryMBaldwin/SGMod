@@ -72,10 +72,11 @@ is in `tool` and the manager's in `manager`.
 without a window, back up your saves and settings first, and put everything back
 afterwards.
 
-The `mods` folder holds development mods only: `SGGameUpdate` and `SGTypes`
-capture data for the commands above, `SGCheckRegistration` checks item
-registration during `just game-update`, and `SGConstraintCheck` covers the
-engine checks that need a person at the keyboard.
+The `mods` folder holds development mods. `SGGameUpdate` and `SGTypes` capture
+data for the commands above. `SGCheckRegistration` checks item registration
+during `just game-update`. `SGConstraintCheck` covers the engine checks that
+need a person at the keyboard. `SGTestRoom` and the `SGProbe` mods each check
+one fact about the game.
 
 ## Roadmap
 
@@ -89,4 +90,5 @@ engine checks that need a person at the keyboard.
       no Lua needed.
 - [ ] New items that work fully on their first launch, without a restart.
 - [x] Names for every game function and class, so hooks never need a raw path.
-- [ ] Support for more of the game: enemies, rooms and new deities.
+- [x] Changes to enemies' stats, and new curses.
+- [ ] New rooms, weapons and deities.

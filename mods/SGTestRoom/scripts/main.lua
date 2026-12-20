@@ -248,7 +248,7 @@ end
 
 local FIRST_STAGES = { "Majin_Camp", "Attaresh_CityPlaza" }
 
--- Points the first stage of each domain at the room, so the run the probe starts opens in it.
+-- Points the first stage of each domain at the room.
 local function redirect_first_stages()
     ---@type any
     local levels = sg.assets.load("/Game/Data/LevelData.LevelData")

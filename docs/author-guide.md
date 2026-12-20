@@ -68,7 +68,7 @@ That gives you:
 HelloBuild/
   manifest.json      the mod's name, version and description
   README.md          shown on the mod's page when you publish it
-  icon.png           a placeholder icon; replace it with your own 256x256 PNG
+  icon.png           a placeholder icon to replace with your own 256x256 PNG
   scripts/
     main.lua         your code
 ```
@@ -102,10 +102,10 @@ sgmod dev --watch
 ```
 
 It copies your mod into the game's `ue4ss/Mods/HelloBuild` folder and copies it
-again every time you save. It leaves alone the files the game and players create
-there: logs, `config.lua` and `state.lua`. Start the game. Once you reach the
-hub, a panel in the top right corner lists the items you have equipped, and it
-updates whenever you pick up a seed or a blessing.
+again every time you save. It leaves alone the logs, `config.lua` and
+`state.lua`, which the game and players create there. Start the game. Once you
+reach the hub, a panel in the top right corner lists the items you have
+equipped, and it updates whenever you pick up a seed or a blessing.
 
 Here's what each part of the code does:
 
@@ -168,9 +168,9 @@ build scripts, list them in a `.sgmodignore` file, written like a `.gitignore`.
 `sgmod dev` copies the same files into the game.
 
 To share it, attach the zip to a release of your mod's GitHub repository. Keep
-the file name `sgmod package` gives it, `<ModName>-<version>.zip`: that is how
-`sgmod install` finds your mod. Players then install it, and later upgrade it,
-with:
+the file name `sgmod package` gives it, `<ModName>-<version>.zip`.
+`sgmod install` finds your mod by that name. Players then install it, and later
+upgrade it, with:
 
 ```sh
 sgmod install <your GitHub name>/<repository>
@@ -181,9 +181,9 @@ They can also install the zip from a link or a file, as the
 in the mod manager, add the topic `serpents-gaze-mod` to your repository on
 GitHub.
 
-The mod manager can also install your project straight from its folder: choose
-**Install from project folder…** or drop the folder on its window. It packages
-the project as `sgmod package` does and installs the result.
+The mod manager can also install your project from its folder. Choose **Install
+from project folder…** or drop the folder on its window. It packages the project
+as `sgmod package` does and installs the result.
 
 List other mods your mod needs in `dependencies` in `manifest.json`, as
 `<owner>-<name>-<version>`, such as `someone-SomeMod-1.0.0`. When a player
@@ -243,8 +243,8 @@ mod.state.visible = panel.visible
 mod:save_state()
 ```
 
-To keep your mod's state with the player's game saves, so that Steam Cloud
-carries it to their other computers, pass `cloud_state`:
+To keep your mod's state with the player's game saves, pass `cloud_state`. Steam
+Cloud then carries it to their other computers:
 
 ```lua
 local mod = sg.mod({ cloud_state = true })
@@ -328,8 +328,8 @@ To find items:
 - `sg.content.items.from_object(object)` turns one of the game's item objects,
   for example from a hook, into its catalog entry.
 - `sg.content.items.ready()` tells you whether the catalog exists yet. Before
-  the player exists, every lookup returns nothing; the `catalog_ready` event
-  tells you when it's safe.
+  the player exists, every lookup returns nothing. The `catalog_ready` event
+  fires once lookups work.
 
 For example, to count the legendary seeds once the catalog exists:
 
@@ -377,8 +377,8 @@ end)
 - `sg.player.controller()` and `sg.player.state()` return the game's own player
   objects, for use with UE4SS.
 
-All of them return nil or an empty list while the game is loading. The hub has a
-player, so they work there as well as in a run:
+All of them return nil or an empty list while the game is loading. They work in
+the hub and in a run:
 
 ```lua
 sg.input.bind("F8", function()
@@ -428,7 +428,7 @@ end)
 - `progression_tag_added` fires for the game's own tags, such as quest steps, as
   well as mods' unlocks. `count` is how many the game adds at once.
 - Events can't change what the game does. A seed chest's offer has already been
-  decided when `loot_list_generated` fires. To change it, use a hook; see
+  decided when `loot_list_generated` fires. To change it, use a hook. See
   "Hooks" below.
 
 Your editor suggests event names as you type them, knows the fields each event
@@ -490,22 +490,22 @@ effect. Describe your items in a file called `content.json` in your project:
 ```
 
 SGMod adds the items in every enabled mod's `content.json` when the game starts.
-A mod that only adds items needs no Lua: delete its `scripts` folder, and the
+A mod that only adds items needs no Lua. Delete its `scripts` folder, and the
 mod is the manifest, `content.json`, README and icon. `examples/SGNewSeed` is
 one.
 
 Each item has these fields:
 
-| Field         | Required | Meaning                                                                  |
-| ------------- | -------- | ------------------------------------------------------------------------ |
-| `id`          | yes      | Letters, digits and underscores, unique within your mod.                 |
-| `from`        | yes      | The item to copy, as `<kind>:<id>`.                                      |
-| `name`        |          | The name the game shows.                                                 |
-| `description` |          | Supports the game's markup, such as `<Math>1</>`.                        |
-| `rarity`      |          | `common`, `rare` or `legendary`.                                         |
-| `price`       |          | A whole number.                                                          |
-| `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy has instead of its own. |
-| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.         |
+| Field         | Required | Meaning                                                          |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `id`          | yes      | Letters, digits and underscores, unique within your mod.         |
+| `from`        | yes      | The item to copy, as `<kind>:<id>`.                              |
+| `name`        |          | The name the game shows.                                         |
+| `description` |          | Supports the game's markup, such as `<Math>1</>`.                |
+| `rarity`      |          | `common`, `rare` or `legendary`.                                 |
+| `price`       |          | A whole number.                                                  |
+| `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy takes.          |
+| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`. |
 
 Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
 The copy keeps everything you don't change from the original, including its icon
@@ -524,7 +524,7 @@ The new item's id is your mod's name from `manifest.json` and your id joined by
 an underscore, such as `SGNewSeed_Quickening`. Other mods can find it with
 `sg.content.items.get("seed", "SGNewSeed_Quickening")`.
 
-Mods' items are added in dependency order: a mod's items come after those of the
+Mods' items are added in dependency order. A mod's items come after those of the
 mods listed in its manifest's `dependencies`. Mods that don't depend on each
 other go in the order UE4SS's `mods.txt` lists them, then by name.
 
@@ -552,12 +552,12 @@ New items have some limits:
 
 - The game learns item names only when it starts. `sgmod dev` writes the names
   from `content.json` to `NinjaGarden/Config/Tags/SGMod_<your mod>.ini` before
-  the game starts, so your items work fully straight away. For items built in
-  code, or a mod copied in by hand, SGMod writes the file itself and logs a
-  warning; until the next launch, the game keeps offering the item after the
+  the game starts, so your items work fully on the first launch. For items built
+  in code, or a mod copied in by hand, SGMod writes the file itself and logs a
+  warning. Until the next launch, the game keeps offering the item after the
   player has it.
 - An item described this way can only borrow an effect that already exists in
-  the game. For an effect of your own, build the item in Unreal Editor; see
+  the game. For an effect of your own, build the item in Unreal Editor. See
   "Items, effects and Blueprints of your own" below.
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
@@ -576,16 +576,16 @@ in `content.json`:
 }
 ```
 
-| Field         | Required | Meaning                                                                   |
-| ------------- | -------- | ------------------------------------------------------------------------- |
-| `item`        | yes      | The item to change, as `<kind>:<id>`.                                     |
-| `name`        |          | The name the game shows.                                                  |
-| `description` |          | Supports the game's markup, such as `<Math>1</>`.                         |
-| `rarity`      |          | `common`, `rare` or `legendary`.                                          |
-| `price`       |          | A whole number.                                                           |
-| `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item has instead of its own. |
-| `can_drop`    |          | `false` stops the game offering the item.                                 |
-| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.          |
+| Field         | Required | Meaning                                                          |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `item`        | yes      | The item to change, as `<kind>:<id>`.                            |
+| `name`        |          | The name the game shows.                                         |
+| `description` |          | Supports the game's markup, such as `<Math>1</>`.                |
+| `rarity`      |          | `common`, `rare` or `legendary`.                                 |
+| `price`       |          | A whole number.                                                  |
+| `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item takes.         |
+| `can_drop`    |          | `false` stops the game offering the item.                        |
+| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`. |
 
 In code, `sg.register.edit(item, fields)` takes an item from `sg.content.items`
 and the same fields, with an item in place of the `effect_from` string. It
@@ -617,10 +617,10 @@ or speed. List the changes under `enemies` in `content.json`:
 }
 ```
 
-`enemy` is the enemy's class, the same name a drop uses. `set` holds the stats
-to change. Their names are the fields of `FEnemyData` in
-`types/game/NinjaGarden.lua`, such as `MaxHealth`, `MovementSpeed`, `MaxFatigue`
-and `BasePhysicalDamage`. Only stats that are numbers can be changed.
+`enemy` is the enemy's class, as in a drop. `set` holds the stats to change.
+Their names are the fields of `FEnemyData` in `types/game/NinjaGarden.lua`, such
+as `MaxHealth`, `MovementSpeed`, `MaxFatigue` and `BasePhysicalDamage`. Only
+stats that are numbers can be changed.
 
 Enemies that spawn after the change have the new stats. The game scales some of
 them when it spawns an enemy, so a Commoner with `MaxHealth` 300 can spawn
@@ -647,9 +647,9 @@ and SGMod logs both names. Changes are undone when the mod unloads.
 ## Unlocks and drops
 
 An unlock is something a player earns once and keeps, such as a hat they can
-wear from then on. SGMod stores unlocks the way the game stores its own: as
-progression tags in the player's save, which Steam Cloud syncs. List your
-unlocks in `content.json`:
+wear from then on. SGMod stores unlocks as progression tags in the player's
+save, as the game does, and Steam Cloud syncs them. List your unlocks in
+`content.json`:
 
 ```json
 {
@@ -705,7 +705,7 @@ own mod's unlock. `sg.unlocks.grant` only works on the host and returns false
 and a reason when it gives nothing.
 
 To tell the player, pass a message. The game shows it in the pickup list on the
-right of the screen, the same way it shows its own rewards:
+right of the screen, where its own rewards appear:
 
 ```lua
 sg.unlocks.grant("ValiCirclet", nil, { message = "Vali's Circlet" })
@@ -723,10 +723,10 @@ progression in the game clears the record too. `sg.unlocks.recorded()` lists it.
 
 ## Data for other mods
 
-A mod can read its own section from other mods' `content.json` files. This lets
-a framework mod, such as a cosmetics mod, take data from mods that have no Lua.
-The section goes under the framework mod's name, and the framework mod must be
-in your manifest's `dependencies`:
+A mod can read its own section from other mods' `content.json` files. A
+framework mod, such as a cosmetics mod, can then take data from mods that have
+no Lua. The section goes under the framework mod's name, and the framework mod
+must be in your manifest's `dependencies`:
 
 ```json
 {
@@ -838,15 +838,15 @@ the actor's mesh, and is gone when the actor is.
 
 ## Items, effects and Blueprints of your own
 
-Your Unreal project knows the game's C++ classes. `sgmod unreal` writes
-stand-ins for them into `unreal/Source/`, with the same names and properties as
-the real ones. You can make an asset of a game class, or a Blueprint with a game
+Your Unreal project has stand-ins for the game's C++ classes. `sgmod unreal`
+writes them into `unreal/Source/`, with the same names and properties as the
+real ones. You can make an asset of a game class, or a Blueprint with a game
 class as its parent, and in the game it works as the real class. The stand-ins
 never go into your pak.
 
 ### An item with its own effect
 
-An item is an `NG_ItemAsset`, and what it does is a gameplay effect:
+An item is an `NG_ItemAsset`. Its effect is a gameplay effect Blueprint.
 
 1. In `Content/Mods/<YourMod>/`, make a Blueprint whose parent is
    `NG_Item_GameplayEffect`, such as `GE_Ember`. Give it modifiers. For example,
@@ -878,12 +878,12 @@ asset, so those fields aren't allowed beside it.
 In Lua, pass the same fields to `sg.register.item`:
 `sg.register.item({ id = "Ember", kind = "seed", asset = path })`.
 
-The game's own items show how they're built. `types/game/NinjaGarden.lua` lists
-the properties of `UNG_ItemAsset` and the other classes.
+`types/game/NinjaGarden.lua` lists the properties of `UNG_ItemAsset` and the
+other classes.
 
 ### A curse
 
-A curse is an `NG_CurseAsset`, and what it does is a card: a Blueprint whose
+A curse is an `NG_CurseAsset`. What it does is in its card, a Blueprint whose
 parent is `NG_CorruptionCard`.
 
 1. In `Content/Mods/<YourMod>/`, make a Blueprint with the parent
@@ -933,9 +933,8 @@ For example, the game's interactable is `BP_Interactable_Base` in
 `/Game/Blueprints/Chests/`. Its stand-in is an Actor Blueprint there with the
 interface `NG_Interactable_Actor`, a bool variable `CanBeInteractedWith`, a box
 component `InteractableCollider`, and a BeginPlay event. A Blueprint in
-`Content/Mods/<YourMod>/` with that stand-in as its parent is then a real
-interactable in the game. It can override `GetInteractionInfo` to set its own
-prompt.
+`Content/Mods/<YourMod>/` with that stand-in as its parent is an interactable in
+the game. It can override `GetInteractionInfo` to set its own prompt.
 
 If a stand-in's layout doesn't match the game's, your Blueprint's values load
 into the wrong properties, so check it against the types file before you pack.
@@ -986,7 +985,7 @@ sg.interactable.spawn({
 
 To use a Blueprint of your own, pass `class` in place of `mesh`, `animation`,
 `text` and `description`. The Blueprint must have the game's interactable as its
-parent; see "A Blueprint based on one of the game's Blueprints" above. Its looks
+parent. See "A Blueprint based on one of the game's Blueprints" above. Its looks
 and its prompt then come from the Blueprint:
 
 ```lua
@@ -1046,7 +1045,7 @@ path: `"/Script/Engine.Actor:K2_DestroyActor"`.
 
 If your function returns a value, it replaces the hooked function's result. When
 a hook changes results like this, pass `mutates = true`. SGMod then makes sure
-only one mod changes a given function: a second mod that tries gets an inactive
+only one mod changes a given function. A second mod that tries gets an inactive
 hook, and the log names the mod that already holds it. Check the handle to find
 out:
 
@@ -1066,7 +1065,8 @@ end
   the function's return value as the second argument, right after the object.
 - A hook on a function the game hasn't loaded yet starts working as soon as the
   game loads it.
-- Blueprint hooks only see calls made from Blueprint code, not calls from C++.
+- Blueprint hooks only see calls made from Blueprint code. Calls from C++ don't
+  reach them.
 - Hooking a function that takes a player's network id (`FUniqueNetIdRepl`), such
   as `BP_PlayerController_C:Server_OnSeedSelected`, crashed the game. Use an
   event or another function instead. Taking a seed fires `item_equipped`.
@@ -1122,7 +1122,7 @@ error at the call.
 
 ## Using UE4SS directly
 
-You can use UE4SS's own functions alongside SGMod; see the
+You can use UE4SS's own functions alongside SGMod. See the
 [UE4SS Lua documentation](https://docs.ue4ss.com/lua-api.html). The game's
 objects that SGMod hands you, such as `item.object` or `event.chest`, work with
 UE4SS like any other.

@@ -10,7 +10,7 @@ use walkdir::WalkDir;
 use crate::project::Project;
 use crate::unreal::{PROJECT_FILE, mod_content_dir};
 
-/// The engine version the game was built with; cooked assets must match it.
+/// The engine version the game was built with.
 const GAME_ENGINE: (u32, u32) = (5, 8);
 /// The project name in cooked paths, from the project file.
 const COOKED_PROJECT: &str = "NinjaGarden";
@@ -108,7 +108,7 @@ fn default_locations() -> Vec<PathBuf> {
     locations
 }
 
-/// The package path of each map under the mod's asset folder; the cook only takes maps it is told about.
+/// The package path of each map under the mod's asset folder, for the cook's -Map argument.
 fn map_packages(assets: &Path, name: &str) -> Result<Vec<String>> {
     let mut maps = Vec::new();
     for entry in walkdir::WalkDir::new(assets).sort_by_file_name() {
