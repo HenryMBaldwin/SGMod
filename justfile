@@ -35,6 +35,7 @@ test-gen:
     python3 tests/test_gen_bones.py
     python3 tests/test_gen_types.py
     python3 tests/test_gen_standins.py
+    python3 tests/test_edit_bytecode.py
     python3 tests/test_package.py
     python3 tools/gen_paths.py --check
     python3 tools/gen_deities.py --check
@@ -70,6 +71,10 @@ standins *args:
 # Print the code of one of the game's Blueprints, such as: just blueprint BP_Prayer_Statue Init
 blueprint *args:
     tools/blueprints/read.sh {{ args }}
+
+# Build a container with an edited copy of a game Blueprint: just blueprint-edit ASSET EDITS.py OUT.utoc
+blueprint-edit *args:
+    tools/blueprints/write.sh {{ args }}
 
 # Run a research probe mod unattended and print where its capture was copied
 probe mod *args:
