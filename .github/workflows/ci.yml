@@ -37,6 +37,7 @@ jobs:
           python3 tests/test_gen_paths.py
           python3 tests/test_gen_deities.py
           python3 tests/test_gen_types.py
+          python3 tests/test_gen_standins.py
           python3 -c 'from tools.gen_paths import check; raise SystemExit(check())'
       - name: Check Lua formatting
         run: stylua --check shared core tests mods compat

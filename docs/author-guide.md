@@ -17,6 +17,7 @@ assumes you can read and write a little Lua.
 - [Unlocks and drops](#unlocks-and-drops)
 - [Data for other mods](#data-for-other-mods)
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
+- [Items, effects and Blueprints of your own](#items-effects-and-blueprints-of-your-own)
 - [Characters and objects to interact with](#characters-and-objects-to-interact-with)
 - [Hooks](#hooks)
 - [Other tools](#other-tools)
@@ -563,8 +564,9 @@ New items have some limits:
   code, or a mod copied in by hand, SGMod writes the file itself and logs a
   warning; until the next launch, the game keeps offering the item after the
   player has it.
-- An item can only borrow an effect that already exists in the game. New
-  effects, models and abilities need Unreal Editor, and SGMod can't add them.
+- An item described this way can only borrow an effect that already exists in
+  the game. For an effect of your own, build the item in Unreal Editor; see
+  "Items, effects and Blueprints of your own" below.
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
 
@@ -801,6 +803,96 @@ sg.attach(enemy, "/Game/Mods/MyHat/SM_Hat.SM_Hat", { bone = "head" })
 It takes the same options as `sg.player.attach` (except `player`), attaches to
 the actor's mesh, and is gone when the actor is.
 
+## Items, effects and Blueprints of your own
+
+Your Unreal project knows the game's C++ classes. `sgmod unreal` writes
+stand-ins for them into `unreal/Source/`, with the same names and properties as
+the real ones. You can make an asset of a game class, or a Blueprint with a game
+class as its parent, and in the game it works as the real class. The stand-ins
+never go into your pak.
+
+### An item with its own effect
+
+An item is an `NG_ItemAsset`, and what it does is a gameplay effect:
+
+1. In `Content/Mods/<YourMod>/`, make a Blueprint whose parent is
+   `NG_Item_GameplayEffect`, such as `GE_Ember`. Give it modifiers. For example,
+   add 3 to the `Swiftness` attribute of `NG_PlayerAttributeSet`, which the game
+   shows as Dexterity.
+2. Make a data asset of the class `NG_ItemAsset`, such as `Item_Ember`. Set its
+   name, description, rarity, price and deity, and set its `GameplayEffect` to
+   your Blueprint.
+3. Run `sgmod pak`.
+4. List the item in `content.json` with its kind and its path:
+
+```json
+{
+  "items": [
+    {
+      "id": "Ember",
+      "kind": "seed",
+      "asset": "/Game/Mods/MyMod/Item_Ember.Item_Ember"
+    }
+  ]
+}
+```
+
+SGMod adds it to the game like any other new item, and gives it the tag
+`Item.<Family>.<YourMod>_<id>`. You don't need to set the item's tag in the
+editor. An item with an `asset` takes its name, price and the rest from the
+asset, so those fields aren't allowed beside it.
+
+In Lua, `sg.register.asset(path, { id = "Ember", kind = "seed" })` loads the
+item, and `sg.register.item` adds it.
+
+The game's own items show how they're built. `types/game/NinjaGarden.lua` lists
+the properties of `UNG_ItemAsset` and the other classes.
+
+### A Blueprint based on one of the game's Blueprints
+
+The game's Blueprints aren't in your project, so a Blueprint that uses one as
+its parent needs a stand-in for it. Make a Blueprint in your project with the
+same name, in the same folder, as the game's. Give it the same parent class,
+interfaces, components and variables. `types/game/<Blueprint>.lua` lists the
+components and variables as fields, and yours must come out in the same order:
+
+- Add the components starting from the last one the file lists. A new Actor
+  Blueprint already has `DefaultSceneRoot`.
+- Add the variables in the order the file lists them.
+- If the file has an `UberGraphFrame` field, put an event, such as BeginPlay, in
+  the stand-in's event graph.
+
+To see the order your stand-in has, run this in the editor's Python console. It
+prints the properties, then the functions:
+
+```python
+blueprint = unreal.load_asset("/Game/Blueprints/Chests/BP_Interactable_Base")
+print(unreal.SGModKitLibrary.describe_class(blueprint.generated_class()))
+```
+
+For example, the game's interactable is `BP_Interactable_Base` in
+`/Game/Blueprints/Chests/`. Its stand-in is an Actor Blueprint there with the
+interface `NG_Interactable_Actor`, a bool variable `CanBeInteractedWith`, a box
+component `InteractableCollider`, and a BeginPlay event. A Blueprint in
+`Content/Mods/<YourMod>/` with that stand-in as its parent is then a real
+interactable in the game. It can override `GetInteractionInfo` to set its own
+prompt.
+
+If a stand-in's layout doesn't match the game's, your Blueprint's values load
+into the wrong properties, so check it against the types file before you pack.
+
+### Keeping the stand-ins current
+
+A new SGMod release can carry stand-ins for a newer game version. `sgmod pak`
+tells you when your project's are out of date. Run:
+
+```sh
+sgmod unreal --update
+```
+
+This replaces `unreal/Source/` and the kit's plugin, and leaves your assets
+alone.
+
 ## Characters and objects to interact with
 
 `sg.interactable.spawn` puts something on a map that the player can walk up to
@@ -832,6 +924,25 @@ sg.interactable.spawn({
 | `text`        | The prompt next to the interact key.                  |
 | `description` | A second line under the prompt.                       |
 | `on_interact` | Runs with the pawn of the player who used it.         |
+
+To use a Blueprint of your own, pass `class` in place of `mesh`, `animation`,
+`text` and `description`. The Blueprint must have the game's interactable as its
+parent; see "A Blueprint based on one of the game's Blueprints" above. Its looks
+and its prompt then come from the Blueprint:
+
+```lua
+sg.interactable.spawn({
+    map = "L_Hub",
+    location = { X = 1200, Y = -340, Z = 20 },
+    class = "/Game/Mods/MyMod/BP_Tailor.BP_Tailor_C",
+    on_interact = function(pawn)
+        mod.log:info("%s wants a new hat", tostring(pawn:GetFullName()))
+    end,
+})
+```
+
+`on_interact` is optional with a `class`. It doesn't run if your Blueprint
+replaces `PostInteract`.
 
 It is placed again each time the map loads. `remove()` on the returned handle
 takes it away, and so does unloading your mod. To find a location, stand where

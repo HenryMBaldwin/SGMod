@@ -116,6 +116,51 @@ return {
     },
 
     {
+        "asset loads an item asset as a new item that register adds under the mod's tag",
+        function(stub)
+            local _, entries = asset_manager(stub)
+            tag_library(stub, {})
+            local sg = require("sgmod")
+            local path = "/Game/Mods/SomeMod/Item_Ember.Item_Ember"
+            stub.loadable[path] =
+                with_container(seed(stub), { "Item.Seed.TemporaryHeals", "Gameplay.Prayer.Tree" }, {}).object
+            local item, err = sg.register.asset(path, { id = "Ember", kind = "relic" })
+            assert(item, err)
+            assert(item.object == stub.loadable[path] and item.id == "Ember" and item.kind == "relic")
+            assert(item.name == "Temporary Relief" and rawget(item, "source") == nil)
+            local ok, register_err = sg.register.item(item)
+            assert(ok, register_err)
+            assert(item.tag:match("^Item%.Utility%..+_Ember$"), item.tag)
+            assert(entries[item.tag] == item.object)
+            assert(container_names(item.object) == item.tag .. ",Gameplay.Prayer.Tree")
+            stub.unload()
+            assert(entries[item.tag] == nil)
+        end,
+    },
+
+    {
+        "asset reports a missing asset, one that is not an item, and bad options",
+        function(stub)
+            local sg = require("sgmod")
+            local item, err =
+                sg.register.asset("/Game/Mods/SomeMod/Item_Gone.Item_Gone", { id = "Gone", kind = "seed" })
+            assert(item == nil and err == "no item asset at /Game/Mods/SomeMod/Item_Gone.Item_Gone", err)
+            local texture = "/Game/Mods/SomeMod/T_Icon.T_Icon"
+            stub.loadable[texture] = stub.object("T_Icon", "Texture2D")
+            local _, texture_err = sg.register.asset(texture, { id = "Icon", kind = "seed" })
+            assert(texture_err == texture .. " is a Texture2D, not an item asset", texture_err)
+            for _, case in ipairs({
+                { 4, { id = "A", kind = "seed" }, "path must be a string" },
+                { texture, { id = "bad id", kind = "seed" }, "options.id must be" },
+                { texture, { id = "A", kind = "spell" }, "options.kind must be an item kind" },
+            }) do
+                local ok, call_err = pcall(sg.register.asset, case[1], case[2])
+                assert(not ok and tostring(call_err):match(case[3]), tostring(call_err))
+            end
+        end,
+    },
+
+    {
         "a registered tag writes no tag file and a tag taken by another item is refused",
         function(stub)
             allow_construction(stub)

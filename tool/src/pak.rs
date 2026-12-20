@@ -129,6 +129,12 @@ pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -
             project.root.display()
         );
     }
+    if !crate::unreal::is_current(project) {
+        bail!(
+            "{} was made by another version of sgmod; bring it up to date with sgmod unreal --update",
+            unreal.display()
+        );
+    }
     let name = project.name();
     let assets = mod_content_dir(&unreal, name);
     let logs = unreal.join("Saved/sgmod");

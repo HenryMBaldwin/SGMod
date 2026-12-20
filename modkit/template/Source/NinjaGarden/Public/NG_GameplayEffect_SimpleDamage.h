@@ -1,0 +1,13 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameplayEffect.h"
+#include "NG_GameplayEffect_SimpleDamage.generated.h"
+
+UCLASS(Blueprintable)
+class NINJAGARDEN_API UNG_GameplayEffect_SimpleDamage : public UGameplayEffect {
+    GENERATED_BODY()
+public:
+    UNG_GameplayEffect_SimpleDamage();
+
+};
+

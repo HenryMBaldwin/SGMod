@@ -34,6 +34,7 @@ test-gen:
     python3 tests/test_gen_deities.py
     python3 tests/test_gen_bones.py
     python3 tests/test_gen_types.py
+    python3 tests/test_gen_standins.py
     python3 tests/test_package.py
     python3 tools/gen_paths.py --check
     python3 tools/gen_deities.py --check
@@ -61,6 +62,10 @@ game-update *args:
 # Generate the game's LuaLS types into types/game (launches the game unattended)
 types *args:
     tools/gen_game_types.sh {{ args }}
+
+# Rebuild the ModKit's stand-ins for the game's C++ classes (launches the game unattended; needs Unreal Engine 5.8)
+standins *args:
+    tools/gen_standins.sh {{ args }}
 
 # Run a research probe mod unattended and print where its capture was copied
 probe mod *args:

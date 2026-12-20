@@ -40,7 +40,11 @@ enum Command {
         game: Option<PathBuf>,
     },
     /// Create the mod's Unreal project in unreal/, for meshes, textures and other assets
-    Unreal,
+    Unreal {
+        /// Bring an existing Unreal project's kit files up to this version of sgmod
+        #[arg(long)]
+        update: bool,
+    },
     /// Cook the assets in the mod's Unreal project and pack them into paks/
     Pak {
         /// The Unreal Engine 5.8 folder that contains Engine (default: a standard install)
@@ -366,7 +370,12 @@ fn main() -> Result<()> {
             install::remove(&name, &game)?;
             println!("removed {name}");
         }
-        Command::Unreal => {
+        Command::Unreal { update: true } => {
+            let project = Project::find(&current)?;
+            unreal::update(&project)?;
+            println!("updated {}", project.unreal_dir().display());
+        }
+        Command::Unreal { update: false } => {
             let project = Project::find(&current)?;
             let content = unreal::create(&project)?;
             println!("created {}", project.unreal_dir().display());

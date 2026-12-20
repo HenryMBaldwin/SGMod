@@ -22,6 +22,8 @@ local EDIT_FIELDS = {
 local ITEM_FIELDS = {
     id = true,
     from = true,
+    asset = true,
+    kind = true,
     name = true,
     description = true,
     rarity = true,
@@ -56,6 +58,26 @@ local function check_entry(entry, label, problems)
     end
     if type(entry.id) ~= "string" or not entry.id:match("^[%w_]+$") then
         problem("id must be letters, digits and underscores")
+    end
+    if entry.asset ~= nil then
+        if entry.from ~= nil then
+            problem("give from or asset, not both")
+        end
+        if type(entry.asset) ~= "string" then
+            problem("asset must be a string")
+        end
+        if type(entry.kind) ~= "string" or not game_paths.item_families[entry.kind] then
+            problem('kind must be an item kind, such as "seed"')
+        end
+        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon" }) do
+            if entry[field] ~= nil then
+                problem("%s belongs in the asset when the item has one", field)
+            end
+        end
+        return
+    end
+    if entry.kind ~= nil then
+        problem("kind is for an item with an asset")
     end
     if not item_reference(entry.from) then
         problem('from must be "<kind>:<id>", such as "seed:HealStatBuff"')
@@ -236,7 +258,23 @@ local function find_item(reference)
     return item, string.format("no %s named %s", kind, id)
 end
 
+local function register_asset(owner, entry, path)
+    local item, asset_error =
+        require("sgmod.register.asset").make(owner, entry.asset, { id = entry.id, kind = entry.kind })
+    if not item then
+        return false, string.format("%s: %s: %s", path, entry.id, asset_error)
+    end
+    local ok, register_error = require("sgmod.register.items").item(item)
+    if not ok then
+        return false, string.format("%s: %s: %s", path, entry.id, register_error)
+    end
+    return true
+end
+
 local function register_entry(owner, entry, path)
+    if entry.asset then
+        return register_asset(owner, entry, path)
+    end
     local source, missing = find_item(entry.from)
     if not source then
         return false, string.format("%s: %s: %s in this game version", path, entry.id, missing)

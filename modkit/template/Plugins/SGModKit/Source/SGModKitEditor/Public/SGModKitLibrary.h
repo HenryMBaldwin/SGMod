@@ -55,4 +55,8 @@ public:
 	/** Builds a physics asset with a capsule on every bone and limited constraints between them, and assigns it to the mesh. */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static UPhysicsAsset* CreatePhysicsAsset(USkeletalMesh* Mesh, const FString& AssetPath, const FSGModKitPhysicsSettings& Settings);
+
+	/** A class's own properties in the order the game stores them, then its functions, for checking a stand-in against the game's types. */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static FString DescribeClass(UClass* Class);
 };

@@ -160,6 +160,59 @@ return {
     },
 
     {
+        "an interactable with a class spawns the mod's Blueprint and leaves its prompt alone",
+        function(stub)
+            setup(stub)
+            local base = stub.objects[paths.classes.interactable]
+            local class_path = "/Game/Mods/Npc/BP_Npc.BP_Npc_C"
+            local npc_class = stub.object("BP_Npc_C", "BlueprintGeneratedClass")
+            function npc_class:IsChildOf(other)
+                return other == base
+            end
+            stub.loadable[class_path] = npc_class
+            local interacted = 0
+            local sg = require("sgmod")
+            local interactable = sg.interactable.spawn({
+                map = "L_Hub",
+                location = { X = 1, Y = 2, Z = 3 },
+                class = class_path,
+                on_interact = function()
+                    interacted = interacted + 1
+                end,
+            })
+            local spawned, pawn = load_map(stub, "L_Hub")
+            local actor = spawned[1]
+            assert(#spawned == 1 and actor.class == npc_class and #actor.components == 0)
+            assert(stub.active_hooks(paths.functions.interaction_info) == 0)
+            stub.call_hook(paths.functions.post_interact, nil, stub.param(actor), stub.param(pawn))
+            assert(interacted == 1)
+
+            sg.interactable.spawn(options(function() end))
+            assert(interaction_info(stub, actor) == "Interact")
+            interactable:remove()
+
+            local stranger = "/Game/Mods/Npc/BP_Prop.BP_Prop_C"
+            local prop_class = stub.object("BP_Prop_C", "BlueprintGeneratedClass")
+            function prop_class:IsChildOf()
+                return false
+            end
+            stub.loadable[stranger] = prop_class
+            local misplaced =
+                sg.interactable.spawn({ map = "L_Hub", location = { X = 1, Y = 2, Z = 3 }, class = stranger })
+            sg.interactable.spawn({
+                map = "L_Hub",
+                location = { X = 1, Y = 2, Z = 3 },
+                class = "/Game/Mods/Npc/BP_Gone.BP_Gone_C",
+            })
+            load_map(stub, "L_Hub")
+            assert(misplaced.actor == nil)
+            local log = table.concat(stub.printed, "\n")
+            assert(log:find("BP_Prop.BP_Prop_C does not derive from the game's interactable", 1, true), log)
+            assert(log:find("class not found: /Game/Mods/Npc/BP_Gone.BP_Gone_C", 1, true), log)
+        end,
+    },
+
+    {
         "sg.interactable.spawn checks its options",
         function(stub)
             setup(stub)
@@ -171,6 +224,10 @@ return {
             bad = options(nil)
             ok, err = pcall(sg.interactable.spawn, bad)
             assert(not ok and err:find("on_interact", 1, true), err)
+            bad = options(function() end)
+            bad.class = "/Game/Mods/Npc/BP_Npc.BP_Npc_C"
+            ok, err = pcall(sg.interactable.spawn, bad)
+            assert(not ok and err:find("options.mesh belongs in the Blueprint when class is given", 1, true), err)
         end,
     },
 }

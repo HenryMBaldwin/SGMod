@@ -26,6 +26,7 @@ Sgmod.content = {
 }
 Sgmod.register = {
     clone = require("sgmod.register.clone").item,
+    asset = require("sgmod.register.asset").item,
     item = require("sgmod.register.items").item,
     unlock = require("sgmod.unlocks").declare,
     drop = require("sgmod.register.drops").drop,

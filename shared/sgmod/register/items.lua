@@ -32,22 +32,22 @@ local function unregister(manager, entry)
     items.remove(entry)
 end
 
---- Adds an item made with sg.register.clone to the game's item pool under its own gameplay tag.
+--- Adds an item made with sg.register.clone or sg.register.asset to the game's item pool under its own gameplay tag.
 --- The game then offers it like its own items: rolled by rarity, filtered by deity and by what the player owns.
 --- Its tag is Item.<Family>.<Mod>_<id>, and its id becomes <Mod>_<id>. A new tag works fully from the game's
 --- next start: SGMod lists it in NinjaGarden/Config/Tags, and until then owning the item does not stop the game
 --- offering it. The item leaves the pool when the mod unloads.
----@param item SG.ClonedItem
+---@param item SG.ClonedItem|SG.AssetItem
 ---@return boolean ok
 ---@return string? err
 function Register.item(item)
-    if type(item) ~= "table" or item.object == nil or item.source == nil then
-        error("sg.register.item: item must come from sg.register.clone", 2)
+    if type(item) ~= "table" or item.object == nil or item.local_id == nil then
+        error("sg.register.item: item must come from sg.register.clone or sg.register.asset", 2)
     end
-    local family = game_paths.item_families[item.kind]
-        or (item.source.tag and item.source.tag:match("^Item%.([^.]+)%."))
+    local source_tag = item.source and item.source.tag
+    local family = game_paths.item_families[item.kind] or (source_tag and source_tag:match("^Item%.([^.]+)%."))
     if not family then
-        return false, "the source item has no Item.<Family>.<Name> tag: " .. tostring(item.source.tag)
+        return false, "the source item has no Item.<Family>.<Name> tag: " .. tostring(source_tag)
     end
     local mod_name = item.owner or require("sgmod.mod").find_name() or "unknown"
     local id = tags.owner(mod_name) .. "_" .. item.local_id
@@ -64,7 +64,7 @@ function Register.item(item)
         return false, "another item already uses the tag " .. tag
     end
     local ok, err = pcall(function()
-        retag(item.object, item.tag ~= tag and item.tag or item.source.tag, tag)
+        retag(item.object, item.tag ~= tag and item.tag or source_tag, tag)
         manager.ItemMap:Add(tag_struct(tag), item.object)
     end)
     if not ok then

@@ -24,7 +24,8 @@ struct Content {
 #[derive(Deserialize)]
 struct ContentItem {
     id: String,
-    from: String,
+    from: Option<String>,
+    kind: Option<String>,
 }
 
 /// The result of declaring a mod's tags.
@@ -62,12 +63,21 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
 
     let mut lines = Vec::new();
     for item in &content.items {
-        let Some((kind, _)) = item.from.split_once(':') else {
-            bail!(
-                "{}: {}: from must be \"<kind>:<id>\"",
+        let kind = match (&item.kind, &item.from) {
+            (Some(kind), _) => kind.as_str(),
+            (None, Some(from)) => match from.split_once(':') {
+                Some((kind, _)) => kind,
+                None => bail!(
+                    "{}: {}: from must be \"<kind>:<id>\"",
+                    content_path.display(),
+                    item.id
+                ),
+            },
+            (None, None) => bail!(
+                "{}: {}: needs from, or asset and kind",
                 content_path.display(),
                 item.id
-            );
+            ),
         };
         let Some(family) = families.get(kind) else {
             bail!(
@@ -178,6 +188,26 @@ mod tests {
             "[/Script/GameplayTags.GameplayTagsList]\n\
              GameplayTagList=(Tag=\"Item.Seed.MyMod_Quickening\",DevComment=\"SGMod MyMod\")\n\
              GameplayTagList=(Tag=\"Item.Tree.MyMod_Blade\",DevComment=\"SGMod MyMod\")\n"
+        );
+    }
+
+    #[test]
+    fn an_item_with_an_asset_takes_its_family_from_its_kind() {
+        let (_folder, project, game) = setup(Some(
+            r#"{ "items": [ { "id": "Ember", "kind": "weapon", "asset": "/Game/Mods/MyMod/Item_Ember.Item_Ember" } ] }"#,
+        ));
+        let declared = declare(&project, &game).unwrap().unwrap();
+        let written = std::fs::read_to_string(&declared.file).unwrap();
+        assert!(
+            written.contains("Tag=\"Item.Tree.MyMod_Ember\""),
+            "{written}"
+        );
+
+        let (_folder, project, game) = setup(Some(r#"{ "items": [ { "id": "Bare" } ] }"#));
+        let error = declare(&project, &game).unwrap_err().to_string();
+        assert!(
+            error.contains("Bare: needs from, or asset and kind"),
+            "{error}"
         );
     }
 

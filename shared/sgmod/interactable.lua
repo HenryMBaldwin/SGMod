@@ -28,11 +28,12 @@ local DESCRIPTION_PARAMETER = 5
 ---@field map string The map to place it on, such as "L_Hub".
 ---@field location SG.Vector Where its feet go, in cm.
 ---@field yaw number? Which way it faces, in degrees. Default 0.
----@field mesh string? A static or skeletal mesh's path.
----@field animation string? An animation's path, looped on a skeletal mesh.
----@field text string The prompt the game shows next to the interact key.
----@field description string? A second line under the prompt.
----@field on_interact fun(pawn: any) Runs when a player interacts, with that player's pawn.
+---@field class string? A Blueprint class from the mod's pak that derives from the game's interactable.
+---@field mesh string? A static or skeletal mesh's path. Not with class.
+---@field animation string? An animation's path, looped on a skeletal mesh. Not with class.
+---@field text string? The prompt the game shows next to the interact key. Required without class.
+---@field description string? A second line under the prompt. Not with class.
+---@field on_interact fun(pawn: any)? Runs when a player interacts, with that player's pawn. Required without class.
 
 ---@class SG.Interactable
 ---@field active boolean False once removed.
@@ -43,7 +44,8 @@ local InteractableHandle = {}
 InteractableHandle.__index = InteractableHandle
 
 local live = {}
-local hooks_started = false
+local prompt_hook_started = false
+local interact_hook_started = false
 local unload_registered = false
 
 local function for_actor(actor)
@@ -55,17 +57,17 @@ local function for_actor(actor)
     end
 end
 
-local function start_hooks()
-    if hooks_started then
+-- Writes each plain interactable's text over the prompt of the game's own interactable class.
+local function start_prompt_hook()
+    if prompt_hook_started then
         return
     end
-    hooks_started = true
-    local hooks = require("sgmod.hooks")
-    hooks.blueprint(game_paths.functions.interaction_info, {
+    prompt_hook_started = true
+    require("sgmod.hooks").blueprint(game_paths.functions.interaction_info, {
         mutates = true,
         after = function(actor, ...)
             local interactable = for_actor(actor)
-            if not interactable then
+            if not interactable or interactable.options.class then
                 return
             end
             local parameters = { ... }
@@ -75,15 +77,22 @@ local function start_hooks()
             end
         end,
     })
-    hooks.blueprint(game_paths.functions.post_interact, {
+end
+
+local function start_interact_hook()
+    if interact_hook_started then
+        return
+    end
+    interact_hook_started = true
+    require("sgmod.hooks").blueprint(game_paths.functions.post_interact, {
         after = function(actor, pawn)
             local interactable = for_actor(actor)
-            if not interactable then
+            if not interactable or not interactable.options.on_interact then
                 return
             end
             local ok, err = pcall(interactable.options.on_interact, util.unwrap(pawn))
             if not ok then
-                log.core:error("on_interact for %q failed: %s", interactable.options.text, tostring(err))
+                log.core:error("on_interact for %q failed: %s", interactable:label(), tostring(err))
             end
         end,
     })
@@ -111,10 +120,21 @@ local function add_mesh(actor, options)
     end
 end
 
+-- What the log calls it.
+function InteractableHandle:label()
+    return self.options.text or self.options.class
+end
+
 function InteractableHandle:spawn(pawn)
     local options = self.options
     local ok, err = pcall(function()
-        local class = assets.load(game_paths.classes.interactable)
+        local class = assets.load(options.class or game_paths.classes.interactable)
+        if not util.valid(class) then
+            error("class not found: " .. tostring(options.class))
+        end
+        if options.class and not class:IsChildOf(assets.load(game_paths.classes.interactable)) then
+            error(options.class .. " does not derive from the game's interactable")
+        end
         local rotation = { Pitch = 0, Yaw = options.yaw or 0, Roll = 0 }
         local actor = pawn:GetWorld():SpawnActor(class, options.location, rotation)
         if not util.valid(actor) then
@@ -126,7 +146,7 @@ function InteractableHandle:spawn(pawn)
         end
     end)
     if not ok then
-        log.core:error("could not place %q on %s: %s", options.text, options.map, tostring(err))
+        log.core:error("could not place %q on %s: %s", self:label(), options.map, tostring(err))
         self:despawn()
     end
 end
@@ -153,7 +173,8 @@ function InteractableHandle:remove()
 end
 
 --- Places an interactable on a map each time that map loads, and calls on_interact when a player uses it.
---- The game shows its usual prompt and handles the key, the range and facing.
+--- The game shows its usual prompt and handles the key, the range and facing. With class, the mod's Blueprint
+--- supplies the prompt and looks; on_interact runs unless that Blueprint replaces PostInteract.
 ---@param options SG.InteractableOptions
 ---@return SG.Interactable
 function Interactable.spawn(options)
@@ -164,9 +185,17 @@ function Interactable.spawn(options)
     arguments.check(api, "options.yaw", options.yaw, "number", true)
     arguments.check(api, "options.mesh", options.mesh, "string", true)
     arguments.check(api, "options.animation", options.animation, "string", true)
-    arguments.check(api, "options.text", options.text, "string")
+    arguments.check(api, "options.class", options.class, "string", true)
+    arguments.check(api, "options.text", options.text, "string", options.class ~= nil)
     arguments.check(api, "options.description", options.description, "string", true)
-    arguments.check(api, "options.on_interact", options.on_interact, "function")
+    arguments.check(api, "options.on_interact", options.on_interact, "function", options.class ~= nil)
+    if options.class then
+        for _, field in ipairs({ "mesh", "animation", "text", "description" }) do
+            if options[field] ~= nil then
+                error(string.format("%s: options.%s belongs in the Blueprint when class is given", api, field), 2)
+            end
+        end
+    end
     for _, axis in ipairs({ "X", "Y", "Z" }) do
         if type(options.location[axis]) ~= "number" then
             error(api .. ": options.location needs numbers X, Y and Z", 2)
@@ -183,7 +212,10 @@ function Interactable.spawn(options)
         end)
     end
     live[interactable] = true
-    start_hooks()
+    if not options.class then
+        start_prompt_hook()
+    end
+    start_interact_hook()
     interactable.event_handle = require("sgmod.events").on("map_loaded", function(event)
         interactable.actor = nil
         if event.map == options.map then

@@ -77,27 +77,29 @@ local function press_interact(done)
     hold()
 end
 
--- Spawns the mod's Blueprint subclass of the game's interactable in front of the player and interacts with it.
+-- Places the mod's Blueprint subclass of the game's interactable in front of the player and interacts with it.
 local function test_blueprint()
     local interactions = 0
-    sg.hooks.blueprint(sg.game.paths.functions.post_interact, {
-        after = function(context)
-            interactions = interactions + 1
-            mod.log:info("PostInteract on %s", tostring(util.name(context:get():GetClass())))
-        end,
-    })
     ---@type any
-    local npc = attempt("spawn blueprint", function()
+    local npc = attempt("place blueprint", function()
         ---@type any
         local pawn = sg.player.controller().Pawn
         local location = pawn:K2_GetActorLocation()
         local forward = pawn:GetActorForwardVector()
-        local class = sg.assets.load(NPC_CLASS)
-        return pawn:GetWorld():SpawnActor(class, {
-            X = location.X + forward.X * SPAWN_DISTANCE_CM,
-            Y = location.Y + forward.Y * SPAWN_DISTANCE_CM,
-            Z = location.Z,
-        }, { Pitch = 0, Yaw = 0, Roll = 0 })
+        local placed = sg.interactable.spawn({
+            map = sg.player.map() or "L_Hub",
+            location = {
+                X = location.X + forward.X * SPAWN_DISTANCE_CM,
+                Y = location.Y + forward.Y * SPAWN_DISTANCE_CM,
+                Z = location.Z,
+            },
+            class = NPC_CLASS,
+            on_interact = function(interacting_pawn)
+                interactions = interactions + 1
+                mod.log:info("on_interact with %s", tostring(util.name(interacting_pawn)))
+            end,
+        })
+        return placed.actor
     end)
     if not util.valid(npc) then
         return finish()
@@ -177,6 +179,22 @@ sg.events.on("map_loaded", function()
                 .. table.concat(parts, "; ")
                 .. "; duration policy "
                 .. tostring(defaults.DurationPolicy)
+        end)
+        attempt("registered from content.json", function()
+            local registered = sg.content.items.get("seed", "SGProbeStandIns_Fused")
+            if not registered then
+                return "not in the catalog"
+            end
+            ---@type any
+            local manager = sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
+            local pooled = util.unwrap(manager.ItemMap:Find({ TagName = FName(registered.tag) }))
+            return string.format(
+                "%s, tag %s, same object %s, in the item map %s",
+                registered.name,
+                registered.tag,
+                tostring(util.address(registered.object) == util.address(item)),
+                tostring(util.address(pooled) == util.address(item))
+            )
         end)
         attempt("attributes before", attributes)
         attempt("equip", function()

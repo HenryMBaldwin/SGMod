@@ -29,6 +29,31 @@ return {
     },
 
     {
+        "reads an item with an asset and lists what such an item cannot have",
+        function()
+            local content, err = read([[
+{ "items": [ { "id": "Ember", "kind": "seed", "asset": "/Game/Mods/SomeMod/Item_Ember.Item_Ember" } ] }]])
+            assert(content, err)
+            assert(content.items[1].asset == "/Game/Mods/SomeMod/Item_Ember.Item_Ember")
+            local _, problems = read([[
+{ "items": [
+  { "id": "Both", "kind": "seed", "asset": "/Game/A.A", "from": "seed:HealStatBuff", "price": 3 },
+  { "id": "NoKind", "asset": 4 },
+  { "id": "Stray", "from": "seed:HealStatBuff", "kind": "seed" }
+] }]])
+            for _, expected in ipairs({
+                "items[1] (Both): give from or asset, not both",
+                "items[1] (Both): price belongs in the asset when the item has one",
+                "items[2] (NoKind): asset must be a string",
+                'items[2] (NoKind): kind must be an item kind, such as "seed"',
+                "items[3] (Stray): kind is for an item with an asset",
+            }) do
+                assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
+            end
+        end,
+    },
+
+    {
         "lists every problem with the entry that has it",
         function()
             local content, err = read([[
@@ -175,6 +200,30 @@ return {
             local logged = false
             for _, line in ipairs(stub.printed) do
                 logged = logged or line:find("Lost: no seed named NoSuchSeed", 1, true) ~= nil
+            end
+            assert(logged)
+        end,
+    },
+
+    {
+        "register adds an item from an asset and logs an asset it cannot load",
+        function(stub)
+            local fixtures = require("game_fixtures")
+            local _, entries = fixtures.asset_manager(stub)
+            fixtures.tag_library(stub, { ["Item.Seed.SomeMod_Ember"] = true })
+            local path = "/Game/Mods/SomeMod/Item_Ember.Item_Ember"
+            stub.loadable[path] =
+                fixtures.with_container(fixtures.seed(stub), { "Item.Seed.TemporaryHeals" }, {}).object
+            local added = require("sgmod.register.from_file").register("SomeMod", "content.json", {
+                { id = "Ember", kind = "seed", asset = path },
+                { id = "Gone", kind = "seed", asset = "/Game/Mods/SomeMod/Item_Gone.Item_Gone" },
+            })
+            assert(added == 1, added)
+            assert(entries["Item.Seed.SomeMod_Ember"] == stub.loadable[path])
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged
+                    or line:find("Gone: no item asset at /Game/Mods/SomeMod/Item_Gone.Item_Gone", 1, true) ~= nil
             end
             assert(logged)
         end,

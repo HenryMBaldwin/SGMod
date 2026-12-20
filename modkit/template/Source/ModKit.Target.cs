@@ -7,6 +7,6 @@ public class ModKitTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("ModKit");
+		ExtraModuleNames.AddRange(new[] { "ModKit", "GameSettings", "NinjaGarden" });
 	}
 }

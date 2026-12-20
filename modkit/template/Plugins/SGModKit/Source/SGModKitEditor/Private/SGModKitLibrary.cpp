@@ -100,3 +100,22 @@ UPhysicsAsset* USGModKitLibrary::CreatePhysicsAsset(USkeletalMesh* Mesh, const F
 	FAssetRegistryModule::AssetCreated(Asset);
 	return Asset;
 }
+
+FString USGModKitLibrary::DescribeClass(UClass* Class)
+{
+	FString Text;
+	if (!Class)
+	{
+		return Text;
+	}
+	for (FProperty* Property = Class->PropertyLink; Property && Property->GetOwnerClass() == Class; Property = Property->PropertyLinkNext)
+	{
+		Text += Property->GetName() + TEXT(" ");
+	}
+	Text += TEXT("|");
+	for (TFieldIterator<UFunction> Function(Class, EFieldIteratorFlags::ExcludeSuper); Function; ++Function)
+	{
+		Text += TEXT(" ") + Function->GetName();
+	}
+	return Text;
+}
