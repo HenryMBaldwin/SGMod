@@ -8,7 +8,7 @@ local mod = sg.mod({ config = { quit_when_complete = true } })
 
 local capture_directory = mod.paths.root .. "/capture"
 local SETTLE_FRAMES = 120
-local UNLOCKS = { "Progression.Mod.SGHeadwear.Vali", "Progression.Mod.SGHeadwear.Batoush" }
+local UNLOCKS = { "Progression.Item.Mod.SGHeadwear.Vali", "Progression.Item.Mod.SGHeadwear.Batoush" }
 local HAT_MESHES = { "SK_Vali_Hat", "SM_Batoush_Hat" }
 local report = { steps = {}, status = "partial" }
 local loads = 0
