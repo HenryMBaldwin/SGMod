@@ -1,4 +1,4 @@
---- What a mod declares in its content.json: new items, edits to the game's items, unlocks and drops.
+--- What a mod declares in its content.json: new items, edits to the game's items and enemies, unlocks and drops.
 
 local game_paths = require("sgmod.game.paths")
 local json = require("sgmod.core.json")
@@ -147,6 +147,33 @@ local function check_list(document, field, check, problems)
     end
 end
 
+local function check_enemy(entry, label, problems)
+    local function problem(format, ...)
+        problems[#problems + 1] = label .. ": " .. string.format(format, ...)
+    end
+    if type(entry) ~= "table" then
+        problem("must be an object")
+        return
+    end
+    for key in pairs(entry) do
+        if key ~= "enemy" and key ~= "set" then
+            problem("unknown field %q", tostring(key))
+        end
+    end
+    if type(entry.enemy) ~= "string" or entry.enemy == "" then
+        problem('enemy must be an enemy class, such as "BP_Commoner"')
+    end
+    if type(entry.set) ~= "table" or next(entry.set) == nil then
+        problem('set must be an object of stats, such as { "MaxHealth": 40 }')
+        return
+    end
+    for stat, value in pairs(entry.set) do
+        if type(stat) ~= "string" or type(value) ~= "number" then
+            problem("set.%s must be a number", tostring(stat))
+        end
+    end
+end
+
 local function check_edit(entry, label, problems)
     local function problem(format, ...)
         problems[#problems + 1] = label .. ": " .. string.format(format, ...)
@@ -193,6 +220,7 @@ end
 ---@field unlocks string[]
 ---@field drops table[]
 ---@field edits table[]
+---@field enemies table[]
 
 --- Reads and checks a content file, returning what it declares or every problem found.
 --- Besides items, edits, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
@@ -214,7 +242,7 @@ function FromFile.read(path, sections)
     end
     local problems = {}
     for key in pairs(document) do
-        local known = key == "items" or key == "edits" or key == "unlocks" or key == "drops"
+        local known = key == "items" or key == "edits" or key == "unlocks" or key == "drops" or key == "enemies"
         if not known and not (sections and sections[key]) then
             problems[#problems + 1] = string.format(
                 "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
@@ -240,6 +268,7 @@ function FromFile.read(path, sections)
     check_list(document, "unlocks", check_unlock, problems)
     check_list(document, "drops", check_drop, problems)
     check_list(document, "edits", check_edit, problems)
+    check_list(document, "enemies", check_enemy, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
@@ -248,6 +277,7 @@ function FromFile.read(path, sections)
         unlocks = document.unlocks or {},
         drops = document.drops or {},
         edits = document.edits or {},
+        enemies = document.enemies or {},
     }
 end
 
@@ -351,6 +381,25 @@ function FromFile.edit(owner, path, edits)
         end
     end
     return applied
+end
+
+--- Applies checked enemy changes from FromFile.read as the named mod's, logging each that fails. Call it once
+--- the catalog is ready.
+---@param owner string
+---@param path string The file the changes came from, for messages.
+---@param enemies table[]
+---@return integer applied
+function FromFile.edit_enemies(owner, path, enemies)
+    local count = 0
+    for _, entry in ipairs(enemies) do
+        local edit, err = require("sgmod.enemies").add(owner, entry.enemy, entry.set)
+        if edit then
+            count = count + 1
+        else
+            log.core:error("%s: enemy %s: %s", path, entry.enemy, tostring(err))
+        end
+    end
+    return count
 end
 
 --- Declares the unlocks and adds the drops from FromFile.read for the named mod.

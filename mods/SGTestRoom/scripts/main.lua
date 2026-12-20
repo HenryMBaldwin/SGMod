@@ -256,17 +256,6 @@ local function redirect_first_stages()
 end
 
 local COMMONER = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
-local COMMONER_ROW = "Attaresh_Commoner"
-local EDITED_HEALTH = 777.0
-
--- Sets the Commoner's max health in the enemy table and returns what it was.
-local function edit_commoner(max_health)
-    ---@type any
-    local enemies = sg.assets.load("/Game/Data/EnemyData.EnemyData")
-    local before = enemies:FindRow(COMMONER_ROW).MaxHealth
-    enemies:FindRow(COMMONER_ROW).MaxHealth = max_health
-    return before
-end
 
 local function spawn_commoner(done)
     ---@type any
@@ -311,9 +300,6 @@ local function report_room()
                 local controller = sg.player.controller()
                 kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
             end)
-            attempt("restore the commoner's row", function()
-                edit_commoner(report.commoner_health)
-            end)
             sg.timer.after(3000, finish)
         end)
     end)
@@ -327,9 +313,9 @@ sg.events.on("map_loaded", function()
         if loads == 1 then
             attempt("hook rolls", hook_rolls)
             attempt("redirect the first stages", redirect_first_stages)
-            attempt("edit the commoner's row", function()
-                report.commoner_health = edit_commoner(EDITED_HEALTH)
-                return report.commoner_health .. " to " .. EDITED_HEALTH
+            attempt("commoner stats from content.json", function()
+                local stats = assert(sg.enemies.stats("BP_Commoner", { "MaxHealth", "MovementSpeed" }))
+                return string.format("max health %s, movement speed %s", stats.MaxHealth, stats.MovementSpeed)
             end)
             attempt("hook portal", hook_portal)
             start_run()

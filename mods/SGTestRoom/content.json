@@ -1,0 +1,3 @@
+{
+  "enemies": [{ "enemy": "BP_Commoner", "set": { "MaxHealth": 300 } }]
+}

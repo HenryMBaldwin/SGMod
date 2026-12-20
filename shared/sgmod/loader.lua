@@ -242,7 +242,13 @@ function Loader.run(listing)
         local content, err = from_file.read(path, sections)
         if content then
             from_file.register_unlocks_and_drops(mod.name, content)
-            batches[#batches + 1] = { mod = mod, path = path, entries = content.items, edits = content.edits }
+            batches[#batches + 1] = {
+                mod = mod,
+                path = path,
+                entries = content.items,
+                edits = content.edits,
+                enemies = content.enemies,
+            }
             loaded[#loaded + 1] = mod
         else
             log.core:error("%s", err)
@@ -260,6 +266,7 @@ function Loader.run(listing)
         for _, batch in ipairs(batches) do
             from_file.register(batch.mod.name, batch.path, batch.entries)
             from_file.edit(batch.mod.name, batch.path, batch.edits)
+            from_file.edit_enemies(batch.mod.name, batch.path, batch.enemies)
         end
     end)
     return loaded

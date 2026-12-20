@@ -14,6 +14,7 @@ assumes you can read and write a little Lua.
 - [Events](#events)
 - [Adding new items](#adding-new-items)
 - [Changing the game's items](#changing-the-games-items)
+- [Changing the game's enemies](#changing-the-games-enemies)
 - [Unlocks and drops](#unlocks-and-drops)
 - [Data for other mods](#data-for-other-mods)
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
@@ -602,6 +603,46 @@ end)
 When two mods change the same field of an item, the one that loads later wins,
 and SGMod logs both names. Changes are undone when the mod unloads, and an
 item's other fields stay as they were.
+
+## Changing the game's enemies
+
+A mod can change the stats the game gives each kind of enemy, such as its health
+or speed. List the changes under `enemies` in `content.json`:
+
+```json
+{
+  "enemies": [
+    { "enemy": "BP_Commoner", "set": { "MaxHealth": 40, "MovementSpeed": 500 } }
+  ]
+}
+```
+
+`enemy` is the enemy's class, the same name a drop uses. `set` holds the stats
+to change. Their names are the fields of `FEnemyData` in
+`types/game/NinjaGarden.lua`, such as `MaxHealth`, `MovementSpeed`, `MaxFatigue`
+and `BasePhysicalDamage`. Only stats that are numbers can be changed.
+
+Enemies that spawn after the change have the new stats. The game scales some of
+them when it spawns an enemy, so a Commoner with `MaxHealth` 300 can spawn
+with 270. The changes run on the host.
+
+In Lua, `sg.enemies.edit(enemy, fields)` makes the same change and returns a
+handle whose `remove()` undoes it, or nil and a reason.
+`sg.enemies.stats(enemy, names)` reads stats:
+
+```lua
+sg.events.on("catalog_ready", function()
+    local edit, err = sg.enemies.edit("BP_Commoner", { MaxHealth = 40 })
+    if not edit then
+        return mod.log:error("could not change the Commoner: %s", err)
+    end
+    local stats = sg.enemies.stats("BP_Commoner", { "MaxHealth" })
+    mod.log:info("Commoners now have %d health", stats.MaxHealth)
+end)
+```
+
+When two mods change the same stat of an enemy, the one that loads later wins,
+and SGMod logs both names. Changes are undone when the mod unloads.
 
 ## Unlocks and drops
 
