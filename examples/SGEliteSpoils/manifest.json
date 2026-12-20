@@ -1,0 +1,7 @@
+{
+  "name": "SGEliteSpoils",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/HenryMBaldwin/sgmod",
+  "description": "Gives elite enemies a chance to drop a relic, and the Berserker boss a chance to drop a legendary seed.",
+  "dependencies": []
+}

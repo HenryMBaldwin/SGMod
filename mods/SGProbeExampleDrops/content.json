@@ -1,0 +1,14 @@
+{
+  "drops": [
+    {
+      "enemy_tag": "Character.Type.Elite",
+      "chance": 1,
+      "item": "relic:Windform"
+    },
+    {
+      "enemy": "BP_BerserkerBoss",
+      "chance": 1,
+      "item": "seed:Wildfire"
+    }
+  ]
+}

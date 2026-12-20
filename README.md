@@ -33,13 +33,15 @@ everything SGMod offers.
 
 ## Example mods
 
-The `examples` folder holds two small mods to read alongside the guide or copy
-as a starting point. You don't need them to play.
+The `examples` folder holds small mods to read alongside the guide or copy as a
+starting point. You don't need them to play.
 
 - `examples/SGBuildOverlay` shows the items you have equipped in a panel on the
   HUD. Press F7 to hide or show it.
 - `examples/SGNewSeed` adds a new seed, Quickening, which seed chests offer like
   any other seed. It has no Lua, only a `content.json`.
+- `examples/SGEliteSpoils` gives elite enemies and the Berserker boss a chance
+  to drop an item when they die. It also has only a `content.json`.
 
 Each example is a mod project like the ones the guide shows you how to create.
 To try one, open its folder and run `sgmod dev`.
