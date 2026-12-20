@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeDeity",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Records what the game's settings hold for each deity and tries to pin a statue to a new one. Run with SGTestRoom.",
+  "dependencies": []
+}
