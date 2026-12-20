@@ -21,6 +21,7 @@ Events.MAP_WAIT_FRAMES = 600
 ---| "map_loaded" A new map has loaded and the player is in it.
 ---| "level_shown" A new stage of a run has loaded and the player is placed.
 ---| "item_equipped" A player gets an item.
+---| "progression_tag_added" A player gains a progression tag, such as an unlock; host only.
 ---| "loot_list_generated" A seed chest decides what to offer; host only.
 ---| "statue_group_constructed" A pair of prayer statues is created.
 ---| "statue_setup" One prayer statue is given its deity.
@@ -43,6 +44,12 @@ Events.MAP_WAIT_FRAMES = 600
 ---@field object any The game's item asset.
 ---@field level integer
 ---@field is_local boolean Whether the item went to this machine's player.
+---@field player_state any The receiving player's state.
+
+---@class SG.ProgressionTagAddedEvent
+---@field tag string Such as "Progression.Item.Wildfire" or a mod's "Progression.Mod.<Mod>.<id>".
+---@field count integer How many the game adds; repeatable tags count up.
+---@field is_local boolean Whether the tag went to this machine's player.
 ---@field player_state any The receiving player's state.
 
 ---@class SG.LootListGeneratedEvent
@@ -157,6 +164,30 @@ local DEFINITIONS = {
                         level = util.unwrap(level_param),
                         is_local = same_object(player_state, require("sgmod.player").state()),
                     })
+                end,
+            })
+            return hook.reason
+        end,
+    },
+
+    progression_tag_added = {
+        start = function(fire)
+            local hook = require("sgmod.hooks").native(game_paths.functions.add_progression_tags, {
+                before = function(context, infos_param)
+                    local player_state = context:get()
+                    local is_local = same_object(player_state, require("sgmod.player").state())
+                    for _, entry in ipairs(util.list(util.unwrap(infos_param))) do
+                        local info = util.unwrap(entry)
+                        local tag = tag_text(info.Tag)
+                        if tag then
+                            fire({
+                                tag = tag,
+                                count = info.Count,
+                                is_local = is_local,
+                                player_state = player_state,
+                            })
+                        end
+                    end
                 end,
             })
             return hook.reason
@@ -308,6 +339,7 @@ end
 ---@overload fun(name: "map_loaded", fn: fun(event: SG.MapLoadedEvent)): SG.EventHandle
 ---@overload fun(name: "level_shown", fn: fun(event: SG.LevelShownEvent)): SG.EventHandle
 ---@overload fun(name: "item_equipped", fn: fun(event: SG.ItemEquippedEvent)): SG.EventHandle
+---@overload fun(name: "progression_tag_added", fn: fun(event: SG.ProgressionTagAddedEvent)): SG.EventHandle
 ---@overload fun(name: "loot_list_generated", fn: fun(event: SG.LootListGeneratedEvent)): SG.EventHandle
 ---@overload fun(name: "statue_group_constructed", fn: fun(event: SG.StatueGroupConstructedEvent)): SG.EventHandle
 ---@overload fun(name: "statue_setup", fn: fun(event: SG.StatueSetupEvent)): SG.EventHandle

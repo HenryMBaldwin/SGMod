@@ -63,7 +63,7 @@ return {
             local names = table.concat(events.names(), ",")
             assert(
                 names
-                    == "catalog_ready,hud_ready,item_equipped,level_shown,loot_list_generated,map_loaded,statue_group_constructed,statue_setup"
+                    == "catalog_ready,hud_ready,item_equipped,level_shown,loot_list_generated,map_loaded,progression_tag_added,statue_group_constructed,statue_setup"
             )
             local ok, err = pcall(events.on, "statue_spawned", function() end)
             assert(not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'), err)
@@ -144,6 +144,38 @@ return {
             stub.call_hook(paths.functions.equip_item, nil, stub.param(other_state), stub.param(item), stub.param(1))
             assert(#calls == 2 and calls[1].object == item and calls[1].item.id == "KillHeal")
             assert(calls[1].level == 2 and calls[1].is_local == true and calls[2].is_local == false)
+        end,
+    },
+
+    {
+        "progression_tag_added fires once per tag the game adds, saying whether it went to the local player",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local events = require("sgmod").events
+            local local_state = add_player_and_catalog(stub, {})
+            local other_state = stub.object("BP_PlayerState_C_1", "BP_PlayerState_C")
+            local calls, handler = recorder()
+            events.on("progression_tag_added", handler)
+            local function info(name, count)
+                return { Tag = { TagName = FName(name) }, Count = count, Limit = 0, WriteSave = true }
+            end
+            stub.call_hook(
+                paths.functions.add_progression_tags,
+                nil,
+                stub.param(local_state),
+                stub.param({ info("Progression.Mod.Hats.Vali", 1), info("Progression.Item.Wildfire", 2) })
+            )
+            stub.call_hook(
+                paths.functions.add_progression_tags,
+                nil,
+                stub.param(other_state),
+                stub.param({ info("None", 1), info("Progression.Item.Taunt", 1) })
+            )
+            assert(#calls == 3, #calls)
+            assert(calls[1].tag == "Progression.Mod.Hats.Vali" and calls[1].count == 1 and calls[1].is_local)
+            assert(calls[2].tag == "Progression.Item.Wildfire" and calls[2].count == 2)
+            assert(calls[3].tag == "Progression.Item.Taunt" and calls[3].is_local == false)
+            assert(calls[3].player_state == other_state)
         end,
     },
 

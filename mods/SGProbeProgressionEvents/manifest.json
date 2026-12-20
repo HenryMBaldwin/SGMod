@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeProgressionEvents",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks which progression functions fire when a player gains an unlock, for an unlock_granted event.",
+  "dependencies": []
+}
