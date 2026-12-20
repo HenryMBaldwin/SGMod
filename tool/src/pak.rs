@@ -108,6 +108,27 @@ fn default_locations() -> Vec<PathBuf> {
     locations
 }
 
+/// The package path of each map under the mod's asset folder; the cook only takes maps it is told about.
+fn map_packages(assets: &Path, name: &str) -> Result<Vec<String>> {
+    let mut maps = Vec::new();
+    for entry in walkdir::WalkDir::new(assets).sort_by_file_name() {
+        let entry = entry.with_context(|| format!("could not read {}", assets.display()))?;
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "umap")
+        {
+            let relative = path
+                .strip_prefix(assets)
+                .expect("the walk stays inside the folder")
+                .with_extension("");
+            let relative = relative.to_string_lossy().replace('\\', "/");
+            maps.push(format!("/Game/Mods/{name}/{relative}"));
+        }
+    }
+    Ok(maps)
+}
+
 /// What sgmod pak built.
 #[derive(Debug)]
 pub struct Built {
@@ -167,6 +188,10 @@ pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -
         ])
         .arg(format!("-targetplatform={}", host::COOK_PLATFORM))
         .arg(format!("-CookDir={}", assets.display()));
+    let maps = map_packages(&assets, name)?;
+    if !maps.is_empty() {
+        cook.arg(format!("-Map={}", maps.join("+")));
+    }
     run(cook, &logs.join("cook.log"), "cooking")?;
 
     let cooked_assets = cooked.join(COOKED_PROJECT).join("Content/Mods").join(name);
@@ -293,6 +318,20 @@ fn response_file(folder: &Path, name: &str, files: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_the_maps_in_the_mods_folder_as_packages() {
+        let folder = tempfile::tempdir().unwrap();
+        let assets = folder.path().join("Content/Mods/MyRoom");
+        std::fs::create_dir_all(assets.join("Maps")).unwrap();
+        std::fs::write(assets.join("SM_Box.uasset"), "").unwrap();
+        std::fs::write(assets.join("L_Room.umap"), "").unwrap();
+        std::fs::write(assets.join("Maps/L_Annex.umap"), "").unwrap();
+        assert_eq!(
+            map_packages(&assets, "MyRoom").unwrap(),
+            ["/Game/Mods/MyRoom/L_Room", "/Game/Mods/MyRoom/Maps/L_Annex"]
+        );
+    }
 
     fn engine_folder(version: &str) -> tempfile::TempDir {
         let folder = tempfile::tempdir().unwrap();

@@ -741,10 +741,11 @@ When your assets are ready, run:
 sgmod pak
 ```
 
-This cooks `Content/Mods/<YourMod>/` and writes the paks into `paks/`. If
-something goes wrong, the logs are in `unreal/Saved/sgmod/`. `sgmod dev` copies
-the paks into the game, and `sgmod package` puts them in your release. The game
-only loads paks when it starts, so restart it after a pak changes.
+This cooks `Content/Mods/<YourMod>/`, maps included, and writes the paks into
+`paks/`. If something goes wrong, the logs are in `unreal/Saved/sgmod/`.
+`sgmod dev` copies the paks into the game, and `sgmod package` puts them in your
+release. The game only loads paks when it starts, so restart it after a pak
+changes.
 
 On Linux, the editor can't compile shaders for the game, which runs on Windows.
 Meshes, textures and physics assets are fine, and so are material instances of

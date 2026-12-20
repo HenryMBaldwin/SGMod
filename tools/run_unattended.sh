@@ -101,6 +101,7 @@ exe="$win64/NinjaGarden-Win64-Shipping.exe"
 mods_directory="$ue4ss/Mods"
 mods_txt="$mods_directory/mods.txt"
 tags_directory="$win64/../../Config/Tags"
+paks_directory="$win64/../../Content/Paks/~mods"
 capture="$mods_directory/$mod_name/capture"
 steam_bin="${SG_STEAM_BIN:-steam}"
 app_id="${SG_STEAM_APP_ID:-3069050}"
@@ -167,6 +168,7 @@ restore() {
         rm -rf "$mods_directory/$run_mod"
         [[ -e "$snapshot/mods/$run_mod" ]] && mv "$snapshot/mods/$run_mod" "$mods_directory/$run_mod"
         rm -f "$tags_directory/SGMod_$run_mod.ini"
+        [[ -d "$repo/mods/$run_mod/paks" ]] && rm -rf "${paks_directory:?}/$run_mod"
         [[ -e "$snapshot/tags/SGMod_$run_mod.ini" ]] && mv "$snapshot/tags/SGMod_$run_mod.ini" "$tags_directory/"
     done
     rm -rf "$snapshot"
@@ -210,6 +212,12 @@ restore() {
 trap restore EXIT
 
 "$repo/tools/install.sh" --game "$game" "${run_mods[@]}"
+for run_mod in "${run_mods[@]}"; do
+    if [[ -d "$repo/mods/$run_mod/paks" ]]; then
+        mkdir -p "$paks_directory/$run_mod"
+        cp -a "$repo/mods/$run_mod/paks/." "$paks_directory/$run_mod/"
+    fi
+done
 set_aside_enabled
 awk -v run_mods="${run_mods[*]}" '
     BEGIN { split(run_mods, names, " "); for (i in names) enabled[names[i]] = 1 }

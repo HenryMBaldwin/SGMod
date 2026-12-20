@@ -1,0 +1,7 @@
+{
+  "name": "SGTestRoom",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Starts a run and loads a plain lit room from this mod's pak, as a safe place for probes to spawn things.",
+  "dependencies": []
+}
