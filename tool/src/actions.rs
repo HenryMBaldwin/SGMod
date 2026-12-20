@@ -28,6 +28,8 @@ pub struct LibraryInstalled {
     pub version: String,
     pub previous: Option<String>,
     pub from: String,
+    /// One line for each of SGMod's edited copies left out because the game's files have changed.
+    pub left_out: Vec<String>,
 }
 
 /// One mod installed by install_with_dependencies.
@@ -159,11 +161,12 @@ pub fn setup_library(game: &Game, source: &str) -> Result<LibraryInstalled> {
     }
     let previous = install::library_version(game);
     let fetched = fetch::fetch(&source)?;
-    let version = install::install_library(&fetched.bytes, game)?;
+    let files = install::install_library(&fetched.bytes, game)?;
     Ok(LibraryInstalled {
-        version,
+        version: files.version,
         previous,
         from: fetched.from,
+        left_out: files.left_out,
     })
 }
 

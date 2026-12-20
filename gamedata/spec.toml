@@ -38,6 +38,7 @@ reset_progression = "NG_PlayerState:ServerResetProgression"
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"
 tag_library = "Default__BlueprintGameplayTagLibrary"
 system_library = "Default__KismetSystemLibrary"
+string_table_library = "Default__KismetStringTableLibrary"
 loot_manager_class = "Default__NG_LootManager"
 
 [maps]
@@ -47,8 +48,9 @@ tutorial = "L_Tutorial"
 transition = "L_Transition"
 run = "L_MasterLevel"
 
-# Blueprint assets the game loads on demand, so they are not in an object dump. Not resolved from the dump.
+# Blueprint assets the game loads on demand and their functions, which are not in an object dump. Not resolved from it.
 [assets]
+unlock_view_init = "/Game/UI/Unlocks/W_UnlockView.W_UnlockView_C:OnNativeInitWithTags"
 add_progression_tags_reward = "/Game/Progression/Rewards/R_AddProgressionTags.R_AddProgressionTags_C"
 
 # Item kind to the family in its gameplay tag, Item.<Family>.<Id>. Not resolved from the dump.

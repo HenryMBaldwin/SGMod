@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeCaption",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Records the caption the game's unlock screen shows for mod unlocks declared with one, in content.json and in Lua.",
+  "dependencies": []
+}

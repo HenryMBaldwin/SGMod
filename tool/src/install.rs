@@ -22,6 +22,8 @@ const SOURCE_FILE: &str = ".sgmod-source";
 const LIBRARY_DIR: &str = "shared/sgmod";
 const LOADER_DIR: &str = "SGModLoader";
 const LIBRARY_ENTRY: &str = "NinjaGarden/Binaries/Win64/ue4ss/Mods/shared/sgmod/sgmod.lua";
+const LIBRARY_OVERRIDES_ENTRY: &str =
+    "NinjaGarden/Binaries/Win64/ue4ss/Mods/shared/sgmod/overrides.json";
 /// The name other mods' dependencies use for SGMod itself.
 const LIBRARY_NAME: &str = "SGMod";
 
@@ -165,18 +167,46 @@ fn install_paks(
     Ok(written)
 }
 
-/// Installs an SGMod release zip into the game folder, replacing the installed library and loader; returns the
-/// installed version.
-pub fn install_library(bytes: &[u8], game: &Game) -> Result<String> {
+/// What install_library put in the game folder.
+#[derive(Debug)]
+pub struct LibraryFiles {
+    pub version: String,
+    /// One line for each edited copy left out because the game's files have changed since it was made.
+    pub left_out: Vec<String>,
+}
+
+/// Installs an SGMod release zip into the game folder, replacing the installed library, loader and paks.
+pub fn install_library(bytes: &[u8], game: &Game) -> Result<LibraryFiles> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).context("not a zip file")?;
     if archive.by_name(LIBRARY_ENTRY).is_err() {
         bail!("not an SGMod release: it has no {LIBRARY_ENTRY}");
     }
+    let list = match archive.by_name(LIBRARY_OVERRIDES_ENTRY) {
+        Ok(mut file) => {
+            let mut text = String::new();
+            file.read_to_string(&mut text)?;
+            overrides::parse_list(&text)?
+        }
+        Err(_) => Vec::new(),
+    };
+    overrides::check_owners(overrides::LIBRARY_NAME, &list, game)?;
+    let stale = overrides::stale(&list, game)?;
     let mods_dir = game.mods_dir();
+    let paks_dir = game.mod_paks_dir(overrides::LIBRARY_NAME);
     remove_dir_if_present(&mods_dir.join(LIBRARY_DIR))?;
     remove_dir_if_present(&mods_dir.join(LOADER_DIR))?;
-    extract(&mut archive, game.root(), |path| Some(path.to_path_buf()))?;
-    library_version(game).context("the release has no version in sgmod.lua")
+    remove_dir_if_present(&paks_dir)?;
+    extract(&mut archive, game.root(), |path| {
+        let left_out = game.root().join(path).parent() == Some(paks_dir.as_path())
+            && stale
+                .iter()
+                .any(|entry| entry.holds(&path.to_string_lossy()));
+        (!left_out).then(|| path.to_path_buf())
+    })?;
+    Ok(LibraryFiles {
+        version: library_version(game).context("the release has no version in sgmod.lua")?,
+        left_out: stale.iter().map(|entry| entry.left_out()).collect(),
+    })
 }
 
 /// Installs a UE4SS release zip next to the game's executable.
@@ -450,6 +480,8 @@ mod tests {
         assert!(!game.mods_dir().join("Rival").exists());
 
         std::fs::write(&container, "build two").unwrap();
+        let removed = overrides::remove_stale(&game).unwrap();
+        assert!(removed[0].contains("removed Chesty's edited copy of /Game/Blueprints/BP_Chest"));
         let installed = install_mod(&packaged_override("Chesty", asset, &current), &game).unwrap();
         assert_eq!(installed.paks, 1);
         assert!(installed.left_out[0].contains("made from game build 1.0.1"));
@@ -559,7 +591,7 @@ mod tests {
                 .unwrap();
             archive.finish().unwrap();
         }
-        assert_eq!(install_library(&bytes, &game).unwrap(), "0.2.0");
+        assert_eq!(install_library(&bytes, &game).unwrap().version, "0.2.0");
         assert!(!old.exists());
         assert!(
             folder
@@ -572,6 +604,67 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("not an SGMod release"), "{error}");
+    }
+
+    fn library_with_edited_copy(game_files_sha256: &str) -> Vec<u8> {
+        let list = serde_json::to_string(&[Override {
+            asset: "/Game/UI/W_Screen".to_string(),
+            pak: "SGModScreen_P".to_string(),
+            game_build: "1.0.1".to_string(),
+            game_files_sha256: game_files_sha256.to_string(),
+        }])
+        .unwrap();
+        let mut bytes = Vec::new();
+        let mut archive = zip::ZipWriter::new(Cursor::new(&mut bytes));
+        let options = zip::write::SimpleFileOptions::default();
+        let paks = "NinjaGarden/Content/Paks/~mods/SGMod";
+        for (name, text) in [
+            (LIBRARY_ENTRY.to_string(), "Sgmod.VERSION = \"0.3.0\"\n"),
+            (LIBRARY_OVERRIDES_ENTRY.to_string(), list.as_str()),
+            (format!("{paks}/SGMod_P.utoc"), "table"),
+            (format!("{paks}/SGModScreen_P.utoc"), "screen"),
+            (format!("{paks}/SGModScreen_P.ucas"), "screen"),
+        ] {
+            archive.start_file(name, options).unwrap();
+            archive.write_all(text.as_bytes()).unwrap();
+        }
+        archive.finish().unwrap();
+        bytes
+    }
+
+    #[test]
+    fn the_library_installs_its_edited_copy_only_for_the_game_files_it_was_made_from() {
+        let (_folder, game) = game();
+        let container = game
+            .root()
+            .join("NinjaGarden/Content/Paks/NinjaGarden-Windows.utoc");
+        std::fs::create_dir_all(container.parent().unwrap()).unwrap();
+        std::fs::write(&container, "build one").unwrap();
+        let current = overrides::game_files_sha256(&game).unwrap();
+        let paks = game.paks_dir().join("SGMod");
+
+        let installed = install_library(&library_with_edited_copy(&current), &game).unwrap();
+        assert!(installed.left_out.is_empty());
+        assert!(paks.join("SGMod_P.utoc").is_file() && paks.join("SGModScreen_P.ucas").is_file());
+
+        let error = install_mod(
+            &packaged_override("Rival", "/Game/UI/W_Screen", &current),
+            &game,
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("which SGMod replaces"));
+
+        std::fs::write(&container, "build two").unwrap();
+        let removed = overrides::remove_stale(&game).unwrap();
+        assert!(removed[0].contains("removed SGMod's edited copy of /Game/UI/W_Screen"));
+        assert!(paks.join("SGMod_P.utoc").is_file() && !paks.join("SGModScreen_P.ucas").exists());
+        assert!(overrides::remove_stale(&game).unwrap().is_empty());
+        let installed = install_library(&library_with_edited_copy(&current), &game).unwrap();
+        assert!(installed.left_out[0].contains("/Game/UI/W_Screen"));
+        assert!(paks.join("SGMod_P.utoc").is_file());
+        assert!(
+            !paks.join("SGModScreen_P.utoc").exists() && !paks.join("SGModScreen_P.ucas").exists()
+        );
     }
 
     #[test]

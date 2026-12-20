@@ -282,11 +282,11 @@ local function check_edit(entry, label, problems)
 end
 
 local function check_unlock(entry, label, problems)
-    local id, card = entry, nil
+    local id, card, caption = entry, nil, nil
     if type(entry) == "table" then
-        id, card = entry.id, entry.card
+        id, card, caption = entry.id, entry.card, entry.caption
         for key in pairs(entry) do
-            if key ~= "id" and key ~= "card" then
+            if key ~= "id" and key ~= "card" and key ~= "caption" then
                 problems[#problems + 1] = label .. ": unknown field " .. tostring(key)
             end
         end
@@ -297,6 +297,9 @@ local function check_unlock(entry, label, problems)
     local cards = require("sgmod.unlocks").cards()
     if card ~= nil and not table.concat(cards, " "):find("%f[%w]" .. tostring(card) .. "%f[%W]") then
         problems[#problems + 1] = label .. ": card must be one of " .. table.concat(cards, ", ")
+    end
+    if caption ~= nil and (type(caption) ~= "string" or caption == "" or card == nil) then
+        problems[#problems + 1] = label .. ": caption must be text, on an unlock with a card"
     end
 end
 
@@ -310,7 +313,7 @@ end
 
 ---@class SG.ContentFile
 ---@field items table[]
----@field unlocks (string|{ id: string, card: string? })[]
+---@field unlocks (string|{ id: string, card: string?, caption: string? })[]
 ---@field kinds string[]
 ---@field drops table[]
 ---@field edits table[]
@@ -560,7 +563,7 @@ function FromFile.register_unlocks_and_drops(owner, content)
     end
     for _, entry in ipairs(content.unlocks) do
         if type(entry) == "table" then
-            require("sgmod.unlocks").declare_for(owner, entry.id, entry.card)
+            require("sgmod.unlocks").declare_for(owner, entry.id, entry.card, entry.caption)
         else
             require("sgmod.unlocks").declare_for(owner, entry)
         end

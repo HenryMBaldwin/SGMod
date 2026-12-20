@@ -9,6 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 UE4SS = "NinjaGarden/Binaries/Win64/ue4ss"
 TAGS = "NinjaGarden/Config/Tags/"
+PAKS = "NinjaGarden/Content/Paks/~mods/SGMod"
 # A fixed timestamp makes the same sources give the same zip.
 TIMESTAMP = (2026, 1, 1, 0, 0, 0)
 SKIPPED_NAMES = {"config.lua", "state.lua", ".keep"}
@@ -45,6 +46,7 @@ def build_library(out):
     with zipfile.ZipFile(path, "w") as archive:
         add_tree(archive, REPO / "shared/sgmod", f"{UE4SS}/Mods/shared/sgmod")
         add_tree(archive, REPO / "core/SGModLoader", f"{UE4SS}/Mods/SGModLoader")
+        add_tree(archive, REPO / "core/paks", PAKS)
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS.lua", (REPO / "types/UE4SS/Types.lua").read_bytes())
         add_file(archive, f"{UE4SS}/Mods/shared/sgmod/meta/UE4SS-LICENSE", (REPO / "types/UE4SS/LICENSE").read_bytes())
         add_tree(archive, REPO / "types/game", f"{UE4SS}/Mods/shared/types")

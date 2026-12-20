@@ -65,10 +65,11 @@ impl App {
                 .map(|path| path.display().to_string())
                 .unwrap_or_default(),
         };
-        let found = model.describe();
+        let mut log = vec![model.describe()];
+        log.extend(model.removed.iter().cloned());
         Self {
             token: settings.github_token.clone().unwrap_or_default(),
-            log: vec![found],
+            log,
             model,
             settings,
             tab: Tab::Installed,
@@ -684,6 +685,9 @@ impl App {
                     Ok(game) => {
                         self.game_dir = game.root().display().to_string();
                         self.note(format!("using the game at {}", game.root().display()));
+                        for line in self.model.removed.clone() {
+                            self.note(line);
+                        }
                     }
                     Err(error) => self.note(format!("error: {error}")),
                 }

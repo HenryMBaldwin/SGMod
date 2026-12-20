@@ -22,6 +22,8 @@ pub struct Model {
     pub updates: Vec<Update>,
     /// A newer SGMod release than the installed one.
     pub library_update: Option<String>,
+    /// One line for each edited copy that load removed because the game's files have changed.
+    pub removed: Vec<String>,
 }
 
 impl Model {
@@ -46,7 +48,11 @@ impl Model {
             mods: Vec::new(),
             updates: Vec::new(),
             library_update: None,
+            removed: Vec::new(),
         };
+        if let Ok(game) = &model.game {
+            model.removed = sgmod::overrides::remove_stale(game).unwrap_or_default();
+        }
         model.refresh();
         model
     }
@@ -213,10 +219,12 @@ pub fn run(job: Job, game: &Game) -> Result<Done> {
         }
         Job::SetupLibrary => {
             let library = actions::setup_library(game, actions::SGMOD_SOURCE)?;
-            Ok(Done::Changed(vec![format!(
+            let mut lines = vec![format!(
                 "installed SGMod {} from {}",
                 library.version, library.from
-            )]))
+            )];
+            lines.extend(library.left_out);
+            Ok(Done::Changed(lines))
         }
         Job::Install(source) => Ok(Done::Changed(
             actions::install_with_dependencies(game, source.trim())?.summary(),

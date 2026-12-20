@@ -110,13 +110,17 @@ end
 ---@param mod_name string
 ---@param id string Letters, digits and underscores.
 ---@param card string? One of Unlocks.cards().
+---@param caption string? The line under the card on the game's unlock screen.
 ---@return string tag
-function Unlocks.declare_for(mod_name, id, card)
+function Unlocks.declare_for(mod_name, id, card, caption)
     local owner = tags.owner(mod_name)
     if card then
         cards_of(mod_name)[id] = card_tag(owner, id, card)
     end
     local tag = Unlocks.tag(mod_name, id)
+    if caption then
+        require("sgmod.unlock_captions").set(tag, caption)
+    end
     if not tags.registered(tag, tag) then
         local declared, err = tags.declare(mod_name, tag)
         if not declared then
@@ -133,6 +137,7 @@ end
 
 ---@class SG.UnlockOptions
 ---@field card string? The card the game's unlock screen shows it with: "seed", "relic", "calling", "weapon" or "class". The card shows the item that needs the unlock.
+---@field caption string? The line the unlock screen shows under the card, in place of the card's own. Needs card.
 
 --- Declares one of the mod's unlocks and returns its tag. The game knows a new tag from its next start.
 ---@param id string Letters, digits and underscores.
@@ -155,7 +160,12 @@ function Unlocks.declare(id, options)
             2
         )
     end
-    return Unlocks.declare_for(calling_mod("sg.unlocks.declare"), id, card)
+    local caption = options and options.caption
+    arguments.check("sg.unlocks.declare", "options.caption", caption, "string", true)
+    if caption ~= nil and (caption == "" or card == nil) then
+        error("sg.unlocks.declare: caption must be text, on an unlock with a card", 2)
+    end
+    return Unlocks.declare_for(calling_mod("sg.unlocks.declare"), id, card, caption)
 end
 
 --- Every player's state in the session, the local player's first.

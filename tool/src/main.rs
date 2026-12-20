@@ -1,7 +1,7 @@
 //! sgmod: create, test, package and install Serpent's Gaze mods built on SGMod.
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
@@ -11,7 +11,7 @@ use sgmod::fetch::{self, Source};
 use sgmod::game::Game;
 use sgmod::pak::Engine;
 use sgmod::project::Project;
-use sgmod::{deploy, install, new, package, pak, tags, unreal};
+use sgmod::{deploy, install, new, overrides, package, pak, tags, unreal};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -187,6 +187,15 @@ fn declare_tags(project: &Project, game: &Game) {
     }
 }
 
+/// Finds the game and drops edited copies that a game update has left behind.
+fn locate(given: Option<&Path>) -> Result<Game> {
+    let game = Game::locate(given)?;
+    for line in overrides::remove_stale(&game)? {
+        println!("{line}");
+    }
+    Ok(game)
+}
+
 fn main() -> Result<()> {
     let current = std::env::current_dir()?;
     match Cli::parse().command {
@@ -203,7 +212,7 @@ fn main() -> Result<()> {
         }
         Command::Dev { watch, game } => {
             let project = Project::find(&current)?;
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             project.write_editor_settings(&game)?;
             let target = game.mods_dir().join(project.name());
             let print = |report: Result<deploy::DeployReport>| {
@@ -240,7 +249,7 @@ fn main() -> Result<()> {
         }
         Command::Tags { game } => {
             let project = Project::find(&current)?;
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             match tags::declare(&project, &game)? {
                 Some(declared) => println!(
                     "{}: {} new gameplay tags",
@@ -265,16 +274,19 @@ fn main() -> Result<()> {
                 ),
                 None => println!("installed SGMod {} from {}", library.version, library.from),
             }
+            for line in &library.left_out {
+                println!("{line}");
+            }
         }
         Command::Install { source, game } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             if install::library_version(&game).is_none() {
                 println!("warning: SGMod is not installed; run sgmod setup");
             }
             print_outcome(actions::install_with_dependencies(&game, &source)?);
         }
         Command::Update { check, game } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             let found = actions::check_updates(&game)?;
             for (name, error) in &found.failed {
                 eprintln!("warning: could not check {name}: {error}");
@@ -293,7 +305,7 @@ fn main() -> Result<()> {
             }
         }
         Command::List { game } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             match install::library_version(&game) {
                 Some(version) => println!("SGMod {version}"),
                 None => println!("SGMod is not installed; run sgmod setup"),
@@ -315,7 +327,7 @@ fn main() -> Result<()> {
             let source = match Source::parse(&name) {
                 Ok(Source::GitHub(github)) => github,
                 _ => {
-                    let game = Game::locate(game.as_deref())?;
+                    let game = locate(game.as_deref())?;
                     let info = install::list(&game)?
                         .into_iter()
                         .find(|info| info.name == name)
@@ -345,7 +357,7 @@ fn main() -> Result<()> {
             version,
             game,
         } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             let installed = install::list(&game)?
                 .into_iter()
                 .find(|info| info.name == name)
@@ -364,12 +376,12 @@ fn main() -> Result<()> {
             println!("pinned {name}: {source}");
         }
         Command::Unpin { name, game } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             let source = actions::set_pin(&game, &name, None)?;
             println!("unpinned {name}: {source}");
         }
         Command::Remove { name, game } => {
-            let game = Game::locate(game.as_deref())?;
+            let game = locate(game.as_deref())?;
             install::remove(&name, &game)?;
             println!("removed {name}");
         }

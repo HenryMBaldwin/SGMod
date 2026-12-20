@@ -7,7 +7,7 @@ usage() {
 Usage: tools/install.sh [--dry-run] [--game DIR] [--uninstall] [MOD...]
 
 Installs the SGMod library to ue4ss/Mods/shared/sgmod, its loader to
-ue4ss/Mods/SGModLoader, and each named mod from
+ue4ss/Mods/SGModLoader, its paks to Content/Paks/~mods/SGMod, and each named mod from
 mods/ to ue4ss/Mods/<MOD>, adding it to mods.txt. On a supported game build it
 also installs the Blueprint-hook signature and enables
 HookProcessLocalScriptFunction.
@@ -251,6 +251,26 @@ install_signature() {
     mv "$target.sgmod-tmp" "$target"
 }
 
+# Installs SGMod's own paks, leaving out an edited copy made from other game files than this game has.
+install_core_paks() {
+    local source="$repo/core/paks" paks="$game/NinjaGarden/Content/Paks"
+    local list="$repo/shared/sgmod/overrides.json" container="$paks/NinjaGarden-Windows.utoc"
+    [[ -d "$source" && -f "$list" && -f "$container" ]] || return 0
+    local current picked pak asset made_from
+    current="$(sha256sum "$container" | cut -d' ' -f1)"
+    picked="$(mktemp -d "${TMPDIR:-/tmp}/sgmod-core-paks.XXXXXX")"
+    cp "$source"/* "$picked/"
+    while read -r pak asset made_from; do
+        [[ "$made_from" == "$current" ]] && continue
+        say "warning: left out the edited copy of $asset: the game's files differ from the ones it was made from"
+        rm -f "$picked/$pak".*
+    done < <(python3 -c 'import json, sys
+for entry in json.load(open(sys.argv[1])):
+    print(entry["pak"], entry["asset"], entry["game_files_sha256"])' "$list")
+    sync_folder "$picked" "$paks/~mods/SGMod"
+    rm -rf "$picked"
+}
+
 [[ $dry_run -eq 1 ]] && say "dry run: nothing will be changed"
 say "game: $win64"
 
@@ -273,6 +293,7 @@ fi
 
 sync_folder "$repo/shared/sgmod" "$ue4ss/Mods/shared/sgmod"
 sync_folder "$repo/core/SGModLoader" "$ue4ss/Mods/SGModLoader"
+install_core_paks
 if [[ "$win64" == */Binaries/Win64 && ! -d "$tags_directory" ]]; then
     change "create NinjaGarden/Config/Tags for gameplay tags registered by mods"
     [[ $dry_run -eq 1 ]] || mkdir -p "$tags_directory"

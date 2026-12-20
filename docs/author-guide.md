@@ -595,8 +595,7 @@ shops and screens ask for items by family, so none of them lists your kind's
 items. They are still items to the game: it finds one from its unlock, and
 equipping one applies its effect.
 
-Another mod names your kind by its full name, with your mod in its
-dependencies:
+Another mod names your kind by its full name, with your mod in its dependencies:
 
 ```json
 { "items": [{ "id": "Veil", "kind": "MyMod.hat", "from": "seed:Wildfire" }] }
@@ -816,6 +815,26 @@ item it unlocks. An unlock of yours appears there when you give it a `card`:
 kind. The unlock's tag is then under the game's family for that card, such as
 `Progression.Item.Mod.<your mod>.Thorn`. In Lua the same thing is
 `sg.unlocks.declare("Thorn", { card = "seed" })`.
+
+Under the focused card, the screen shows one line. The game has a line for each
+card: a seed gets "Will be available in future runs", and a calling gets "Now
+selectable at the blacksmith". Give your unlock a `caption` to show a line of
+your own:
+
+```json
+{
+  "unlocks": [
+    { "id": "Crown", "card": "seed", "caption": "Now worn from the wardrobe" }
+  ]
+}
+```
+
+In Lua, pass `caption` beside `card` to `sg.unlocks.declare`. A caption needs a
+`card`.
+
+Captions rely on SGMod's edited copy of the game's unlock screen. After a game
+update, that copy is removed until an SGMod release has one for the new game
+files. Your unlock then shows the card's usual line.
 
 An unlock with no `card` isn't shown on that screen.
 
@@ -1142,8 +1161,9 @@ loads in place of its own. List each one in `manifest.json`:
 
 A copy made from older game files can break the game, so `sgmod install` and
 `sgmod dev` leave a copy out when the game's files have changed since, and say
-so. The rest of the mod is installed. Only one installed mod can replace an
-asset, and installing a second one that replaces it fails.
+so. The rest of the mod is installed. After a game update, the manager and every
+`sgmod` command remove the copies that no longer match. Only one installed mod
+can replace an asset, and installing a second one that replaces it fails.
 
 ## Characters and objects to interact with
 

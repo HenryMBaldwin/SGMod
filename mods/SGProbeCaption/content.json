@@ -1,0 +1,14 @@
+{
+  "unlocks": [
+    { "id": "Thorn", "card": "seed", "caption": "Now worn, from the \"wardrobe\" \\ shelf" },
+    { "id": "Root", "card": "calling", "caption": "Line one\nline two" },
+    { "id": "Plain", "card": "seed" },
+    { "id": "Bloom", "card": "seed" }
+  ],
+  "items": [
+    { "id": "Thorn", "from": "seed:Wildfire", "name": "Thorn Seed", "unlock": "Thorn" },
+    { "id": "Root", "from": "calling:SturdyDwarfleaf", "name": "Root Calling", "unlock": "Root" },
+    { "id": "Plain", "from": "seed:Wildfire", "name": "Plain Seed", "unlock": "Plain" },
+    { "id": "Bloom", "from": "seed:Wildfire", "name": "Bloom Seed", "unlock": "Bloom" }
+  ]
+}

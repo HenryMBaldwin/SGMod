@@ -1,8 +1,8 @@
 diff --git a/Program.cs b/Program.cs
-index 98fa5cf..86c50b9 100644
+index 98fa5cf..576d551 100644
 --- a/Program.cs
 +++ b/Program.cs
-@@ -348,12 +348,45 @@ Leading underscores can be used to work around special function names being ille
+@@ -348,12 +348,84 @@ Leading underscores can be used to work around special function names being ille
      }
      static void Read(EngineVersion ueVersion, string? mappings, string assetInput)
      {
@@ -47,7 +47,46 @@ index 98fa5cf..86c50b9 100644
 +                asset.Exports[i] = raw;
 +            }
 +        }
++        foreach (var export in asset.Exports)
++        {
++            if (export is FunctionExport function && function.ScriptBytecode != null) ResolveOffsets(asset, function);
++        }
 +        asset.Write(assetOutput);
++    }
++    // A jump to LabelBase + n goes to the function's nth expression, and a context skips its own context expression.
++    const uint LabelBase = 0xF0000000;
++    static void ResolveOffsets(UAsset asset, FunctionExport function)
++    {
++        var starts = new List<uint>();
++        uint size = 0;
++        foreach (var expression in function.ScriptBytecode)
++        {
++            starts.Add(size);
++            size += expression.GetSize(asset);
++        }
++        uint Resolve(uint target) => target >= LabelBase ? starts[(int)(target - LabelBase)] : target;
++        uint offset = 0;
++        foreach (var expression in function.ScriptBytecode)
++        {
++            expression.Visit(asset, ref offset, (inner, _) =>
++            {
++                switch (inner)
++                {
++                    case EX_Context context:
++                        context.Offset = context.ContextExpression.GetSize(asset);
++                        break;
++                    case EX_JumpIfNot jump:
++                        jump.CodeOffset = Resolve(jump.CodeOffset);
++                        break;
++                    case EX_Jump jump:
++                        jump.CodeOffset = Resolve(jump.CodeOffset);
++                        break;
++                    case EX_PushExecutionFlow push:
++                        push.PushingAddress = Resolve(push.PushingAddress);
++                        break;
++                }
++            });
++        }
      }
      static void CopyImports(EngineVersion ueVersion, string? mappings, string assetSource, string assetDestination, IList<int> imports)
      {

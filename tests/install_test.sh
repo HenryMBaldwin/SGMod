@@ -159,6 +159,26 @@ check "regex characters in a mod name are an error" bash -c "! '$install' --game
 
 check "install creates the gameplay tag folder" test -d "$game/NinjaGarden/Config/Tags"
 
+game="$(make_game)"
+game_paks="$game/NinjaGarden/Content/Paks"
+mkdir -p "$game_paks"
+echo "this build" >"$game_paks/NinjaGarden-Windows.utoc"
+rm -rf "$fake_repo/core/paks"
+mkdir -p "$fake_repo/core/paks"
+touch "$fake_repo/core/paks/SGMod_P.utoc" "$fake_repo/core/paks/SGModScreen_P.utoc" "$fake_repo/core/paks/SGModScreen_P.ucas"
+core_overrides() {
+    printf '[{ "asset": "/Game/UI/W_Screen", "pak": "SGModScreen_P", "game_build": "1", "game_files_sha256": "%s" }]\n' "$1" \
+        >"$fake_repo/shared/sgmod/overrides.json"
+}
+core_overrides "$(sha256sum "$game_paks/NinjaGarden-Windows.utoc" | cut -d' ' -f1)"
+"$install" --game "$game" >"$out"
+check "the library's paks are installed" [ -f "$game_paks/~mods/SGMod/SGMod_P.utoc" -a -f "$game_paks/~mods/SGMod/SGModScreen_P.ucas" ]
+core_overrides "0000"
+"$install" --game "$game" >"$out"
+check "an edited copy made from other game files is left out" missing "$game_paks/~mods/SGMod/SGModScreen_P.utoc"
+check "the left out copy is reported" contains "$out" "left out the edited copy of /Game/UI/W_Screen"
+check "the library's other paks stay" [ -f "$game_paks/~mods/SGMod/SGMod_P.utoc" ]
+
 "$install" --game "$game" SGInstallTest >/dev/null
 printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_SGInstallTest.ini"
 printf '[/Script/GameplayTags.GameplayTagsList]\n' >"$game/NinjaGarden/Config/Tags/SGMod_Other.ini"

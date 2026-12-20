@@ -158,6 +158,11 @@ tool if you can.
    `NinjaGarden/Content/Paks/~mods` (make that folder if it's missing) and
    rename the copy to the mod's name.
 
+SGMod's zip holds an edited copy of the game's unlock screen, in
+`NinjaGarden/Content/Paks/~mods/SGMod`. It was made for one version of the game.
+After a game update, delete the `SGModUnlockView_P` files there until an SGMod
+release has a new copy.
+
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it,
 UE4SS crashes the game at startup when a mod hooks Blueprint code. The fix was
@@ -186,3 +191,8 @@ with the line they came from and keeps the game running.
 **The game was updated and mods stopped working.** A game update can break parts
 of SGMod until a new SGMod release supports the new version. Run `sgmod setup`,
 or use the manager's upgrade button, once one is out.
+
+SGMod and some mods replace a game file with an edited copy, such as the unlock
+screen. A copy made for the old version can break the new one. Open the manager
+or run any `sgmod` command, such as `sgmod list`, after a game update. Both
+remove the copies that no longer match and tell you which.

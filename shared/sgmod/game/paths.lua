@@ -11,7 +11,7 @@ GamePaths.objects = generated.objects
 --- Map names as the world reports them, not asset paths.
 GamePaths.maps = generated.maps
 
---- Blueprint assets the game loads on demand, by full path.
+--- Blueprint assets the game loads on demand and their functions, by full path.
 GamePaths.assets = generated.assets
 
 --- Item kind to the family in its gameplay tag, such as seed to "Seed" in Item.Seed.KillHeal.
