@@ -2,7 +2,6 @@
 
 local arguments = require("sgmod.core.arguments")
 local assets = require("sgmod.assets")
-local game_paths = require("sgmod.game.paths")
 local items = require("sgmod.content.items")
 local util = require("sgmod.core.util")
 
@@ -10,10 +9,11 @@ local Asset = {}
 
 ---@class SG.AssetItemOptions
 ---@field id string Unique within the mod: letters, digits and underscores.
----@field kind SG.ItemKind What the game treats it as, such as "seed" or "relic".
+---@field kind SG.ItemKind One of the game's kinds, such as "seed", or a mod's, such as "hat" or "Hats.hat".
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 
 ---@class SG.AssetItem : SG.Item
+---@field kind_given boolean? Whether the kind was passed, not taken from a source.
 ---@field local_id string The id it was made with.
 ---@field owner string The name of the mod that made it.
 
@@ -24,7 +24,7 @@ local function check_options(path, options)
     if type(options.id) ~= "string" or not options.id:match("^[%w_]+$") then
         error(name .. ": options.id must be letters, digits and underscores", 4)
     end
-    if type(options.kind) ~= "string" or not game_paths.item_families[options.kind] then
+    if type(options.kind) ~= "string" then
         error(name .. ': options.kind must be an item kind, such as "seed"', 4)
     end
     if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
@@ -66,6 +66,7 @@ function Asset.make(owner, path, options)
     entry.id = options.id
     entry.local_id = options.id
     entry.kind = options.kind
+    entry.kind_given = true
     entry.owner = owner
     return entry
 end

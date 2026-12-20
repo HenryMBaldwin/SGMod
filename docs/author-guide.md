@@ -568,6 +568,57 @@ New items have some limits:
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
 
+## A new kind of item
+
+A mod can add a kind of item the game doesn't have, such as a hat. List it in
+`content.json` and give items that kind:
+
+```json
+{
+  "kinds": ["hat"],
+  "unlocks": [{ "id": "Crown", "card": "calling" }],
+  "items": [
+    {
+      "id": "Crown",
+      "kind": "hat",
+      "from": "attribute:Strength",
+      "name": "Crown",
+      "description": "A hat that makes its wearer stronger.",
+      "unlock": "Crown"
+    }
+  ]
+}
+```
+
+A kind has its own tag family, `Item.Mod.<your mod>.<kind>`. The game's chests,
+shops and screens ask for items by family, so none of them lists your kind's
+items. They are still items to the game: it finds one from its unlock, and
+equipping one applies its effect.
+
+Another mod names your kind by its full name, with your mod in its
+dependencies:
+
+```json
+{ "items": [{ "id": "Veil", "kind": "MyMod.hat", "from": "seed:Wildfire" }] }
+```
+
+In Lua:
+
+```lua
+local hat = sg.register.kind("hat") -- "MyMod.hat"
+sg.register.item({ id = "Crown", kind = "hat", from = "attribute:Strength" })
+
+for _, item in ipairs(sg.content.items.of_kind(hat)) do
+    print(item.id, item.name)
+end
+
+sg.player.state():EquipItem(sg.content.items.get(hat, "MyMod_Crown").object, 1, false)
+```
+
+A copy with a `kind` takes its look and effect from `from` and its family from
+the kind. What your kind's items do beyond their effect, such as where they are
+picked and worn, is up to your mod.
+
 ## Changing the game's items
 
 A mod can also change items the game already has. List the changes under `edits`
@@ -736,13 +787,12 @@ sg.unlocks.grant("ValiCirclet", nil, { message = "Vali's Circlet" })
 
 ### An unlock on the game's unlock screen
 
-The game's unlock screen shows what a player unlocked, each with the card of the
-item it unlocks. An unlock of yours appears there when you give it the `kind` of
-the item that needs it:
+The game's unlock screen shows what a player unlocked, each on a card with the
+item it unlocks. An unlock of yours appears there when you give it a `card`:
 
 ```json
 {
-  "unlocks": [{ "id": "Thorn", "kind": "seed" }],
+  "unlocks": [{ "id": "Thorn", "card": "seed" }],
   "items": [
     {
       "id": "Thorn",
@@ -754,12 +804,13 @@ the item that needs it:
 }
 ```
 
-`kind` is `seed`, `relic`, `calling`, `weapon` or `class`. The unlock's tag is
-then under the game's family for that kind, such as
+`card` is one of the game's five cards: `seed`, `relic`, `calling`, `weapon` or
+`class`. The card shows the item that needs the unlock, whatever that item's
+kind. The unlock's tag is then under the game's family for that card, such as
 `Progression.Item.Mod.<your mod>.Thorn`. In Lua the same thing is
-`sg.unlocks.declare("Thorn", { kind = "seed" })`.
+`sg.unlocks.declare("Thorn", { card = "seed" })`.
 
-An unlock with no `kind`, such as one for a hat, isn't shown on that screen.
+An unlock with no `card` isn't shown on that screen.
 
 If the game starts while a mod's tag file is missing, it drops that mod's
 unlocks from the save the next time it writes it. SGMod keeps its own record of

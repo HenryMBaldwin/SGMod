@@ -132,11 +132,11 @@ return {
             os.execute("mkdir -p '" .. core_paths.mods_directory .. "/Filed'")
             util.write_file(
                 core_paths.mods_directory .. "/Filed/content.json",
-                '{ "unlocks": ["Plain", { "id": "Root", "kind": "calling" }] }'
+                '{ "unlocks": ["Plain", { "id": "Root", "card": "calling" }] }'
             )
             assert(sg.unlocks.tag("Filed", "Root") == "Progression.Mushroom.Mod.Filed.Root")
             assert(sg.unlocks.tag("Filed", "Plain") == "Progression.Mod.Filed.Plain")
-            local ok, err = pcall(sg.unlocks.declare, "Thorn", { kind = "blessing" })
+            local ok, err = pcall(sg.unlocks.declare, "Thorn", { card = "blessing" })
             assert(not ok and tostring(err):find("is not one of calling, class, relic, seed, weapon", 1, true), err)
             local warnings = 0
             for _, line in ipairs(stub.printed) do

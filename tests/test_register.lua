@@ -256,7 +256,7 @@ return {
             for _, case in ipairs({
                 { 4, { id = "A", kind = "seed" }, "path must be a string" },
                 { texture, { id = "bad id", kind = "seed" }, "options.id must be" },
-                { texture, { id = "A", kind = "spell" }, "options.kind must be an item kind" },
+                { texture, { id = "A", kind = 4 }, "options.kind must be an item kind" },
             }) do
                 local ok, call_err = pcall(require("sgmod.register.asset").item, case[1], case[2])
                 assert(not ok and tostring(call_err):match(case[3]), tostring(call_err))

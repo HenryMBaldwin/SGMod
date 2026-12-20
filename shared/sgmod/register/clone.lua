@@ -17,8 +17,10 @@ local Clone = {}
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
+---@field kind string? The copy's kind when it differs from its source's, such as a mod's "hat".
 
 ---@class SG.ClonedItem : SG.Item
+---@field kind_given boolean? Whether the kind was passed, not taken from the source.
 ---@field source SG.Item The item it was made from.
 ---@field local_id string The id it was made with.
 ---@field owner string The name of the mod that made it.
@@ -81,6 +83,7 @@ local function check_options(source, options)
     if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
         error(name .. ": options.unlock must be an unlock's id or tag, or false for none", 4)
     end
+    arguments.check(name, "options.kind", options.kind, "string", true)
     arguments.check(name, "options.set", options.set, "table", true)
     for path, number in pairs(options.set or {}) do
         if type(path) ~= "string" or type(number) ~= "number" then
@@ -148,7 +151,8 @@ function Clone.make(owner, source, options)
     local entry = items.describe(result) --[[@as SG.ClonedItem]]
     entry.id = options.id
     entry.local_id = options.id
-    entry.kind = source.kind
+    entry.kind = options.kind or source.kind
+    entry.kind_given = options.kind ~= nil
     entry.source = source
     entry.owner = owner
     return entry

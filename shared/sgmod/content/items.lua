@@ -62,9 +62,13 @@ local function new_entry(object)
     local tag = text_of(function()
         return object.ItemTag.TagName:ToString()
     end)
-    local family, rest = nil, nil
+    local family, rest, mod_kind = nil, nil, nil
     if tag then
         family, rest = tag:match("^Item%.([^.]+)%.(.+)$")
+        local kind, id = require("sgmod.register.kinds").of_tag(tag)
+        if kind then
+            mod_kind, rest = kind, id
+        end
     end
     local rarity_value = util.safe(function()
         return object.ItemRarity
@@ -74,7 +78,8 @@ local function new_entry(object)
     end)
     return {
         id = rest or tag or util.name(object) or "?",
-        kind = KIND_BY_CLASS[util.class_name(object) or ""]
+        kind = mod_kind
+            or KIND_BY_CLASS[util.class_name(object) or ""]
             or (family and (KIND_BY_TAG_FAMILY[family:lower()] or snake_case(family)))
             or "unknown",
         tag = tag,

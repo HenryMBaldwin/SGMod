@@ -19,19 +19,21 @@ struct Content {
     items: Vec<ContentItem>,
     #[serde(default)]
     unlocks: Vec<ContentUnlock>,
+    #[serde(default)]
+    kinds: Vec<String>,
 }
 
-/// An unlock in content.json: its id, or its id and the kind of item it unlocks.
+/// An unlock in content.json: its id, or its id and the card the game's unlock screen shows it with.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum ContentUnlock {
     Id(String),
-    WithKind { id: String, kind: Option<String> },
+    WithCard { id: String, card: Option<String> },
 }
 
-/// The progression family the game's unlock screen shows for a kind of item.
-fn screen_family(kind: &str) -> Option<&'static str> {
-    Some(match kind {
+/// The progression family the game's unlock screen shows with a card.
+fn card_family(card: &str) -> Option<&'static str> {
+    Some(match card {
         "seed" => "Progression.Item",
         "relic" => "Progression.Utility",
         "calling" => "Progression.Mushroom",
@@ -46,6 +48,14 @@ struct ContentItem {
     id: String,
     from: Option<String>,
     kind: Option<String>,
+}
+
+/// Whether a mod can name a kind of item this: a letter, then letters, digits and underscores.
+fn is_kind_id(id: &str) -> bool {
+    id.starts_with(|first: char| first.is_ascii_alphabetic())
+        && id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_')
 }
 
 /// The result of declaring a mod's tags.
@@ -99,29 +109,49 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
                 item.id
             ),
         };
-        let Some(family) = families.get(kind) else {
-            bail!(
+        let family = match (families.get(kind), kind.split_once('.')) {
+            (Some(family), _) => family.clone(),
+            (None, _) if content.kinds.iter().any(|own| own == kind) => {
+                format!("Mod.{owner}.{kind}")
+            }
+            (None, Some((kind_owner, kind_id)))
+                if is_kind_id(kind_id) && !kind_owner.is_empty() =>
+            {
+                format!("Mod.{kind_owner}.{kind_id}")
+            }
+            _ => bail!(
                 "{}: {}: unknown item kind {kind:?}",
                 content_path.display(),
                 item.id
-            );
+            ),
         };
         lines.push(format!(
             "GameplayTagList=(Tag=\"Item.{family}.{owner}_{}\",DevComment=\"SGMod {}\")",
             item.id, name
         ));
     }
+    for kind in &content.kinds {
+        if !is_kind_id(kind) || families.contains_key(kind) {
+            bail!(
+                "{}: kind {kind:?} must be a letter, then letters, digits and underscores, and not one of the game's kinds",
+                content_path.display()
+            );
+        }
+        lines.push(format!(
+            "GameplayTagList=(Tag=\"Item.Mod.{owner}.{kind}\",DevComment=\"SGMod {name}\")"
+        ));
+    }
     for unlock in &content.unlocks {
-        let (id, kind) = match unlock {
+        let (id, card) = match unlock {
             ContentUnlock::Id(id) => (id, None),
-            ContentUnlock::WithKind { id, kind } => (id, kind.as_deref()),
+            ContentUnlock::WithCard { id, card } => (id, card.as_deref()),
         };
-        let parent = match kind {
+        let parent = match card {
             None => "Progression.Mod".to_string(),
-            Some(kind) => match screen_family(kind) {
+            Some(card) => match card_family(card) {
                 Some(family) => format!("{family}.Mod"),
                 None => bail!(
-                    "content.json: unlock {id} has kind {kind:?}; it must be seed, relic, calling, weapon or class"
+                    "content.json: unlock {id} has card {card:?}; it must be seed, relic, calling, weapon or class"
                 ),
             },
         };
@@ -236,6 +266,24 @@ mod tests {
             "{written}"
         );
 
+        let (_folder, project, game) = setup(Some(
+            r#"{ "kinds": ["hat"], "items": [
+                { "id": "Crown", "kind": "hat", "from": "seed:HealStatBuff" },
+                { "id": "Ring", "kind": "Jewels.ring", "asset": "/Game/Mods/MyMod/Item_Ring.Item_Ring" } ] }"#,
+        ));
+        let declared = declare(&project, &game).unwrap().unwrap();
+        let written = std::fs::read_to_string(&declared.file).unwrap();
+        for tag in [
+            "Item.Mod.MyMod.hat",
+            "Item.Mod.MyMod.hat.MyMod_Crown",
+            "Item.Mod.Jewels.ring.MyMod_Ring",
+        ] {
+            assert!(
+                written.contains(&format!("Tag=\"{tag}\"")),
+                "{tag}: {written}"
+            );
+        }
+
         let (_folder, project, game) = setup(Some(r#"{ "items": [ { "id": "Bare" } ] }"#));
         let error = declare(&project, &game).unwrap_err().to_string();
         assert!(
@@ -247,7 +295,7 @@ mod tests {
     #[test]
     fn writes_a_progression_tag_per_unlock() {
         let (_folder, project, game) = setup(Some(
-            r#"{ "unlocks": ["Crown", { "id": "Thorn", "kind": "seed" }] }"#,
+            r#"{ "unlocks": ["Crown", { "id": "Thorn", "card": "seed" }] }"#,
         ));
         let declared = declare(&project, &game).unwrap().unwrap();
         assert_eq!(declared.added, 2);

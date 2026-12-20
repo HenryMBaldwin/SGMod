@@ -1,5 +1,5 @@
 {
-  "unlocks": [{ "id": "Thorn", "kind": "seed" }],
+  "unlocks": [{ "id": "Thorn", "card": "seed" }],
   "items": [
     {
       "id": "Thorn",

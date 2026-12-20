@@ -39,14 +39,14 @@ return {
 { "items": [
   { "id": "Both", "kind": "seed", "asset": "/Game/A.A", "from": "seed:HealStatBuff", "price": 3 },
   { "id": "NoKind", "asset": 4 },
-  { "id": "Stray", "from": "seed:HealStatBuff", "kind": "seed" }
+  { "id": "Stray", "from": "seed:HealStatBuff", "kind": 4 }
 ] }]])
             for _, expected in ipairs({
                 "items[1] (Both): give from or asset, not both",
                 "items[1] (Both): price belongs in the asset when the item has one",
                 "items[2] (NoKind): asset must be a string",
                 'items[2] (NoKind): kind must be an item kind, such as "seed"',
-                "items[3] (Stray): kind is for an item with an asset",
+                'items[3] (Stray): kind must be an item kind, such as "hat"',
             }) do
                 assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
             end

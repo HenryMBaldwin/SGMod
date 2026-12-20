@@ -28,6 +28,7 @@ Sgmod.content = {
 }
 Sgmod.register = {
     item = require("sgmod.register.items").item,
+    kind = require("sgmod.register.kinds").declare,
     curse = require("sgmod.register.curses").curse,
     encounter = require("sgmod.register.encounters").encounter,
     drop = require("sgmod.register.drops").drop,

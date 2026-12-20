@@ -1,4 +1,4 @@
--- Gives an unlock declared with kind "seed" and records what the game's pending unlocks and unlock screen hold for it.
+-- Gives an unlock declared with card "seed" and records what the game's pending unlocks and unlock screen hold for it.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")

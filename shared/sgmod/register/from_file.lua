@@ -40,8 +40,8 @@ local function item_reference(value)
     if type(value) ~= "string" then
         return nil
     end
-    local kind, id = value:match("^([%w_]+):(.+)$")
-    if kind and game_paths.item_families[kind] then
+    local kind, id = value:match("^([%w_.]+):(.+)$")
+    if kind and (game_paths.item_families[kind] or kind:find(".", 1, true)) then
         return { kind = kind, id = id }
     end
     return nil
@@ -73,7 +73,7 @@ local function check_entry(entry, label, problems)
         if type(entry.asset) ~= "string" then
             problem("asset must be a string")
         end
-        if type(entry.kind) ~= "string" or not game_paths.item_families[entry.kind] then
+        if type(entry.kind) ~= "string" then
             problem('kind must be an item kind, such as "seed"')
         end
         for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon", "set" }) do
@@ -83,8 +83,8 @@ local function check_entry(entry, label, problems)
         end
         return
     end
-    if entry.kind ~= nil then
-        problem("kind is for an item with an asset")
+    if entry.kind ~= nil and type(entry.kind) ~= "string" then
+        problem('kind must be an item kind, such as "hat"')
     end
     if not item_reference(entry.from) then
         problem('from must be "<kind>:<id>", such as "seed:HealStatBuff"')
@@ -278,11 +278,11 @@ local function check_edit(entry, label, problems)
 end
 
 local function check_unlock(entry, label, problems)
-    local id, kind = entry, nil
+    local id, card = entry, nil
     if type(entry) == "table" then
-        id, kind = entry.id, entry.kind
+        id, card = entry.id, entry.card
         for key in pairs(entry) do
-            if key ~= "id" and key ~= "kind" then
+            if key ~= "id" and key ~= "card" then
                 problems[#problems + 1] = label .. ": unknown field " .. tostring(key)
             end
         end
@@ -290,15 +290,24 @@ local function check_unlock(entry, label, problems)
     if type(id) ~= "string" or not id:match("^[%w_]+$") then
         problems[#problems + 1] = label .. ": must be an id of letters, digits and underscores"
     end
-    local kinds = require("sgmod.unlocks").screen_kinds()
-    if kind ~= nil and not table.concat(kinds, " "):find("%f[%w]" .. tostring(kind) .. "%f[%W]") then
-        problems[#problems + 1] = label .. ": kind must be one of " .. table.concat(kinds, ", ")
+    local cards = require("sgmod.unlocks").cards()
+    if card ~= nil and not table.concat(cards, " "):find("%f[%w]" .. tostring(card) .. "%f[%W]") then
+        problems[#problems + 1] = label .. ": card must be one of " .. table.concat(cards, ", ")
+    end
+end
+
+local function check_kind(entry, label, problems)
+    if not require("sgmod.register.kinds").is_id(entry) then
+        problems[#problems + 1] = label .. ": must be a letter, then letters, digits and underscores"
+    elseif game_paths.item_families[entry] then
+        problems[#problems + 1] = label .. ": " .. entry .. " is one of the game's kinds"
     end
 end
 
 ---@class SG.ContentFile
 ---@field items table[]
----@field unlocks (string|{ id: string, kind: string? })[]
+---@field unlocks (string|{ id: string, card: string? })[]
+---@field kinds string[]
 ---@field drops table[]
 ---@field edits table[]
 ---@field enemies table[]
@@ -326,6 +335,7 @@ function FromFile.read(path, sections)
     local problems = {}
     for key in pairs(document) do
         local known = key == "items"
+            or key == "kinds"
             or key == "edits"
             or key == "unlocks"
             or key == "drops"
@@ -354,6 +364,7 @@ function FromFile.read(path, sections)
         end
         check_entry(entry, label, problems)
     end
+    check_list(document, "kinds", check_kind, problems)
     check_list(document, "unlocks", check_unlock, problems)
     check_list(document, "drops", check_drop, problems)
     check_list(document, "edits", check_edit, problems)
@@ -365,6 +376,7 @@ function FromFile.read(path, sections)
     end
     return {
         items = type(document.items) == "table" and document.items or {},
+        kinds = document.kinds or {},
         unlocks = document.unlocks or {},
         drops = document.drops or {},
         edits = document.edits or {},
@@ -376,7 +388,7 @@ end
 
 -- The catalog item a checked "<kind>:<id>" reference names, or nil and the reference's description.
 local function find_item(reference)
-    local kind, id = reference:match("^([%w_]+):(.+)$")
+    local kind, id = reference:match("^([%w_.]+):(.+)$")
     local item = require("sgmod.content.items").get(kind, id)
     return item, string.format("no %s named %s", kind, id)
 end
@@ -423,6 +435,7 @@ local function register_entry(owner, entry, path)
         icon = entry.icon,
         unlock = entry.unlock,
         set = entry.set,
+        kind = entry.kind,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)
@@ -534,9 +547,12 @@ end
 ---@param owner string
 ---@param content SG.ContentFile
 function FromFile.register_unlocks_and_drops(owner, content)
+    for _, id in ipairs(content.kinds) do
+        require("sgmod.register.kinds").declare_for(owner, id)
+    end
     for _, entry in ipairs(content.unlocks) do
         if type(entry) == "table" then
-            require("sgmod.unlocks").declare_for(owner, entry.id, entry.kind)
+            require("sgmod.unlocks").declare_for(owner, entry.id, entry.card)
         else
             require("sgmod.unlocks").declare_for(owner, entry)
         end

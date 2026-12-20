@@ -52,6 +52,7 @@ local test_files = {
     "test_events",
     "test_ui",
     "test_attach",
+    "test_kinds",
     "test_interactable",
     "test_enemies",
     "test_curses",

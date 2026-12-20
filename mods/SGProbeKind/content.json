@@ -1,0 +1,14 @@
+{
+  "kinds": ["hat"],
+  "unlocks": [{ "id": "Crown", "card": "calling" }],
+  "items": [
+    {
+      "id": "Crown",
+      "kind": "hat",
+      "from": "attribute:Strength",
+      "name": "Probe Crown",
+      "description": "A hat that makes its wearer stronger.",
+      "unlock": "Crown"
+    }
+  ]
+}

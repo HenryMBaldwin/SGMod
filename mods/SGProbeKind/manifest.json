@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeKind",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Declares a kind of item, adds one item of it and records what the game does with it.",
+  "dependencies": []
+}

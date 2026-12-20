@@ -13,13 +13,20 @@ local warned_tags = false
 
 local tag_struct = tags.struct
 
+-- Gives the item new_tag in place of old_tag, with the parent tags of what it then holds, which the game's queries match.
 local function retag(object, old_tag, new_tag)
-    local container, parents = {}, {}
+    local container, parents, seen = {}, {}, {}
     for _, name in ipairs(tags.names(object.ItemTagContainer.GameplayTags)) do
-        container[#container + 1] = tag_struct(name == old_tag and new_tag or name)
-    end
-    for _, name in ipairs(tags.names(object.ItemTagContainer.ParentTags)) do
-        parents[#parents + 1] = tag_struct(name)
+        name = name == old_tag and new_tag or name
+        container[#container + 1] = tag_struct(name)
+        local parent = name:match("^(.+)%.[^.]+$")
+        while parent do
+            if not seen[parent] then
+                seen[parent] = true
+                parents[#parents + 1] = tag_struct(parent)
+            end
+            parent = parent:match("^(.+)%.[^.]+$")
+        end
     end
     object.ItemTag = tag_struct(new_tag)
     object.ItemTagContainer = { GameplayTags = container, ParentTags = parents }
@@ -41,11 +48,18 @@ function Register.add(item)
         error("Register.add: item must come from Clone.item or Asset.item", 2)
     end
     local source_tag = item.source and item.source.tag
-    local family = game_paths.item_families[item.kind] or (source_tag and source_tag:match("^Item%.([^.]+)%."))
-    if not family then
-        return false, "the source item has no Item.<Family>.<Name> tag: " .. tostring(source_tag)
-    end
     local mod_name = item.owner or require("sgmod.mod").find_name() or "unknown"
+    local family, kind = require("sgmod.register.kinds").resolve(mod_name, item.kind)
+    if not family then
+        family = source_tag and source_tag:match("^Item%.([^.]+)%.")
+        if item.kind_given or not family then
+            return false,
+                item.kind_given and kind
+                    or ("the source item has no Item.<Family>.<Name> tag: " .. tostring(source_tag))
+        end
+    else
+        item.kind = kind
+    end
     local id = tags.owner(mod_name) .. "_" .. item.local_id
     local tag = "Item." .. family .. "." .. id
     local manager = require("sgmod.find").first(game_paths.short_name(game_paths.classes.asset_manager))
@@ -94,7 +108,7 @@ end
 ---@field id string Unique within the mod: letters, digits and underscores.
 ---@field from (SG.Item|string)? The item to copy, or "<kind>:<id>" such as "seed:HealStatBuff".
 ---@field asset string? An item asset in the mod's pak, such as "/Game/Mods/MyMod/Item_Ember.Item_Ember". Not with from.
----@field kind SG.ItemKind? What the game treats an asset item as. Required with asset.
+---@field kind SG.ItemKind? One of the game's kinds or a mod's, such as "hat" or "Hats.hat". Required with asset; a copy takes its source's kind without it.
 ---@field name string? Display name. Not with asset.
 ---@field description string? Supports the game's rich text. Not with asset.
 ---@field rarity ("common"|"rare"|"legendary")? Not with asset.
@@ -113,9 +127,9 @@ local function resolve(value, field)
     end
     local kind, id
     if type(value) == "string" then
-        kind, id = value:match("^([%w_]+):(.+)$")
+        kind, id = value:match("^([%w_.]+):(.+)$")
     end
-    if not kind or not game_paths.item_families[kind] then
+    if not kind or not (game_paths.item_families[kind] or kind:find(".", 1, true)) then
         return nil, string.format('options.%s must be an item or "<kind>:<id>"', field), true
     end
     local item = items.get(kind, id)
@@ -158,7 +172,7 @@ function Register.item(options)
         if not source then
             return nil, source_err
         end
-        local changes = { id = options.id, unlock = options.unlock }
+        local changes = { id = options.id, unlock = options.unlock, kind = options.kind }
         for _, field in ipairs(COPY_FIELDS) do
             changes[field] = options[field]
         end
