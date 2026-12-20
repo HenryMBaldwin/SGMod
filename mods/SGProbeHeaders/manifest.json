@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeHeaders",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Has UE4SS write C++ headers for the game's classes, for the ModKit's stand-ins.",
+  "dependencies": []
+}

@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeStandIns",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Loads an item and effect built against stand-ins of the game's classes, equips the item and checks its effect.",
+  "dependencies": []
+}
