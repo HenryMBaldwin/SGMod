@@ -1,0 +1,9 @@
+{
+  "items": [
+    {
+      "id": "FusedRoot",
+      "kind": "seed",
+      "asset": "/Game/Mods/SGFusedRoot/Item_FusedRoot.Item_FusedRoot"
+    }
+  ]
+}

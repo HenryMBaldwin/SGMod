@@ -898,6 +898,9 @@ SGMod adds it to the game like any other new item, and gives it the tag
 editor. An item with an `asset` takes its name, price and the rest from the
 asset, so those fields aren't allowed beside it.
 
+`examples/SGFusedRoot` is a mod made this way, with the script that built its
+assets.
+
 In Lua, pass the same fields to `sg.register.item`:
 `sg.register.item({ id = "Ember", kind = "seed", asset = path })`.
 

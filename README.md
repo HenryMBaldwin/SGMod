@@ -42,6 +42,8 @@ starting point. You don't need them to play.
   any other seed. It has no Lua, only a `content.json`.
 - `examples/SGEliteSpoils` gives elite enemies and the Berserker boss a chance
   to drop an item when they die. It also has only a `content.json`.
+- `examples/SGFusedRoot` adds a seed with an effect of its own, built in Unreal
+  Editor and shipped in the mod's pak.
 
 Each example is a mod project like the ones the guide shows you how to create.
 To try one, open its folder and run `sgmod dev`.

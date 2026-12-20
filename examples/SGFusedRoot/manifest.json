@@ -1,0 +1,7 @@
+{
+  "name": "SGFusedRoot",
+  "version_number": "0.1.0",
+  "website_url": "https://github.com/HenryMBaldwin/sgmod",
+  "description": "Adds a seed that gives 3 Dexterity and 2 Strength, an effect no game item has.",
+  "dependencies": []
+}
