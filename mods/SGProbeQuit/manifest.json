@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeQuit",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Starts the game to the hub and quits, for checking what Steam Cloud syncs at launch.",
+  "dependencies": []
+}

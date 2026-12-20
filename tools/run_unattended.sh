@@ -195,6 +195,8 @@ restore() {
             rm -rf "$saves"
             mkdir -p "$saves"
             cp -a "$save_backup/." "$saves/"
+            # Steam Cloud keeps whichever copy is newer, so the restored saves get the current time.
+            find "$saves" -type f -exec touch {} +
             # Steam Cloud downloads a deleted file again, so a ledger the run created is emptied instead.
             if [[ $had_ledger -eq 1 && ! -e "$saves/$ledger" && -d "$saves/Steam" ]]; then
                 printf 'return {\n    unlocks = {},\n}\n' >"$saves/$ledger"
