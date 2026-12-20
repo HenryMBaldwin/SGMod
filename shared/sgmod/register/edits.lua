@@ -50,8 +50,18 @@ local FIELDS = {
             return can_drop
         end,
     },
+    unlock = {
+        property = "UnlockedTag",
+        value = function(tag)
+            return require("sgmod.core.tags").struct(tag)
+        end,
+        -- Kept as the tag's name: the struct read from the item is the one an edit overwrites.
+        read = function(object)
+            return object.UnlockedTag.TagName:ToString()
+        end,
+    },
 }
-local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "icon", "can_drop" }
+local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "icon", "can_drop", "unlock" }
 
 ---@class SG.ItemEdit
 ---@field name string?
@@ -60,6 +70,7 @@ local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "
 ---@field price integer?
 ---@field effect_from SG.Item? An item whose gameplay effect this item applies instead of its own.
 ---@field can_drop boolean? false stops the game offering the item.
+---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 
 ---@class SG.EditHandle
@@ -86,7 +97,8 @@ local function apply(entry)
         if winners[field] then
             entry.object[spec.property] = spec.value(winners[field].fields[field])
         elseif entry.originals[field] then
-            entry.object[spec.property] = entry.originals[field].value
+            local original = entry.originals[field].value
+            entry.object[spec.property] = spec.read and spec.value(original) or original
             entry.originals[field] = nil
         end
     end
@@ -112,6 +124,9 @@ local function check(item, fields, level)
         if icon_error then
             error(name .. ": fields.icon: " .. icon_error, level)
         end
+    end
+    if fields.unlock ~= nil and not require("sgmod.unlocks").is_item_option(fields.unlock) then
+        error(name .. ": fields.unlock must be an unlock's id or tag, or false for none", level)
     end
     if fields.rarity ~= nil and RARITY_VALUES[fields.rarity] == nil then
         error(name .. ': fields.rarity must be "common", "rare" or "legendary"', level)
@@ -148,13 +163,18 @@ function Edits.add(owner, item, fields)
     end
     for field in pairs(fields) do
         if not entry.originals[field] then
-            entry.originals[field] = { value = item.object[FIELDS[field].property] }
+            local spec = FIELDS[field]
+            entry.originals[field] = { value = spec.read and spec.read(item.object) or item.object[spec.property] }
         end
         for _, earlier in ipairs(entry.edits) do
             if earlier.fields[field] ~= nil and earlier.owner ~= owner then
                 log.core:warn("%s's %s for %s replaces %s's", owner, field, tostring(item.id), earlier.owner)
             end
         end
+    end
+    if fields.unlock ~= nil then
+        fields = util.merge(fields, {})
+        fields.unlock = require("sgmod.unlocks").item_tag(owner, fields.unlock)
     end
     local handle = setmetatable({ item = item, owner = owner, fields = fields, active = true }, EditHandle)
     entry.edits[#entry.edits + 1] = handle

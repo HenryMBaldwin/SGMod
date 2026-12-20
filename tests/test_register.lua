@@ -149,6 +149,38 @@ return {
     },
 
     {
+        "an item's unlock option sets the unlock it needs, on a copy and on an asset item",
+        function(stub)
+            allow_construction(stub)
+            asset_manager(stub)
+            tag_library(stub, {})
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {})
+            source.object.UnlockedTag = { TagName = FName("Progression.Item.TemporaryHeals") }
+            local function unlock_of(item)
+                return item.object.UnlockedTag.TagName:ToString()
+            end
+            local kept = assert(sg.register.item({ id = "Kept", from = source }))
+            assert(unlock_of(kept) == "Progression.Item.TemporaryHeals")
+            local open = assert(sg.register.item({ id = "Open", from = source, unlock = false }))
+            assert(unlock_of(open) == "None")
+            local own = assert(sg.register.item({ id = "Own", from = source, unlock = "Crown" }))
+            assert(unlock_of(own):match("^Progression%.Mod%..+%.Crown$"), unlock_of(own))
+            local tagged =
+                assert(sg.register.item({ id = "Tagged", from = source, unlock = "Progression.Weapon.Mace" }))
+            assert(unlock_of(tagged) == "Progression.Weapon.Mace")
+            assert(unlock_of(source) == "Progression.Item.TemporaryHeals")
+            local path = "/Game/Mods/SomeMod/Item_Ember.Item_Ember"
+            stub.loadable[path] = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {}).object
+            local asset = assert(sg.register.item({ id = "Ember", kind = "seed", asset = path, unlock = false }))
+            assert(unlock_of(asset) == "None")
+            ---@diagnostic disable-next-line: assign-type-mismatch
+            local ok, err = pcall(sg.register.item, { id = "Bad", from = source, unlock = true })
+            assert(not ok and tostring(err):find("options.unlock must be an unlock's id or tag", 1, true), err)
+        end,
+    },
+
+    {
         "sg.register.item adds an item asset and rejects options that do not fit",
         function(stub)
             local _, entries = asset_manager(stub)

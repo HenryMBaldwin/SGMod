@@ -11,6 +11,7 @@ local Asset = {}
 ---@class SG.AssetItemOptions
 ---@field id string Unique within the mod: letters, digits and underscores.
 ---@field kind SG.ItemKind What the game treats it as, such as "seed" or "relic".
+---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 
 ---@class SG.AssetItem : SG.Item
 ---@field local_id string The id it was made with.
@@ -25,6 +26,9 @@ local function check_options(path, options)
     end
     if type(options.kind) ~= "string" or not game_paths.item_families[options.kind] then
         error(name .. ': options.kind must be an item kind, such as "seed"', 4)
+    end
+    if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
+        error(name .. ": options.unlock must be an unlock's id or tag, or false for none", 4)
     end
 end
 
@@ -54,6 +58,9 @@ function Asset.make(owner, path, options)
         return object.ItemTagContainer
     end) == nil then
         return nil, string.format("%s is a %s, not an item asset", path, class_name)
+    end
+    if options.unlock ~= nil then
+        object.UnlockedTag = require("sgmod.core.tags").struct(require("sgmod.unlocks").item_tag(owner, options.unlock))
     end
     local entry = items.describe(object) --[[@as SG.AssetItem]]
     entry.id = options.id

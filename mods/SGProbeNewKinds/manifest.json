@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeNewKinds",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Copies one calling, weapon, class and relic and checks whether the game's item lists and content lists include the copies.",
+  "dependencies": []
+}

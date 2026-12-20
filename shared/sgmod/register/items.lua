@@ -101,6 +101,7 @@ end
 ---@field price integer? Not with asset.
 ---@field effect_from (SG.Item|string)? An item, or "<kind>:<id>", whose effect the copy has. Not with asset.
 ---@field icon string? A texture's full path. Not with asset.
+---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 
 local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon" }
 
@@ -144,7 +145,10 @@ function Register.item(options)
                 error(string.format("%s: options.%s belongs in the asset when asset is given", api, field), 2)
             end
         end
-        item, err = require("sgmod.register.asset").item(options.asset, { id = options.id, kind = options.kind })
+        item, err = require("sgmod.register.asset").item(
+            options.asset,
+            { id = options.id, kind = options.kind, unlock = options.unlock }
+        )
     else
         local source, source_err, malformed = resolve(options.from, "from")
         if malformed then
@@ -153,7 +157,7 @@ function Register.item(options)
         if not source then
             return nil, source_err
         end
-        local changes = { id = options.id }
+        local changes = { id = options.id, unlock = options.unlock }
         for _, field in ipairs(COPY_FIELDS) do
             changes[field] = options[field]
         end

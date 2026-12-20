@@ -18,6 +18,7 @@ local EDIT_FIELDS = {
     effect_from = true,
     can_drop = true,
     icon = true,
+    unlock = true,
 }
 local ITEM_FIELDS = {
     id = true,
@@ -30,6 +31,7 @@ local ITEM_FIELDS = {
     price = true,
     effect_from = true,
     icon = true,
+    unlock = true,
 }
 
 local function item_reference(value)
@@ -58,6 +60,9 @@ local function check_entry(entry, label, problems)
     end
     if type(entry.id) ~= "string" or not entry.id:match("^[%w_]+$") then
         problem("id must be letters, digits and underscores")
+    end
+    if entry.unlock ~= nil and not require("sgmod.unlocks").is_item_option(entry.unlock) then
+        problem("unlock must be an unlock's id or tag, or false for none")
     end
     if entry.asset ~= nil then
         if entry.from ~= nil then
@@ -254,6 +259,9 @@ local function check_edit(entry, label, problems)
     if entry.can_drop ~= nil and type(entry.can_drop) ~= "boolean" then
         problem("can_drop must be true or false")
     end
+    if entry.unlock ~= nil and not require("sgmod.unlocks").is_item_option(entry.unlock) then
+        problem("unlock must be an unlock's id or tag, or false for none")
+    end
 end
 
 local function check_unlock(entry, label, problems)
@@ -348,8 +356,11 @@ local function find_item(reference)
 end
 
 local function register_asset(owner, entry, path)
-    local item, asset_error =
-        require("sgmod.register.asset").make(owner, entry.asset, { id = entry.id, kind = entry.kind })
+    local item, asset_error = require("sgmod.register.asset").make(
+        owner,
+        entry.asset,
+        { id = entry.id, kind = entry.kind, unlock = entry.unlock }
+    )
     if not item then
         return false, string.format("%s: %s: %s", path, entry.id, asset_error)
     end
@@ -384,6 +395,7 @@ local function register_entry(owner, entry, path)
         price = entry.price,
         effect_from = effect_from,
         icon = entry.icon,
+        unlock = entry.unlock,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)

@@ -34,6 +34,24 @@ function Unlocks.tag(mod_name, id)
 end
 
 -- A bare id is the calling mod's. A full tag is used as given.
+--- The tag an item's unlock option names for a mod: none for false, a full tag as given, else the mod's unlock.
+---@param owner string
+---@param unlock string|false
+---@return string tag
+function Unlocks.item_tag(owner, unlock)
+    if unlock == false then
+        return "None"
+    end
+    return unlock:find(".", 1, true) and unlock or Unlocks.tag(owner, unlock)
+end
+
+--- Whether a value is a valid unlock option for an item: false, or a non-empty string.
+---@param unlock any
+---@return boolean
+function Unlocks.is_item_option(unlock)
+    return unlock == false or (type(unlock) == "string" and unlock ~= "")
+end
+
 local function resolve(function_name, unlock)
     arguments.check(function_name, "unlock", unlock, "string", false, 4)
     if unlock:find(".", 1, true) then

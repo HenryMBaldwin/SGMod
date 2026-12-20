@@ -496,20 +496,23 @@ one.
 
 Each item has these fields:
 
-| Field         | Required | Meaning                                                          |
-| ------------- | -------- | ---------------------------------------------------------------- |
-| `id`          | yes      | Letters, digits and underscores, unique within your mod.         |
-| `from`        | yes      | The item to copy, as `<kind>:<id>`.                              |
-| `name`        |          | The name the game shows.                                         |
-| `description` |          | Supports the game's markup, such as `<Math>1</>`.                |
-| `rarity`      |          | `common`, `rare` or `legendary`.                                 |
-| `price`       |          | A whole number.                                                  |
-| `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy takes.          |
-| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`. |
+| Field         | Required | Meaning                                                                          |
+| ------------- | -------- | -------------------------------------------------------------------------------- |
+| `id`          | yes      | Letters, digits and underscores, unique within your mod.                         |
+| `from`        | yes      | The item to copy, as `<kind>:<id>`.                                              |
+| `name`        |          | The name the game shows.                                                         |
+| `description` |          | Supports the game's markup, such as `<Math>1</>`.                                |
+| `rarity`      |          | `common`, `rare` or `legendary`.                                                 |
+| `price`       |          | A whole number.                                                                  |
+| `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy takes.                          |
+| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.                 |
+| `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
+| `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
 
 Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
-The copy keeps everything you don't change from the original, including its icon
-and deity.
+The copy keeps everything you don't change from the original, including its
+icon, its deity and the unlock it needs. A copy of a weapon the player hasn't
+unlocked stays hidden until you give it another `unlock`.
 
 An icon comes from your mod's pak. Import the picture into your Unreal project
 as a texture (see "Meshes, textures and other assets" below), and give its path.

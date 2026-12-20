@@ -149,4 +149,27 @@ return {
             end
         end,
     },
+
+    {
+        "an edit's unlock changes what the item needs and removing it restores the game's",
+        function(stub)
+            local sg = require("sgmod")
+            local item = seed(stub)
+            item.object.UnlockedTag = { TagName = FName("Progression.Item.TemporaryHeals") }
+            local function unlock()
+                return item.object.UnlockedTag.TagName:ToString()
+            end
+            local open = sg.register.edit(item, { unlock = false })
+            assert(unlock() == "None")
+            local own = sg.register.edit(item, { unlock = "Crown" })
+            assert(unlock():match("^Progression%.Mod%..+%.Crown$"), unlock())
+            own:remove()
+            assert(unlock() == "None")
+            open:remove()
+            assert(unlock() == "Progression.Item.TemporaryHeals")
+            ---@diagnostic disable-next-line: assign-type-mismatch
+            local ok, err = pcall(sg.register.edit, item, { unlock = 3 })
+            assert(not ok and tostring(err):find("fields.unlock must be an unlock's id or tag", 1, true), err)
+        end,
+    },
 }

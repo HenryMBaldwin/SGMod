@@ -2,6 +2,7 @@
 
 local arguments = require("sgmod.core.arguments")
 local items = require("sgmod.content.items")
+local tags = require("sgmod.core.tags")
 local util = require("sgmod.core.util")
 
 local Clone = {}
@@ -14,6 +15,7 @@ local Clone = {}
 ---@field price integer?
 ---@field effect_from SG.Item? An item whose gameplay effect the clone applies instead of its source's.
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
+---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
@@ -36,7 +38,10 @@ local function find_existing(name, class)
     return nil
 end
 
-local function apply(object, options)
+local function apply(object, options, owner)
+    if options.unlock ~= nil then
+        object.UnlockedTag = tags.struct(require("sgmod.unlocks").item_tag(owner, options.unlock))
+    end
     if options.name then
         object.ItemName = FText(options.name)
     end
@@ -69,6 +74,9 @@ local function check_options(source, options)
     arguments.check(name, "options.name", options.name, "string", true)
     arguments.check(name, "options.description", options.description, "string", true)
     arguments.check(name, "options.icon", options.icon, "string", true)
+    if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
+        error(name .. ": options.unlock must be an unlock's id or tag, or false for none", 4)
+    end
     if options.rarity ~= nil and RARITY_VALUES[options.rarity] == nil then
         error(name .. ': options.rarity must be "common", "rare" or "legendary"', 4)
     end
@@ -115,7 +123,7 @@ function Clone.make(owner, source, options)
         if not util.valid(object) then
             error("StaticConstructObject returned no object")
         end
-        apply(object, options)
+        apply(object, options, owner)
         return object
     end)
     if not ok then
