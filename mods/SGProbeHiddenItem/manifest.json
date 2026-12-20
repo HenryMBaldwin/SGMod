@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeHiddenItem",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks where the game lists hidden items whose unlock a player holds.",
+  "dependencies": []
+}

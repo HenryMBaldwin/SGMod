@@ -667,8 +667,9 @@ right of the screen, the same way it shows its own rewards:
 sg.unlocks.grant("ValiCirclet", nil, { message = "Vali's Circlet" })
 ```
 
-The game's unlock screen at the end of a run lists only unlocks that belong to
-one of its items, so a mod's unlock doesn't appear there.
+The game's unlock screen at the end of a run doesn't show a mod's unlock. It
+only lists tags from the game's own unlock families, and SGMod puts mod unlocks
+under `Progression.Mod`.
 
 If the game starts while a mod's tag file is missing, it drops that mod's
 unlocks from the save the next time it writes it. SGMod keeps its own record of
