@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeEnemyStats",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Changes an enemy's stats from content.json and reads what one spawned in the test room has. Run with SGTestRoom.",
+  "dependencies": []
+}

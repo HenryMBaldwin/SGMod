@@ -1,4 +1,4 @@
--- Starts a run and loads a plain lit room from this mod's pak.
+-- Starts a run that opens in a plain lit room from this mod's pak, for other probes to work in.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -26,6 +26,8 @@ local ACTIONS = {
 local START_PORTAL = "/Game/Blueprints/Portal/BP_Portal_StartGame.BP_Portal_StartGame_C"
 local report = { steps = {}, status = "partial", rolls = {} }
 local loads = 0
+-- A probe that runs in the room sets this, and then quits the game itself.
+local GUEST_VARIABLE = "SGTestRoom.Guest"
 
 local function step(name, value)
     report.steps[#report.steps + 1] = { name = name, value = value }
@@ -47,7 +49,9 @@ local function finish()
     report.status = "complete"
     util.save_table(capture_directory .. "/report.lua", report)
     util.write_file(capture_directory .. "/complete", report.status .. "\n")
-    if mod.config.quit_when_complete then
+    ---@diagnostic disable-next-line: redundant-parameter
+    local has_guest = ModRef:GetSharedVariable(GUEST_VARIABLE)
+    if mod.config.quit_when_complete and not has_guest then
         sg.timer.after_frames(30, function()
             local controller = sg.player.controller()
             pcall(function()
@@ -255,73 +259,6 @@ local function redirect_first_stages()
     return #FIRST_STAGES
 end
 
-local COMMONER = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
-
-local CURSE = "/Game/Mods/SGTestRoom/CA_TestCurse.CA_TestCurse"
-
-local function active_curses()
-    ---@type any
-    local manager = FindFirstOf("NG_CurseManager")
-    local names = {}
-    for _, curse in ipairs(util.list(manager:GetActiveCurses())) do
-        names[#names + 1] = util.name(curse)
-    end
-    return #names .. ": " .. table.concat(names, ", ")
-end
-
--- Adds the pak's curse to the game's curse list and asks the game to apply it.
-local function test_curse()
-    ---@type any
-    local manager = sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
-    ---@type any
-    local curse = attempt("load the curse", function()
-        local loaded = sg.assets.load(CURSE)
-        return loaded
-    end)
-    attempt("curse asset", function()
-        return string.format(
-            "%s, name %s, weight %s, card %s",
-            curse:GetClass():GetFullName(),
-            curse.Name:ToString(),
-            tostring(curse.Weight),
-            kismet():Conv_SoftClassReferenceToString(curse.Class):ToString()
-        )
-    end)
-    attempt("the curse from content.json is in the game's list", function()
-        local count, found = #manager.Curses, false
-        for _, listed in ipairs(util.list(manager.Curses)) do
-            found = found or util.address(listed) == util.address(curse)
-        end
-        return string.format("%d curses, ours among them: %s", count, tostring(found))
-    end)
-    attempt("make it the only curse", function()
-        manager.Curses = { curse }
-        return #manager.Curses
-    end)
-end
-
-local function spawn_commoner(done)
-    ---@type any
-    local enemy = attempt("spawn a commoner", function()
-        ---@type any
-        local pawn = sg.player.controller().Pawn
-        local location = pawn:K2_GetActorLocation()
-        return pawn:GetWorld():SpawnActor(sg.assets.load(COMMONER), {
-            X = location.X + 1500,
-            Y = location.Y + 1500,
-            Z = location.Z + 50,
-        }, { Pitch = 0, Yaw = 0, Roll = 0 })
-    end)
-    sg.timer.after(3000, function()
-        attempt("commoner health", function()
-            local component =
-                enemy:GetComponentByClass(sg.assets.find("/Script/NinjaGarden.NG_SharedAttributeComponent"))
-            return string.format("max %s, now %s", tostring(component:GetMaxHealth()), tostring(component:GetHealth()))
-        end)
-        done()
-    end)
-end
-
 local room_started = false
 local function report_room()
     room_started = true
@@ -338,14 +275,11 @@ local function report_room()
             local location = pawn:K2_GetActorLocation()
             return string.format("%.0f, %.0f, %.0f", location.X, location.Y, location.Z)
         end)
-        spawn_commoner(function()
-            attempt("active curses", active_curses)
-            attempt("screenshot", function()
-                local controller = sg.player.controller()
-                kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
-            end)
-            sg.timer.after(3000, finish)
+        attempt("screenshot", function()
+            local controller = sg.player.controller()
+            kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
         end)
+        sg.timer.after(3000, finish)
     end)
 end
 
@@ -357,11 +291,6 @@ sg.events.on("map_loaded", function()
         if loads == 1 then
             attempt("hook rolls", hook_rolls)
             attempt("redirect the first stages", redirect_first_stages)
-            attempt("test curse", test_curse)
-            attempt("commoner stats from content.json", function()
-                local stats = assert(sg.enemies.stats("BP_Commoner", { "MaxHealth", "MovementSpeed" }))
-                return string.format("max health %s, movement speed %s", stats.MaxHealth, stats.MovementSpeed)
-            end)
             attempt("hook portal", hook_portal)
             start_run()
         elseif not room_started then
