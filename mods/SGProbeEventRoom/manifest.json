@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeEventRoom",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Declares the test room as an encounter in content.json, completes stages and records what the game loads. Run with SGTestRoom.",
+  "dependencies": []
+}

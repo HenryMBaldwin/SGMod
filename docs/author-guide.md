@@ -907,6 +907,41 @@ SGMod adds it to the curses the game rolls from when a run starts. In Lua,
 `sg.register.curse(path)` does the same and returns a handle whose `remove()`
 takes the curse out again, or nil and a reason. Curses are added on the host.
 
+### An encounter between stages
+
+After each stage of a run, the game sends the players to a room with an
+encounter, such as a shrine or the blacksmith. A mod can add encounters for the
+game to pick from. List them in `content.json`:
+
+```json
+{
+  "encounters": [
+    { "id": "Shrine", "room": "/Game/Mods/MyMod/L_Shrine.L_Shrine" },
+    {
+      "id": "Altar",
+      "actor": "/Game/Mods/MyMod/BP_Altar.BP_Altar_C",
+      "weight": 2
+    }
+  ]
+}
+```
+
+| Field    | Meaning                                                                    |
+| -------- | -------------------------------------------------------------------------- |
+| `id`     | Letters, digits and underscores, unique within your mod.                   |
+| `room`   | A map in your pak. The game loads it as the room.                          |
+| `actor`  | An actor Blueprint class. The game spawns it at the room's encounter spot. |
+| `weight` | How often the game picks the encounter. The game's own are mostly 1.       |
+
+An encounter needs `room`, `actor` or both. With only an `actor`, the game uses
+its usual room for that part of the run. A room needs `PlayerStart` actors for
+the players to appear at. The game's rooms also hold a `BP_PortalSpawner`, which
+makes the portal the players leave through.
+
+In Lua, `sg.register.encounter(options)` takes the same fields and returns a
+handle whose `remove()` takes the encounter out again. Encounters are added on
+the host.
+
 ### A Blueprint based on one of the game's Blueprints
 
 The game's Blueprints aren't in your project, so a Blueprint that uses one as

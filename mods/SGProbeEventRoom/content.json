@@ -1,0 +1,9 @@
+{
+  "encounters": [
+    { "id": "Room", "room": "/Game/Mods/SGTestRoom/L_SGTestRoom.L_SGTestRoom" },
+    {
+      "id": "Actor",
+      "actor": "/Game/Blueprints/EventShrines/BP_EventShrine_Gambling.BP_EventShrine_Gambling_C"
+    }
+  ]
+}

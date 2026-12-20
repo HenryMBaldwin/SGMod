@@ -163,6 +163,37 @@ local function check_curse(entry, label, problems)
     end
 end
 
+local ENCOUNTER_FIELDS = { id = true, room = true, actor = true, weight = true }
+
+local function check_encounter(entry, label, problems)
+    local function problem(format, ...)
+        problems[#problems + 1] = label .. ": " .. string.format(format, ...)
+    end
+    if type(entry) ~= "table" then
+        problem("must be an object")
+        return
+    end
+    for key in pairs(entry) do
+        if not ENCOUNTER_FIELDS[key] then
+            problem("unknown field %q", tostring(key))
+        end
+    end
+    if type(entry.id) ~= "string" or not entry.id:match("^[%w_]+$") then
+        problem("id must be letters, digits and underscores")
+    end
+    for _, field in ipairs({ "room", "actor" }) do
+        if entry[field] ~= nil and type(entry[field]) ~= "string" then
+            problem("%s must be a string", field)
+        end
+    end
+    if entry.room == nil and entry.actor == nil then
+        problem("needs room, actor or both")
+    end
+    if entry.weight ~= nil and (type(entry.weight) ~= "number" or entry.weight < 0) then
+        problem("weight must be a number, 0 or more")
+    end
+end
+
 local function check_enemy(entry, label, problems)
     local function problem(format, ...)
         problems[#problems + 1] = label .. ": " .. string.format(format, ...)
@@ -238,6 +269,7 @@ end
 ---@field edits table[]
 ---@field enemies table[]
 ---@field curses table[]
+---@field encounters table[]
 
 --- Reads and checks a content file, returning what it declares or every problem found.
 --- Besides items, edits, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
@@ -265,6 +297,7 @@ function FromFile.read(path, sections)
             or key == "drops"
             or key == "enemies"
             or key == "curses"
+            or key == "encounters"
         if not known and not (sections and sections[key]) then
             problems[#problems + 1] = string.format(
                 "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
@@ -292,6 +325,7 @@ function FromFile.read(path, sections)
     check_list(document, "edits", check_edit, problems)
     check_list(document, "enemies", check_enemy, problems)
     check_list(document, "curses", check_curse, problems)
+    check_list(document, "encounters", check_encounter, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
@@ -302,6 +336,7 @@ function FromFile.read(path, sections)
         edits = document.edits or {},
         enemies = document.enemies or {},
         curses = document.curses or {},
+        encounters = document.encounters or {},
     }
 end
 
@@ -405,6 +440,17 @@ function FromFile.edit(owner, path, edits)
         end
     end
     return applied
+end
+
+--- Adds the checked encounters from FromFile.read as the named mod's.
+---@param owner string
+---@param encounters table[]
+---@return integer added
+function FromFile.add_encounters(owner, encounters)
+    for _, entry in ipairs(encounters) do
+        require("sgmod.register.encounters").add(owner, entry)
+    end
+    return #encounters
 end
 
 --- Adds the checked curses from FromFile.read as the named mod's, logging each that fails. Call it once the
