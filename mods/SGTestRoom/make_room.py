@@ -3,6 +3,7 @@ import unreal
 FOLDER = "/Game/Mods/SGTestRoom"
 MATERIAL_FOLDER = "/Game/Characters/Enemies/Majin/BerserkerBoss/Materials"
 MATERIAL_NAME = "MI_BerserkerBoss_Armor"
+PORTAL_CLASS = "/Game/Blueprints/Portal/BP_Portal_EndOfLevel.BP_Portal_EndOfLevel_C"
 SIZE = 6000.0
 WALL = 800.0
 
@@ -47,6 +48,15 @@ start_class = unreal.PlayerStart
 for index in range(4):
     start = actors.spawn_actor_from_class(start_class, unreal.Vector(-2000 + index * 150, -2000, 120))
     start.set_actor_label("Start%d" % index)
+
+spawner = actors.spawn_actor_from_class(
+    unreal.load_class(None, "/Script/NinjaGarden.NG_PortalSpawner"), unreal.Vector(2000, 2000, 0)
+)
+spawner.set_actor_label("PortalSpawner")
+portal = unreal.NG_PortalInfo()
+portal.import_text('(Class="%s",UseActorTransform=True)' % PORTAL_CLASS)
+spawner.set_editor_property("portals", [portal])
+unreal.log("PROBE portals: %s" % spawner.get_editor_property("portals")[0].export_text())
 
 unreal.log("PROBE saved: %s" % levels.save_current_level())
 unreal.log("PROBE actors: %d" % len(actors.get_all_level_actors()))

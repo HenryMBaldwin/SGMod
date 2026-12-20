@@ -259,6 +259,38 @@ local function redirect_first_stages()
     return #FIRST_STAGES
 end
 
+local END_PORTAL = "/Game/Blueprints/Portal/BP_Portal_EndOfLevel.BP_Portal_EndOfLevel_C"
+local NEXT_LEVEL_MS = 20000
+
+-- Uses the room's portal and records the level the game loads next.
+local function leave_by_portal()
+    ---@type any
+    local game_state = sg.find.first("BP_Run_GameState_C")
+    local portals = actors_of(END_PORTAL)
+    if #portals == 0 then
+        return finish()
+    end
+    ---@type any
+    local portal = portals[1]
+    attempt("stand at the portal", function()
+        return stand_at(portal)
+    end)
+    sg.timer.after_frames(10, function()
+        attempt("use the portal", function()
+            local pawn = sg.player.controller().Pawn
+            local component = portal:GetComponentByClass(sg.assets.find("/Script/Engine.PrimitiveComponent"))
+            portal:PostInteract(pawn, component)
+            return util.name(component:GetClass())
+        end)
+        sg.timer.after(NEXT_LEVEL_MS, function()
+            attempt("level after the portal", function()
+                return describe_level(game_state.CurrentLevelStruct)
+            end)
+            finish()
+        end)
+    end)
+end
+
 local room_started = false
 local function report_room()
     room_started = true
@@ -279,7 +311,17 @@ local function report_room()
             local controller = sg.player.controller()
             kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
         end)
-        sg.timer.after(3000, finish)
+        attempt("portal spawners", function()
+            return #(FindAllOf("NG_PortalSpawner") or {})
+        end)
+        attempt("portals", function()
+            return #actors_of(END_PORTAL)
+        end)
+        ---@diagnostic disable-next-line: redundant-parameter
+        if ModRef:GetSharedVariable(GUEST_VARIABLE) then
+            return finish()
+        end
+        leave_by_portal()
     end)
 end
 

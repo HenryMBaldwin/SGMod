@@ -973,9 +973,14 @@ game to pick from. List them in `content.json`:
 | `weight` | How often the game picks the encounter. The game's own are mostly 1.       |
 
 An encounter needs `room`, `actor` or both. With only an `actor`, the game uses
-its usual room for that part of the run. A room needs `PlayerStart` actors for
-the players to appear at. The game's rooms also hold a `BP_PortalSpawner`, which
-makes the portal the players leave through.
+its usual room for that part of the run. A room needs two things from you:
+
+- `PlayerStart` actors, for the players to appear at.
+- An `NG_PortalSpawner` actor where the exit should be. Add one entry to its
+  `Portals`, with `Class` set to
+  `/Game/Blueprints/Portal/BP_Portal_EndOfLevel.BP_Portal_EndOfLevel_C` and
+  `UseActorTransform` on. The game then puts its usual portal there, and the
+  players leave through it.
 
 In Lua, `sg.register.encounter(options)` takes the same fields and returns a
 handle whose `remove()` takes the encounter out again. Encounters are added on
