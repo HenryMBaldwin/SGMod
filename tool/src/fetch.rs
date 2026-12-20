@@ -365,7 +365,14 @@ fn choose<'a>(releases: &'a [Release], wanted: &GitHubMod) -> Result<(&'a Releas
 }
 
 fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>> {
+    get_with(url, None)
+}
+
+fn get_with(url: &str, etag: Option<&str>) -> Result<ureq::http::Response<ureq::Body>> {
     let mut request = ureq::get(url).header("User-Agent", USER_AGENT);
+    if let Some(etag) = etag {
+        request = request.header("If-None-Match", etag);
+    }
     let token = TOKEN
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -378,11 +385,83 @@ fn get(url: &str) -> Result<ureq::http::Response<ureq::Body>> {
         .with_context(|| format!("could not download {url}"))
 }
 
+/// Reads a URL as text, answering GitHub API requests from a cache GitHub confirms is current.
 fn read_text(url: &str) -> Result<String> {
-    get(url)?
+    let cache = url
+        .starts_with("https://api.github.com/")
+        .then(cache_directory)
+        .flatten();
+    let cached = cache
+        .as_ref()
+        .and_then(|directory| cache_read(directory, url));
+    let mut response = get_with(url, cached.as_ref().map(|entry| entry.etag.as_str()))?;
+    if response.status() == ureq::http::StatusCode::NOT_MODIFIED
+        && let Some(entry) = cached
+    {
+        return Ok(entry.body);
+    }
+    let etag = response
+        .headers()
+        .get("etag")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string);
+    let body = response
         .body_mut()
         .read_to_string()
-        .with_context(|| format!("could not download {url}"))
+        .with_context(|| format!("could not download {url}"))?;
+    if let (Some(directory), Some(etag)) = (cache, etag) {
+        cache_write(
+            &directory,
+            url,
+            &CacheEntry {
+                etag,
+                body: body.clone(),
+            },
+        );
+    }
+    Ok(body)
+}
+
+#[derive(serde::Serialize, Deserialize)]
+struct CacheEntry {
+    etag: String,
+    body: String,
+}
+
+/// SGMOD_CACHE_DIR, or sgmod's folder in %LOCALAPPDATA% on Windows and $XDG_CACHE_HOME or ~/.cache elsewhere.
+fn cache_directory() -> Option<PathBuf> {
+    if let Some(directory) = std::env::var_os("SGMOD_CACHE_DIR") {
+        return Some(PathBuf::from(directory));
+    }
+    let base = if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
+    };
+    base.map(|base| base.join("sgmod").join("github"))
+}
+
+fn cache_path(directory: &std::path::Path, url: &str) -> PathBuf {
+    let name: String = sha2::Sha256::digest(url.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    directory.join(format!("{name}.json"))
+}
+
+fn cache_read(directory: &std::path::Path, url: &str) -> Option<CacheEntry> {
+    serde_json::from_str(&std::fs::read_to_string(cache_path(directory, url)).ok()?).ok()
+}
+
+/// Stores an answer; a cache that can't be written is skipped.
+fn cache_write(directory: &std::path::Path, url: &str, entry: &CacheEntry) {
+    if std::fs::create_dir_all(directory).is_ok()
+        && let Ok(text) = serde_json::to_string(entry)
+    {
+        let _ = std::fs::write(cache_path(directory, url), text);
+    }
 }
 
 /// Downloads a release file and checks it against the digest GitHub publishes for it.
@@ -576,6 +655,24 @@ mod tests {
             .map(|latest| format!("{} {} {}", latest.mod_name, latest.version, latest.tag))
             .collect();
         assert_eq!(listed, ["Other 0.2.0 bundle", "Solo 1.1.0 Solo-v1.1.0"]);
+    }
+
+    #[test]
+    fn caches_an_answer_by_url() {
+        let folder = tempfile::tempdir().unwrap();
+        let url = "https://api.github.com/repos/you/mods/releases";
+        assert!(cache_read(folder.path(), url).is_none());
+        let entry = CacheEntry {
+            etag: "W/\"abc\"".to_string(),
+            body: "[]".to_string(),
+        };
+        cache_write(&folder.path().join("github"), url, &entry);
+        let read = cache_read(&folder.path().join("github"), url).unwrap();
+        assert_eq!(
+            (read.etag.as_str(), read.body.as_str()),
+            ("W/\"abc\"", "[]")
+        );
+        assert!(cache_read(&folder.path().join("github"), &format!("{url}?page=2")).is_none());
     }
 
     #[test]
