@@ -16,6 +16,7 @@ Sgmod.player = require("sgmod.player")
 Sgmod.events = require("sgmod.events")
 Sgmod.ui = require("sgmod.ui")
 Sgmod.interactable = require("sgmod.interactable")
+Sgmod.offers = { rule = require("sgmod.offers").rule }
 Sgmod.enemies = {
     stats = require("sgmod.enemies").stats,
     edit = require("sgmod.enemies").edit,

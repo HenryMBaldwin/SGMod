@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeOffer",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Trims a seed chest to one seed with an offer rule, opens the chest in a run and takes what it offers.",
+  "dependencies": []
+}

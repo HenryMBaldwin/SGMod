@@ -20,6 +20,7 @@ assumes you can read and write a little Lua.
 - [Meshes, textures and other assets](#meshes-textures-and-other-assets)
 - [Items, effects and Blueprints of your own](#items-effects-and-blueprints-of-your-own)
 - [Characters and objects to interact with](#characters-and-objects-to-interact-with)
+- [Changing what the game offers](#changing-what-the-game-offers)
 - [Hooks](#hooks)
 - [Other tools](#other-tools)
 - [Using UE4SS directly](#using-ue4ss-directly)
@@ -428,8 +429,8 @@ end)
 - `progression_tag_added` fires for the game's own tags, such as quest steps, as
   well as mods' unlocks. `count` is how many the game adds at once.
 - Events can't change what the game does. A seed chest's offer has already been
-  decided when `loot_list_generated` fires. To change it, use a hook. See
-  "Hooks" below.
+  decided when `loot_list_generated` fires. To change it, use a rule. See
+  "Changing what the game offers" below.
 
 Your editor suggests event names as you type them, knows the fields each event
 passes, and warns about a misspelled name or field.
@@ -1085,6 +1086,34 @@ It is placed again each time the map loads. `remove()` on the returned handle
 takes it away, and so does unloading your mod. To find a location, stand where
 you want it and log `sg.player.controller().Pawn:K2_GetActorLocation()`. That is
 the middle of the player's body, so take about 90 off `Z` for the feet.
+
+## Changing what the game offers
+
+A rule changes an offer the game is about to make. `sg.offers.rule` takes the
+kind of offer and a function. The function gets the offer and changes its
+`items` in place. It can remove items, reorder them or put others in:
+
+```lua
+-- A chest offers two seeds at most.
+sg.offers.rule("seed_chest", function(offer)
+    while #offer.items > 2 do
+        table.remove(offer.items)
+    end
+end)
+```
+
+| Kind         | The offer                                  | `offer.source` |
+| ------------ | ------------------------------------------ | -------------- |
+| `seed_chest` | The seeds a chest offers when it is opened | The chest      |
+
+`offer.items` holds items like those from `sg.content.items`. To put another
+item in, add one from the catalog.
+
+Rules run on the host. A mod's rules run from the lowest `priority` to the
+highest. Pass it as `{ priority = 10 }` in a third argument. The default is 0.
+When several mods have rules for the same offer, each mod's rules run on what
+the mods before it left, in the order the mods load. `remove()` on the returned
+handle stops a rule.
 
 ## Hooks
 

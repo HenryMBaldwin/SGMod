@@ -91,4 +91,6 @@ one fact about the game.
 - [ ] New items that work fully on their first launch, without a restart.
 - [x] Names for every game function and class, so hooks never need a raw path.
 - [x] Changes to enemies' stats, and new curses.
-- [ ] New rooms, weapons and deities.
+- [x] New rooms between stages, and copies of weapons, classes and callings.
+- [x] Rules that change what a seed chest offers.
+- [ ] New deities, and new weapons with their own moves.

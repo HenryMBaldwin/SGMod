@@ -56,6 +56,7 @@ local test_files = {
     "test_enemies",
     "test_curses",
     "test_encounters",
+    "test_offers",
     "test_drops",
     "test_edits",
     "test_build_overlay",
