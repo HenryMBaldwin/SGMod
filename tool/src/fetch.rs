@@ -5,6 +5,7 @@ use std::sync::RwLock;
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
+use sha2::Digest;
 
 const MAX_DOWNLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const USER_AGENT: &str = "sgmod";
@@ -148,6 +149,9 @@ struct Release {
 struct Asset {
     name: String,
     browser_download_url: String,
+    /// GitHub's digest of the file, such as sha256:<hex>; missing on assets uploaded before GitHub added them.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 /// Reads or downloads the package. A GitHub mod is the newest release file named <ModName>-<version>.zip.
@@ -169,7 +173,7 @@ pub fn fetch(source: &Source) -> Result<Fetched> {
             let (release, asset) = choose(&releases, github)
                 .map_err(|error| anyhow::anyhow!("{}/{} {error}", github.owner, github.repo))?;
             Ok(Fetched {
-                bytes: download(&asset.browser_download_url)?,
+                bytes: download_asset(asset)?,
                 from: format!(
                     "{}/{} {} ({})",
                     github.owner, github.repo, release.tag_name, asset.name
@@ -292,7 +296,7 @@ pub fn fetch_tagged(owner: &str, repo: &str, tag: &str, prefix: &str) -> Result<
         bail!("{owner}/{repo} release {tag} has no {prefix}*.zip");
     };
     Ok(Fetched {
-        bytes: download(&asset.browser_download_url)?,
+        bytes: download_asset(asset)?,
         from: format!("{owner}/{repo} {tag} ({})", asset.name),
         repository: Some((owner.to_string(), repo.to_string())),
     })
@@ -381,6 +385,30 @@ fn read_text(url: &str) -> Result<String> {
         .with_context(|| format!("could not download {url}"))
 }
 
+/// Downloads a release file and checks it against the digest GitHub publishes for it.
+fn download_asset(asset: &Asset) -> Result<Vec<u8>> {
+    let bytes = download(&asset.browser_download_url)?;
+    if let Some(digest) = &asset.digest {
+        check_digest(&bytes, digest)
+            .with_context(|| format!("{} failed its integrity check", asset.name))?;
+    }
+    Ok(bytes)
+}
+
+fn check_digest(bytes: &[u8], digest: &str) -> Result<()> {
+    let Some(expected) = digest.strip_prefix("sha256:") else {
+        return Ok(());
+    };
+    let actual: String = sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if !actual.eq_ignore_ascii_case(expected) {
+        bail!("its SHA-256 is {actual}, but GitHub lists {expected}");
+    }
+    Ok(())
+}
+
 fn download(url: &str) -> Result<Vec<u8>> {
     get(url)?
         .body_mut()
@@ -423,6 +451,7 @@ mod tests {
                 .map(|name| Asset {
                     name: name.to_string(),
                     browser_download_url: format!("https://example.invalid/{name}"),
+                    digest: None,
                 })
                 .collect(),
         }
@@ -547,6 +576,16 @@ mod tests {
             .map(|latest| format!("{} {} {}", latest.mod_name, latest.version, latest.tag))
             .collect();
         assert_eq!(listed, ["Other 0.2.0 bundle", "Solo 1.1.0 Solo-v1.1.0"]);
+    }
+
+    #[test]
+    fn checks_a_download_against_its_sha256_digest() {
+        let empty = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        assert!(check_digest(b"", empty).is_ok());
+        assert!(check_digest(b"", &empty.to_uppercase().replace("SHA256", "sha256")).is_ok());
+        let error = check_digest(b"changed", empty).unwrap_err().to_string();
+        assert!(error.contains("GitHub lists e3b0"), "{error}");
+        assert!(check_digest(b"anything", "md5:0000").is_ok());
     }
 
     #[test]
