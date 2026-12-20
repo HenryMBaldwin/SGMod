@@ -1,5 +1,11 @@
 #include "SGModKitLibrary.h"
 
+#include "EdGraph/EdGraph.h"
+#include "Engine/Blueprint.h"
+#include "K2Node_Event.h"
+#include "Kismet2/BlueprintEditorUtils.h"
+#include "Kismet2/KismetEditorUtilities.h"
+
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/SkeletalMesh.h"
 #include "PhysicsAssetUtils.h"
@@ -118,4 +124,23 @@ FString USGModKitLibrary::DescribeClass(UClass* Class)
 		Text += TEXT(" ") + Function->GetName();
 	}
 	return Text;
+}
+
+bool USGModKitLibrary::AddEvent(UBlueprint* Blueprint, FName Event)
+{
+	UEdGraph* Graph = Blueprint ? FBlueprintEditorUtils::FindEventGraph(Blueprint) : nullptr;
+	UClass* Parent = Blueprint ? Blueprint->ParentClass.Get() : nullptr;
+	if (!Graph || !Parent || !Parent->FindFunctionByName(Event))
+	{
+		return false;
+	}
+	int32 Y = Graph->Nodes.Num() * 200;
+	UK2Node_Event* Node = FKismetEditorUtilities::AddDefaultEventNode(Blueprint, Graph, Event, Parent, Y);
+	if (!Node)
+	{
+		return false;
+	}
+	Node->SetEnabledState(ENodeEnabledState::Enabled, true);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+	return true;
 }

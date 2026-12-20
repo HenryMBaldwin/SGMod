@@ -59,4 +59,8 @@ public:
 	/** A class's own properties in the order the game stores them, then its functions, for checking a stand-in against the game's types. */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static FString DescribeClass(UClass* Class);
+
+	/** Adds an event node for one of the parent class's Blueprint events, such as OnLevelStarted, so the Blueprint has that function. */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static bool AddEvent(UBlueprint* Blueprint, FName Event);
 };

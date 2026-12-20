@@ -929,6 +929,23 @@ SGMod adds it to the curses the game rolls from when a run starts. In Lua,
 `sg.register.curse(path)` does the same and returns a handle whose `remove()`
 takes the curse out again, or nil and a reason. Curses are added on the host.
 
+The card's behaviour can be in the card's event graph or in Lua. For Lua, give
+the card an event node for each event you want and leave it empty. Then hook the
+event by the card's path:
+
+```lua
+local CARD = "/Game/Mods/MyMod/CC_Frost.CC_Frost_C"
+
+sg.hooks.blueprint(CARD .. ":OnNPCDeath", {
+    after = function(card, enemy)
+        mod.log:info("%s died under the curse", tostring(enemy:get():GetFullName()))
+    end,
+})
+```
+
+A script can add the event nodes with
+`unreal.SGModKitLibrary.add_event(blueprint, "OnNPCDeath")`.
+
 ### An encounter between stages
 
 After each stage of a run, the game sends the players to a room with an

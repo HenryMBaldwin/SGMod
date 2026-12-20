@@ -1,4 +1,4 @@
--- Checks that a curse added from content.json becomes a run's active curse. Run with SGTestRoom.
+-- Checks that a curse added from content.json becomes a run's active curse and that the game calls its card's events. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -86,6 +86,58 @@ local function check_listed_curse()
     end)
 end
 
+local CARD = "/Game/Mods/SGProbeCurse/CC_TestCurse.CC_TestCurse_C"
+local CARD_EVENTS = { "OnLevelStarted", "OnNPCSpawned", "OnNPCDeath" }
+local COMMONER = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
+local card_calls = {}
+
+-- Counts the game's calls to the card's events.
+local function hook_card()
+    for _, event in ipairs(CARD_EVENTS) do
+        card_calls[event] = 0
+        local hook = sg.hooks.blueprint(CARD .. ":" .. event, {
+            after = function()
+                card_calls[event] = card_calls[event] + 1
+            end,
+        })
+        step("hook " .. event, hook.active and "active" or tostring(hook.reason))
+    end
+end
+
+local function card_call_counts()
+    local parts = {}
+    for _, event in ipairs(CARD_EVENTS) do
+        parts[#parts + 1] = event .. " " .. card_calls[event]
+    end
+    return table.concat(parts, ", ")
+end
+
+-- Spawns an enemy and kills it, then reports how often the game called each of the card's events.
+local function check_card_events()
+    attempt("card events at the start of the room", card_call_counts)
+    ---@type any
+    local enemy = attempt("spawn a commoner", function()
+        ---@type any
+        local pawn = sg.player.controller().Pawn
+        local location = pawn:K2_GetActorLocation()
+        return pawn:GetWorld():SpawnActor(sg.assets.load(COMMONER), {
+            X = location.X + 1500,
+            Y = location.Y + 1500,
+            Z = location.Z + 50,
+        }, { Pitch = 0, Yaw = 0, Roll = 0 })
+    end)
+    sg.timer.after(3000, function()
+        attempt("card events after the spawn", card_call_counts)
+        attempt("kill the commoner", function()
+            enemy:KillCharacter(true)
+        end)
+        sg.timer.after(4000, function()
+            attempt("card events after the kill", card_call_counts)
+            finish()
+        end)
+    end)
+end
+
 local function check_active_curse()
     attempt("in the test room", in_test_room)
     attempt("active curses", function()
@@ -97,8 +149,10 @@ local function check_active_curse()
         end
         return #names .. ": " .. table.concat(names, ", ")
     end)
-    finish()
+    check_card_events()
 end
+
+hook_card()
 
 local loads = 0
 sg.events.on("map_loaded", function()

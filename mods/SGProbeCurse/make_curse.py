@@ -6,6 +6,8 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 factory = unreal.BlueprintFactory()
 factory.set_editor_property("parent_class", unreal.load_class(None, "/Script/NinjaGarden.NG_CorruptionCard"))
 card = tools.create_asset("CC_TestCurse", FOLDER, unreal.Blueprint, factory)
+for event in ("OnLevelStarted", "OnNPCSpawned", "OnNPCDeath"):
+    unreal.log("PROBE event %s: %s" % (event, unreal.SGModKitLibrary.add_event(card, event)))
 unreal.BlueprintEditorLibrary.compile_blueprint(card)
 unreal.EditorAssetLibrary.save_loaded_asset(card)
 
