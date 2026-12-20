@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 
+use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+
 use eframe::egui::{self, Color32, RichText};
 use sgmod::actions;
 use sgmod::fetch::{Latest, ModRelease, Repository};
@@ -46,6 +48,7 @@ pub struct App {
     /// Each mod's releases, once read, and which of them is picked.
     versions: BTreeMap<String, (Vec<ModRelease>, usize)>,
     pin_picked: bool,
+    markdown: CommonMarkCache,
     game_dir: String,
     token: String,
 }
@@ -78,6 +81,7 @@ impl App {
             selected: None,
             versions: BTreeMap::new(),
             pin_picked: true,
+            markdown: CommonMarkCache::default(),
             game_dir,
         }
     }
@@ -518,9 +522,7 @@ impl App {
                         .ok()
                         .and_then(|game| sgmod::install::readme(game, &name))
                         .unwrap_or_else(|| "This mod has no README.".to_string());
-                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                        ui.label(text)
-                    });
+                    CommonMarkViewer::new().show(ui, &mut self.markdown, &text);
                 });
             let busy = self.running.is_some();
             let Some((releases, picked)) = self.versions.get_mut(&name) else {
@@ -557,9 +559,7 @@ impl App {
                     } else {
                         release.notes.as_str()
                     };
-                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                        ui.label(notes)
-                    });
+                    CommonMarkViewer::new().show(ui, &mut self.markdown, notes);
                 });
             let mut install = None;
             ui.horizontal(|ui| {
