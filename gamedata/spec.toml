@@ -1,6 +1,7 @@
 # Names resolved from UE4SS_ObjectDump.txt by tools/gen_paths.py.
 [classes]
 statue_group = "BP_Prayer_Statue_Group_C"
+prayer_statue = "BP_Prayer_Statue_C"
 seed_chest = "BP_SeedChoice_Base_C"
 player_state = "NG_PlayerState"
 hud_root = "W_PrimaryUILayout_C"
@@ -39,6 +40,7 @@ item_library = "Default__NG_ItemBlueprintFunctionLibrary"
 tag_library = "Default__BlueprintGameplayTagLibrary"
 system_library = "Default__KismetSystemLibrary"
 string_table_library = "Default__KismetStringTableLibrary"
+gameplay_settings = "Default__NG_GameplaySettings"
 loot_manager_class = "Default__NG_LootManager"
 
 [maps]
@@ -51,6 +53,7 @@ run = "L_MasterLevel"
 # Blueprint assets the game loads on demand and their functions, which are not in an object dump. Not resolved from it.
 [assets]
 unlock_view_init = "/Game/UI/Unlocks/W_UnlockView.W_UnlockView_C:OnNativeInitWithTags"
+prayer_choices_ready = "/Game/Levels/GustenTest/Prayer/GA_Prayer.GA_Prayer_C:BeforePush_C45573EE4E773C83280F6AA9FBBF5D63"
 add_progression_tags_reward = "/Game/Progression/Rewards/R_AddProgressionTags.R_AddProgressionTags_C"
 
 # Item kind to the family in its gameplay tag, Item.<Family>.<Id>. Not resolved from the dump.

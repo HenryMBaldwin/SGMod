@@ -1,4 +1,4 @@
--- Adds a deity, pins a statue to it and prays there. Its pak holds an edited copy of the game's statue Blueprint. Run with SGTestRoom.
+-- Pins a statue to the deity from content.json, prays there and takes its blessing. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -88,70 +88,23 @@ local function describe_settings()
 end
 
 local NEW_DEITY = "Gameplay.Prayer.SGProbeDeity_Storm"
-local SOURCE_DEITY = "Gameplay.Prayer.Heretic"
-
-local function new_tag()
-    return { TagName = FName(NEW_DEITY) }
-end
-
--- Gives the new deity the Heretic's blessings in the settings and the Heretic's mesh and its own text on statues.
-local function add_deity()
-    ---@type any
-    local settings = sg.assets.find("/Script/NinjaGarden.Default__NG_GameplaySettings")
-    attempt("blessings for the new deity", function()
-        local source
-        settings.AvailableBlessings:ForEach(function(key, value)
-            if key:get().TagName:ToString() == SOURCE_DEITY then
-                source = value:get()
-            end
-        end)
-        settings.AvailableBlessings:Add(new_tag(), source)
-        local entries, ours = 0, "missing"
-        settings.AvailableBlessings:ForEach(function(key, value)
-            entries = entries + 1
-            if key:get().TagName:ToString() == NEW_DEITY then
-                ours = #value:get().Blessings .. " blessings"
-            end
-        end)
-        return string.format("%d entries, the new deity: %s", entries, ours)
-    end)
-end
-
--- Gives each statue, as it is created, the Heretic's mesh and a prompt of its own for the new deity.
-sg.on_construct("BP_Prayer_Statue_C", function(statue)
-    sg.timer.after_frames(1, function()
-        attempt("statue maps", function()
-            local mesh
-            statue.PrayerTagToMesh:ForEach(function(key, value)
-                if key:get().TagName:ToString() == SOURCE_DEITY then
-                    mesh = value:get()
-                end
-            end)
-            statue.PrayerTagToMesh:Add(new_tag(), mesh)
-            local geometry, geometries = nil, 0
-            statue.PrayerTagToGeometry:ForEach(function(key, value)
-                geometries = geometries + 1
-                if key:get().TagName:ToString() == SOURCE_DEITY then
-                    geometry = value:get()
-                end
-            end)
-            if geometry then
-                statue.PrayerTagToGeometry:Add(new_tag(), geometry)
-            end
-            step("statue geometry", geometries .. " entries, Heretic's " .. tostring(geometry and util.name(geometry)))
-            statue.PrayerTagToText:Add(
-                new_tag(),
-                FText('Press <input name="IA_Interact"/> to profess your devotion to the Storm')
-            )
-            return "mesh " .. tostring(util.name(mesh))
-        end)
-    end)
-end)
 
 sg.offers.rule("prayer_statues", function(offer)
     ---@diagnostic disable-next-line: missing-fields
     offer.items = { { tag = NEW_DEITY } }
     offer.count = 1
+end)
+
+-- Runs after SGMod's own rule, which gives the deity its blessings.
+sg.offers.rule("blessing_choices", function(offer)
+    local names = {}
+    for index, item in ipairs(offer.items) do
+        names[index] = tostring(item.id)
+    end
+    step(
+        "blessings offered",
+        string.format("deity %s (%s): %s", offer.deity.id, offer.deity.name, table.concat(names, ", "))
+    )
 end)
 
 sg.events.on("statue_group_constructed", function(event)
@@ -164,6 +117,13 @@ sg.events.on("statue_group_constructed", function(event)
                 group.OverrideTag_Statue1.TagName:ToString(),
                 tostring(group.DisableSecondStatue)
             )
+        end)
+        attempt("deities the group picks from", function()
+            local names = {}
+            for index, tag in ipairs(util.list(group.AvailableTags)) do
+                names[index] = tag.TagName:ToString():gsub("^Gameplay%.Prayer%.", "")
+            end
+            return table.concat(names, ", ")
         end)
     end)
 end)
@@ -228,9 +188,40 @@ local function pray()
         attempt("pray", function()
             statue:PostInteract(pawn, statue:GetComponentByClass(sg.assets.find("/Script/Engine.PrimitiveComponent")))
         end)
-        sg.timer.after(6000, function()
-            step("equipped by praying", table.concat(report.equipped or {}, ", "))
-            finish()
+        sg.timer.after(5000, function()
+            ---@type any
+            local ability
+            for _, candidate in ipairs(FindAllOf("GA_Prayer_C") or {}) do
+                ---@cast candidate any
+                if #util.list(candidate.Array) > 0 then
+                    ability = candidate
+                end
+            end
+            if not ability then
+                step("prayer ability", #(FindAllOf("GA_Prayer_C") or {}) .. " instances, none holds choices")
+                return finish()
+            end
+            local choices = {}
+            for index, choice in ipairs(util.list(ability.Array)) do
+                choices[index] = tostring(util.name(choice.Item)) .. " / " .. choice.Item.ItemName:ToString()
+            end
+            step("the ability's choices", table.concat(choices, ", "))
+            attempt("the choice screen", function()
+                ---@type any
+                local screen = FindFirstOf("W_BlessingChoice_C")
+                return string.format(
+                    "%d items, deity %s",
+                    #util.list(screen.Items),
+                    screen.PrayerTag.TagName:ToString()
+                )
+            end)
+            attempt("take the last choice", function()
+                ability:OnSelected(#choices - 1, sg.player.controller())
+            end)
+            sg.timer.after(3000, function()
+                step("equipped by praying", table.concat(report.equipped or {}, ", "))
+                finish()
+            end)
         end)
     end)
 end
@@ -240,16 +231,13 @@ sg.events.on("map_loaded", function()
     loads = loads + 1
     if loads == 2 then
         attempt("settings", describe_settings)
-        attempt("the new tag is registered", function()
-            local tags = require("sgmod.core.tags")
-            return string.format(
-                "new %s, Heretic %s, made-up %s",
-                tostring(tags.registered(NEW_DEITY, "Gameplay.Prayer")),
-                tostring(tags.registered(SOURCE_DEITY, "Gameplay.Prayer")),
-                tostring(tags.registered("Gameplay.Prayer.NoSuchDeity", "Gameplay.Prayer"))
-            )
+        attempt("deities", function()
+            local names = {}
+            for index, deity in ipairs(sg.content.deities.all()) do
+                names[index] = deity.id
+            end
+            return table.concat(names, ", ")
         end)
-        add_deity()
         sg.timer.after(ROOM_READY_MS, function()
             attempt("complete the level", function()
                 ---@type any

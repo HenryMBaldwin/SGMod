@@ -12,13 +12,16 @@ local Offers = {}
 ---@alias SG.OfferKind
 ---| "seed_chest" The seeds a chest draws from when it is opened, and how many it shows.
 ---| "prayer_statues" The deities a set of prayer statues picks from, and how many statues it has.
+---| "blessing_choices" The blessings a prayer statue offers the player who prays at it.
 
 ---@class SG.Offer
 ---@field kind SG.OfferKind
 ---@field items (SG.Item|SG.Deity)[] What is offered or picked from. A rule changes this list in place.
----@field count integer How many of items are shown: seeds for seed_chest, and 1 or 2 statues for prayer_statues.
+---@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every blessing for blessing_choices.
+---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
 ---@field refilled boolean? Internal.
+---@field filled boolean? Internal.
 
 ---@class SG.OfferRule
 ---@field active boolean False once removed.
@@ -138,6 +141,50 @@ local KINDS = {
     },
 }
 
+-- The prayer ability lists its choices for the player praying, on that player's own game.
+KINDS.blessing_choices = {
+    any_player = true,
+    fills = true,
+    hook = function(run)
+        return require("sgmod.hooks").blueprint(game_paths.assets.prayer_choices_ready, {
+            after = function(context)
+                run(context:get())
+            end,
+        })
+    end,
+    -- The game has no list for a mod's deity, so its blessings come from the catalog, once, in whichever Lua state
+    -- sees the empty list first.
+    read = function(ability)
+        local offered = {}
+        for index, choice in ipairs(util.list(ability.Array)) do
+            offered[index] = items.from_object(choice.Item) or items.describe(choice.Item)
+        end
+        local deities = require("sgmod.content.deities")
+        local tag = ability.PrayerTag.TagName:ToString()
+        local deity = deities.by_tag(tag) or { tag = tag }
+        local filled = #offered == 0 and deity.mod ~= nil
+        if filled then
+            offered = deities.blessings(deity.id)
+        end
+        return { items = offered, count = #offered, deity = deity, filled = filled }
+    end,
+    signature = function(offer)
+        local parts = {}
+        for index, item in ipairs(offer.items) do
+            parts[index] = tostring(util.address(item.object))
+        end
+        return table.concat(parts, ",")
+    end,
+    -- The ability gives every choice level 1 and no cost.
+    write = function(ability, offer)
+        local choices = {}
+        for index, item in ipairs(offer.items) do
+            choices[index] = { Item = item.object, Level = 1, Cost = -1 }
+        end
+        ability.Array = choices
+    end,
+}
+
 local rules = {}
 local hooks = {}
 
@@ -149,14 +196,14 @@ run_rules = function(kind, source, held_count)
     offer.kind, offer.source = kind, source
     offer.refilled = held_count ~= nil
     local before = spec.signature(offer)
-    for _, rule in ipairs(rules[kind]) do
+    for _, rule in ipairs(rules[kind] or {}) do
         local ok, err = pcall(rule.fn, offer)
         if not ok then
             log.core:error("%s's %s rule failed: %s", rule.owner, kind, tostring(err))
         end
         offer.count = held_count or offer.count
     end
-    if spec.signature(offer) == before then
+    if spec.signature(offer) == before and not offer.filled then
         return
     end
     local ok, err = pcall(spec.write, source, offer, before)
@@ -180,10 +227,34 @@ function OfferRule:remove()
     end
 end
 
+--- Starts watching for offers of a kind, which SGMod itself needs for some kinds when no rule is set.
+---@param kind SG.OfferKind
+function Offers.watch(kind)
+    if hooks[kind] then
+        return
+    end
+    rules[kind] = rules[kind] or {}
+    hooks[kind] = KINDS[kind].hook(function(source)
+        local runs_here = KINDS[kind].any_player or require("sgmod.player").is_host()
+        if runs_here and (#rules[kind] > 0 or KINDS[kind].fills) then
+            run_rules(kind, source)
+        end
+    end)
+    if not hooks[kind].active then
+        log.core:warn("%s offers cannot be changed: %s", kind, tostring(hooks[kind].reason))
+    end
+    require("sgmod.unload").add(function()
+        for index = #rules[kind], 1, -1 do
+            rules[kind][index]:remove()
+        end
+    end)
+end
+
 ---@class SG.OfferRuleOptions
 ---@field priority number? Rules run from the lowest to the highest. Default 0.
 
---- Adds a rule that runs each time the game makes an offer of this kind, on the host.
+--- Adds a rule that runs each time the game makes an offer of this kind. Chest and statue rules run on the host,
+--- blessing_choices rules on the game of the player who prays.
 --- The rule changes offer.items in place: remove entries, reorder them, or put other items in.
 --- Each mod's rules run in turn on what the mods before it left.
 ---@param kind SG.OfferKind
@@ -223,21 +294,7 @@ function Offers.rule(kind, fn, options)
     end
     table.insert(list, position, rule)
 
-    if not hooks[kind] then
-        hooks[kind] = KINDS[kind].hook(function(source)
-            if require("sgmod.player").is_host() and #rules[kind] > 0 then
-                run_rules(kind, source)
-            end
-        end)
-        if not hooks[kind].active then
-            log.core:warn("%s offers cannot be changed: %s", kind, tostring(hooks[kind].reason))
-        end
-        require("sgmod.unload").add(function()
-            for index = #rules[kind], 1, -1 do
-                rules[kind][index]:remove()
-            end
-        end)
-    end
+    Offers.watch(kind)
     return rule
 end
 

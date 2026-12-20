@@ -4,5 +4,11 @@
         "pak": "SGModUnlockView_P",
         "game_build": "1.0.16307",
         "game_files_sha256": "3d28321cdeda5bfc1ab6282677a2c0f80fe9091fb426f6e98066bee35d29926f"
+    },
+    {
+        "asset": "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue",
+        "pak": "SGModPrayerStatue_P",
+        "game_build": "1.0.16307",
+        "game_files_sha256": "3d28321cdeda5bfc1ab6282677a2c0f80fe9091fb426f6e98066bee35d29926f"
     }
 ]

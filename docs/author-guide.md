@@ -352,10 +352,11 @@ browse ids.
 
 ## Deities
 
-`sg.content.deities.all()` lists the seven deities. Each has an `id` such as
-`"matriarch"`, a `name` such as `"Weeping Matriarch"`, its gameplay `tag`, and
-the paths of its `symbol` and `blessing_icon` textures. Look one up with `by_id`
-or `by_tag`, and list its blessings with `blessings(id)`:
+`sg.content.deities.all()` lists the game's seven deities, then any that mods
+have added. Each has an `id` such as `"matriarch"`, a `name` such as
+`"Weeping Matriarch"`, its gameplay `tag`, and the paths of its `symbol` and
+`blessing_icon` textures. Look one up with `by_id` or `by_tag`, and list its
+blessings with `blessings(id)`:
 
 ```lua
 sg.events.on("catalog_ready", function()
@@ -365,6 +366,9 @@ sg.events.on("catalog_ready", function()
     end
 end)
 ```
+
+A mod's deity has the id `<Mod>_<id>`, the name of its mod in `mod`, and the
+`symbol` of the deity whose statue it uses.
 
 ## The player
 
@@ -844,6 +848,45 @@ the unlocks it has given the local player, in `sgmod_unlocks.sav` next to the
 game's saves, and gives them back once the tags are there again. Resetting
 progression in the game clears the record too. `sg.unlocks.recorded()` lists it.
 
+## A new deity
+
+A deity is a statue to pray at and the blessings it offers. List yours in
+`content.json`:
+
+```json
+{
+  "deities": [
+    {
+      "id": "Storm",
+      "name": "the Storm",
+      "statue": "heretic",
+      "blessings": ["Gale", "blessing:Burning"]
+    }
+  ],
+  "items": [{ "id": "Gale", "from": "blessing:Burning", "name": "Gale" }]
+}
+```
+
+| Field       | Meaning                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| `id`        | A letter, then letters, digits and underscores, unique within your mod.                                |
+| `name`      | Shown in the statue's prompt, after "profess your devotion to".                                        |
+| `statue`    | The game deity whose statue it has: `dream`, `heretic`, `keeper`, `matriarch`, `reflection` or `tree`. |
+| `blessings` | What the statue offers. An id is one of your blessings, and `"<kind>:<id>"` is any item.               |
+| `prompt`    | The statue's whole prompt, if you want other words. Optional.                                          |
+
+The game then treats the deity like its own. It picks it for statues after a
+stage, and praying there shows the usual choice screen with your blessings. The
+screen shows four of them. The deity's tag is `Gameplay.Prayer.<your mod>_<id>`,
+and its id in `sg.content.deities` is `<your mod>_<id>`.
+
+In Lua, `sg.register.deity(options)` takes the same fields. It returns a handle
+whose `remove()` takes the deity out again, or nil and a reason.
+
+Deities rely on SGMod's edited copy of the game's prayer statue. After a game
+update, that copy is removed until an SGMod release has one for the new game
+files. Until then SGMod doesn't add your deity, and its log says so.
+
 ## Data for other mods
 
 A mod can read its own section from other mods' `content.json` files. A
@@ -1236,10 +1279,11 @@ sg.offers.rule("seed_chest", function(offer)
 end)
 ```
 
-| Kind             | The offer                                      | `offer.source`   |
-| ---------------- | ---------------------------------------------- | ---------------- |
-| `seed_chest`     | The seeds a chest draws from when it is opened | The chest        |
-| `prayer_statues` | The deities a set of prayer statues picks from | The statue group |
+| Kind               | The offer                                        | `offer.source`     |
+| ------------------ | ------------------------------------------------ | ------------------ |
+| `seed_chest`       | The seeds a chest draws from when it is opened   | The chest          |
+| `prayer_statues`   | The deities a set of prayer statues picks from   | The statue group   |
+| `blessing_choices` | The blessings a statue offers a player who prays | The prayer ability |
 
 For `seed_chest`, `offer.items` holds items like those from `sg.content.items`,
 and `offer.count` is how many of them the chest shows. The game sets it to 3, or
@@ -1282,11 +1326,26 @@ When a rule changes the deities, SGMod picks each statue's deity at random from
 the ones left. The game's own pick, which avoids deities the players have just
 used, no longer applies to that set.
 
-Rules run on the host. A mod's rules run from the lowest `priority` to the
-highest. Pass it as `{ priority = 10 }` in a third argument. The default is 0.
-When several mods have rules for the same offer, each mod's rules run on what
-the mods before it left, in the order the mods load. `remove()` on the returned
-handle stops a rule.
+For `blessing_choices`, `offer.items` holds the blessings the statue offers and
+`offer.deity` is the statue's deity. The game's choice screen has six places. It
+keeps the fifth and sixth locked until the player has prayed to that deity
+enough, and for a mod's deity they stay locked:
+
+```lua
+-- The Heretic also offers Daydreams, one of the Dream Thing's blessings.
+sg.offers.rule("blessing_choices", function(offer)
+    if offer.deity.id == "heretic" then
+        table.insert(offer.items, 1, sg.content.items.get("blessing", "ChanceHoT"))
+    end
+end)
+```
+
+Chest and statue rules run on the host. A `blessing_choices` rule runs in the
+game of the player who prays. A mod's rules run from the lowest `priority` to
+the highest. Pass it as `{ priority = 10 }` in a third argument. The default
+is 0. When several mods have rules for the same offer, each mod's rules run on
+what the mods before it left, in the order the mods load. `remove()` on the
+returned handle stops a rule.
 
 ## Hooks
 

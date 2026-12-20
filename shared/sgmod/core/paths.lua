@@ -12,6 +12,9 @@ Paths.ue4ss_directory = Paths.mods_directory:match("^(.*)/[^/]+$") or "ue4ss"
 --- The game's Config/Tags folder, where the game reads extra gameplay tag files at startup.
 Paths.tags_directory = Paths.ue4ss_directory .. "/../../../Config/Tags"
 
+--- The folder of SGMod's own paks.
+Paths.library_paks_directory = Paths.ue4ss_directory .. "/../../../Content/Paks/~mods/SGMod"
+
 --- The game's Steam save folder, which Steam Cloud syncs, or nil when it can't be found.
 ---@return string?
 function Paths.cloud_saves_directory()

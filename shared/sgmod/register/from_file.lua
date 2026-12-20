@@ -303,6 +303,12 @@ local function check_unlock(entry, label, problems)
     end
 end
 
+local function check_deity(entry, label, problems)
+    for _, problem in ipairs(require("sgmod.register.deities").problems(entry)) do
+        problems[#problems + 1] = label .. ": " .. problem
+    end
+end
+
 local function check_kind(entry, label, problems)
     if not require("sgmod.register.kinds").is_id(entry) then
         problems[#problems + 1] = label .. ": must be a letter, then letters, digits and underscores"
@@ -320,6 +326,7 @@ end
 ---@field enemies table[]
 ---@field curses table[]
 ---@field encounters table[]
+---@field deities table[]
 
 --- Reads and checks a content file, returning what it declares or every problem found.
 --- Besides items, edits, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
@@ -349,6 +356,7 @@ function FromFile.read(path, sections)
             or key == "enemies"
             or key == "curses"
             or key == "encounters"
+            or key == "deities"
         if not known and not (sections and sections[key]) then
             problems[#problems + 1] = string.format(
                 "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
@@ -378,6 +386,7 @@ function FromFile.read(path, sections)
     check_list(document, "enemies", check_enemy, problems)
     check_list(document, "curses", check_curse, problems)
     check_list(document, "encounters", check_encounter, problems)
+    check_list(document, "deities", check_deity, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
@@ -390,6 +399,7 @@ function FromFile.read(path, sections)
         enemies = document.enemies or {},
         curses = document.curses or {},
         encounters = document.encounters or {},
+        deities = document.deities or {},
     }
 end
 
@@ -530,6 +540,24 @@ function FromFile.add_curses(owner, path, curses)
             count = count + 1
         else
             log.core:error("%s: curse: %s", path, tostring(err))
+        end
+    end
+    return count
+end
+
+--- Adds the checked deities from FromFile.read as the named mod's, logging each that fails.
+---@param owner string
+---@param path string The file the deities came from, for messages.
+---@param deities table[]
+---@return integer added
+function FromFile.add_deities(owner, path, deities)
+    local count = 0
+    for _, entry in ipairs(deities) do
+        local deity, err = require("sgmod.register.deities").add(owner, entry)
+        if deity then
+            count = count + 1
+        else
+            log.core:error("%s: deity %s: %s", path, tostring(entry.id), tostring(err))
         end
     end
     return count

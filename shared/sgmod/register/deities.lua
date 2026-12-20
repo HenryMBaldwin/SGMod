@@ -1,0 +1,211 @@
+--- New prayer deities: a statue that players pray at, and the blessings it offers.
+
+local arguments = require("sgmod.core.arguments")
+local assets = require("sgmod.assets")
+local catalog = require("sgmod.content.deities")
+local game_paths = require("sgmod.game.paths")
+local log = require("sgmod.log")
+local tags = require("sgmod.core.tags")
+local util = require("sgmod.core.util")
+
+local Deities = {}
+
+local PARENT = "Gameplay.Prayer"
+-- SGMod's edited copy of the prayer statue reads a new deity's statue from this table by the deity's tag.
+local STATUE_PAK = "SGModPrayerStatue_P"
+local STATUE_TABLE = "/Game/Mods/SGMod/DeityStatues.DeityStatues"
+local STATUES = { dream = true, heretic = true, keeper = true, matriarch = true, reflection = true, tree = true }
+local PROMPT = 'Press <input name="IA_Interact"/> to profess your devotion to %s'
+
+---@class SG.DeityOptions
+---@field id string A letter, then letters, digits and underscores, unique within your mod.
+---@field name string Shown in the statue's prompt.
+---@field statue "dream"|"heretic"|"keeper"|"matriarch"|"reflection"|"tree" The game deity whose statue it has.
+---@field blessings string[] What its statue offers: your blessings' ids, or "<kind>:<id>" for any item. The statue shows the first four.
+---@field prompt string? The statue's whole prompt, in place of the usual line with name.
+
+---@class SG.AddedDeity
+---@field active boolean False once removed.
+---@field id string The deity's id in sg.content.deities, <Mod>_<id>.
+---@field tag string Its prayer tag, Gameplay.Prayer.<Mod>_<id>.
+---@field owner string
+local AddedDeity = {}
+AddedDeity.__index = AddedDeity
+
+-- registered[tag] holds the deity and what its statue and prayer need.
+local registered = {}
+local watching = false
+
+local function settings()
+    return assets.find(game_paths.objects.gameplay_settings)
+end
+
+-- The game's entry for a deity in its settings, or nil.
+local function blessings_entry(tag)
+    local found
+    settings().AvailableBlessings:ForEach(function(key, value)
+        if key:get().TagName:ToString() == tag then
+            found = value:get()
+        end
+    end)
+    return found
+end
+
+local function statue_rows()
+    local rows = {}
+    for tag, deity in pairs(registered) do
+        rows[tag] = deity.statue_name
+    end
+    return rows
+end
+
+-- Gives statues the looks and prompts of the deities this Lua state added, and has a prayer offer their blessings.
+local function watch()
+    if watching then
+        return
+    end
+    watching = true
+    require("sgmod.construct").on_construct(game_paths.classes.prayer_statue, function(statue)
+        require("sgmod.string_tables").write(STATUE_TABLE, statue_rows())
+        -- A statue made from a level's template takes its saved maps after it is constructed.
+        require("sgmod.timer").after_frames(1, function()
+            if not util.valid(statue) then
+                return
+            end
+            for tag, deity in pairs(registered) do
+                statue.PrayerTagToText:Add(tags.struct(tag), FText(deity.prompt))
+            end
+        end)
+    end)
+    require("sgmod.offers").watch("blessing_choices")
+    require("sgmod.unload").add(function()
+        for _, deity in pairs(registered) do
+            deity.handle:remove()
+        end
+    end)
+end
+
+--- Takes the deity out of the game's settings. Statues already standing keep it. Safe to call more than once.
+function AddedDeity:remove()
+    if not self.active then
+        return
+    end
+    self.active = false
+    registered[self.tag] = nil
+    catalog.remove(self.tag)
+    pcall(function()
+        settings().AvailableBlessings:Remove(tags.struct(self.tag))
+    end)
+end
+
+--- Every problem with a deity's options; empty when they are valid.
+---@param options any
+---@return string[]
+function Deities.problems(options)
+    local problems = {}
+    if type(options) ~= "table" then
+        return { "must be a table of options" }
+    end
+    local known = { id = true, name = true, statue = true, blessings = true, prompt = true }
+    for key in pairs(options) do
+        if not known[key] then
+            problems[#problems + 1] = string.format("unknown field %q", tostring(key))
+        end
+    end
+    if not require("sgmod.register.kinds").is_id(options.id) then
+        problems[#problems + 1] = "id must be a letter, then letters, digits and underscores"
+    end
+    if type(options.name) ~= "string" or options.name == "" then
+        problems[#problems + 1] = "name must be text"
+    end
+    if not STATUES[options.statue] then
+        problems[#problems + 1] = "statue must be one of dream, heretic, keeper, matriarch, reflection, tree"
+    end
+    if options.prompt ~= nil and (type(options.prompt) ~= "string" or options.prompt == "") then
+        problems[#problems + 1] = "prompt must be text"
+    end
+    local blessings = options.blessings
+    if type(blessings) ~= "table" or #blessings == 0 then
+        problems[#problems + 1] = "blessings must be a list with at least one item"
+    else
+        for _, reference in ipairs(blessings) do
+            if type(reference) ~= "string" or reference == "" then
+                problems[#problems + 1] = 'blessings must hold ids or "<kind>:<id>"'
+                break
+            end
+        end
+    end
+    return problems
+end
+
+--- Deities.deity for the named mod, with options already checked by Deities.problems.
+---@param owner string
+---@param options SG.DeityOptions
+---@return SG.AddedDeity? deity
+---@return string? err
+function Deities.add(owner, options)
+    local id = tags.owner(owner) .. "_" .. options.id
+    local tag = PARENT .. "." .. id
+    if registered[tag] then
+        return nil, string.format("%s already added the deity %s", owner, options.id)
+    end
+    if not require("sgmod.capabilities").edited_copy(STATUE_PAK) then
+        return nil, "SGMod's edited prayer statue is not installed for this version of the game"
+    end
+    if not tags.registered(tag, PARENT) then
+        local declared, err = tags.declare(owner, tag)
+        if not declared then
+            return nil, string.format("could not write the tag file for %s: %s", tag, tostring(err))
+        end
+        return nil, tag .. " is new; the game registers it when it next starts"
+    end
+    local like = catalog.by_id(options.statue) --[[@as SG.Deity]]
+    local ok, err = pcall(function()
+        local source = blessings_entry(like.tag)
+        if not source then
+            error("the game's settings have no entry for " .. like.tag)
+        end
+        -- With an entry the game picks the deity for statues and starts its prayer. The entry lists no blessings:
+        -- a mod's items have no asset ids, and sg.offers fills the prayer's empty list from the catalog.
+        settings().AvailableBlessings:Add(tags.struct(tag), source)
+        local entry = blessings_entry(tag)
+        entry.Blessings:Empty()
+        entry.StrongerCursesBlessings:Empty()
+        entry.Enabled = true
+    end)
+    if not ok then
+        return nil, string.format("could not add the deity %s: %s", options.id, tostring(err))
+    end
+    local offers = {}
+    for index, reference in ipairs(options.blessings) do
+        offers[index] = reference:find(":", 1, true) and reference
+            or ("blessing:" .. tags.owner(owner) .. "_" .. reference)
+    end
+    catalog.add({ id = id, name = options.name, tag = tag, symbol = like.symbol, mod = owner }, offers)
+    local handle = setmetatable({ active = true, id = id, tag = tag, owner = owner }, AddedDeity)
+    registered[tag] = {
+        handle = handle,
+        statue_name = like.tag:match("[^.]+$"),
+        prompt = options.prompt or PROMPT:format(options.name),
+    }
+    watch()
+    log.core:info("added the deity %s for %s", tag, owner)
+    return handle
+end
+
+--- Adds a prayer deity. The game then picks it for statues like its own deities, and praying at its statue offers
+--- its blessings. Its tag is Gameplay.Prayer.<Mod>_<id>, which the game knows from its next start.
+--- Needs SGMod's edited copy of the game's prayer statue, which each SGMod release has for one version of the game.
+---@param options SG.DeityOptions
+---@return SG.AddedDeity? deity
+---@return string? err
+function Deities.deity(options)
+    arguments.check("sg.register.deity", "options", options, "table")
+    local problems = Deities.problems(options)
+    if #problems > 0 then
+        error("sg.register.deity: " .. table.concat(problems, "; "), 2)
+    end
+    return Deities.add(require("sgmod.mod").find_name() or "unknown", options)
+end
+
+return Deities

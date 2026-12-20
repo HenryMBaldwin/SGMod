@@ -199,7 +199,12 @@ return {
             local sg = require("sgmod")
             local ok, err = pcall(sg.offers.rule, "statue", function() end)
             assert(
-                not ok and tostring(err):find('unknown kind "statue"; known kinds: prayer_statues, seed_chest', 1, true),
+                not ok
+                    and tostring(err):find(
+                        'unknown kind "statue"; known kinds: blessing_choices, prayer_statues, seed_chest',
+                        1,
+                        true
+                    ),
                 err
             )
             ok, err = pcall(sg.offers.rule, "seed_chest", nil)

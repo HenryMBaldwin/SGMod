@@ -54,6 +54,18 @@ function Capabilities.blueprint_hooks()
     return blueprint_result.available, blueprint_result.reason
 end
 
+--- Whether one of SGMod's edited copies of a game Blueprint is installed. The tool leaves a copy out when the game's
+--- files have changed since it was made.
+---@param pak string The copy's pak name, such as "SGModPrayerStatue_P".
+---@return boolean
+function Capabilities.edited_copy(pak)
+    local file = io.open(paths.library_paks_directory .. "/" .. pak .. ".utoc", "rb")
+    if file then
+        file:close()
+    end
+    return file ~= nil
+end
+
 --- Whether frame-based timers can run.
 ---@return boolean
 function Capabilities.engine_tick()

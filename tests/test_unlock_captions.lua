@@ -53,8 +53,8 @@ return {
     {
         "a caption is written as the CSV the engine imports, with its escapes",
         function()
-            local captions = require("sgmod.unlock_captions")
-            local csv = captions.csv({ ["B.Tag"] = 'Say "hi", then\nleave\\', ["A.Tag"] = "Plain" })
+            local csv =
+                require("sgmod.string_tables").csv({ ["B.Tag"] = 'Say "hi", then\nleave\\', ["A.Tag"] = "Plain" })
             assert(csv == 'Key,SourceString\n"A.Tag","Plain"\n"B.Tag","Say \\""hi\\"", then\\nleave\\\\"\n', csv)
         end,
     },

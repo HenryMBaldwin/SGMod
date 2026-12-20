@@ -21,6 +21,14 @@ struct Content {
     unlocks: Vec<ContentUnlock>,
     #[serde(default)]
     kinds: Vec<String>,
+    #[serde(default)]
+    deities: Vec<ContentDeity>,
+}
+
+/// A deity in content.json.
+#[derive(Deserialize)]
+struct ContentDeity {
+    id: String,
 }
 
 /// An unlock in content.json: its id, or its id and the card the game's unlock screen shows it with.
@@ -141,6 +149,19 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
             "GameplayTagList=(Tag=\"Item.Mod.{owner}.{kind}\",DevComment=\"SGMod {name}\")"
         ));
     }
+    for deity in &content.deities {
+        if !is_kind_id(&deity.id) {
+            bail!(
+                "{}: deity {:?} must be a letter, then letters, digits and underscores",
+                content_path.display(),
+                deity.id
+            );
+        }
+        lines.push(format!(
+            "GameplayTagList=(Tag=\"Gameplay.Prayer.{owner}_{}\",DevComment=\"SGMod {name}\")",
+            deity.id
+        ));
+    }
     for unlock in &content.unlocks {
         let (id, card) = match unlock {
             ContentUnlock::Id(id) => (id, None),
@@ -251,6 +272,26 @@ mod tests {
             "[/Script/GameplayTags.GameplayTagsList]\n\
              GameplayTagList=(Tag=\"Item.Seed.MyMod_Quickening\",DevComment=\"SGMod MyMod\")\n\
              GameplayTagList=(Tag=\"Item.Tree.MyMod_Blade\",DevComment=\"SGMod MyMod\")\n"
+        );
+    }
+
+    #[test]
+    fn a_deity_gets_a_prayer_tag() {
+        let (_folder, project, game) = setup(Some(
+            r#"{ "deities": [ { "id": "Storm", "name": "the Storm", "statue": "heretic", "blessings": ["Gale"] } ] }"#,
+        ));
+        let declared = declare(&project, &game).unwrap().unwrap();
+        let written = std::fs::read_to_string(&declared.file).unwrap();
+        assert!(
+            written.contains("Tag=\"Gameplay.Prayer.MyMod_Storm\""),
+            "{written}"
+        );
+
+        let (_folder, project, game) = setup(Some(r#"{ "deities": [ { "id": "9 lives" } ] }"#));
+        let error = declare(&project, &game).unwrap_err().to_string();
+        assert!(
+            error.contains("deity \"9 lives\" must be a letter"),
+            "{error}"
         );
     }
 

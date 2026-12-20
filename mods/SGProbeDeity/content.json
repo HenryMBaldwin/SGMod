@@ -1,0 +1,18 @@
+{
+  "deities": [
+    {
+      "id": "Storm",
+      "name": "the Storm",
+      "statue": "heretic",
+      "blessings": ["Gale", "blessing:Burning", "blessing:NoSuchBlessing"]
+    }
+  ],
+  "items": [
+    {
+      "id": "Gale",
+      "from": "blessing:Burning",
+      "name": "Gale",
+      "description": "A blessing from a mod, offered by a deity from a mod."
+    }
+  ]
+}

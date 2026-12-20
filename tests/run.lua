@@ -54,6 +54,7 @@ local test_files = {
     "test_attach",
     "test_kinds",
     "test_unlock_captions",
+    "test_register_deities",
     "test_interactable",
     "test_enemies",
     "test_curses",
