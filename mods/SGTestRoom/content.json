@@ -1,3 +1,4 @@
 {
-  "enemies": [{ "enemy": "BP_Commoner", "set": { "MaxHealth": 300 } }]
+  "enemies": [{ "enemy": "BP_Commoner", "set": { "MaxHealth": 300 } }],
+  "curses": [{ "asset": "/Game/Mods/SGTestRoom/CA_TestCurse.CA_TestCurse" }]
 }

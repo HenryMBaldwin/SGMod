@@ -147,6 +147,22 @@ local function check_list(document, field, check, problems)
     end
 end
 
+local function check_curse(entry, label, problems)
+    if type(entry) ~= "table" then
+        problems[#problems + 1] = label .. ": must be an object"
+        return
+    end
+    for key in pairs(entry) do
+        if key ~= "asset" then
+            problems[#problems + 1] = string.format("%s: unknown field %q", label, tostring(key))
+        end
+    end
+    if type(entry.asset) ~= "string" or entry.asset == "" then
+        problems[#problems + 1] = label
+            .. ': asset must be a curse asset\'s path, such as "/Game/Mods/MyMod/CA_Frost.CA_Frost"'
+    end
+end
+
 local function check_enemy(entry, label, problems)
     local function problem(format, ...)
         problems[#problems + 1] = label .. ": " .. string.format(format, ...)
@@ -221,6 +237,7 @@ end
 ---@field drops table[]
 ---@field edits table[]
 ---@field enemies table[]
+---@field curses table[]
 
 --- Reads and checks a content file, returning what it declares or every problem found.
 --- Besides items, edits, unlocks and drops, it may hold a section for each mod in sections, which that mod reads.
@@ -242,7 +259,12 @@ function FromFile.read(path, sections)
     end
     local problems = {}
     for key in pairs(document) do
-        local known = key == "items" or key == "edits" or key == "unlocks" or key == "drops" or key == "enemies"
+        local known = key == "items"
+            or key == "edits"
+            or key == "unlocks"
+            or key == "drops"
+            or key == "enemies"
+            or key == "curses"
         if not known and not (sections and sections[key]) then
             problems[#problems + 1] = string.format(
                 "unknown field %q (a section for another mod needs that mod in the manifest's dependencies)",
@@ -269,6 +291,7 @@ function FromFile.read(path, sections)
     check_list(document, "drops", check_drop, problems)
     check_list(document, "edits", check_edit, problems)
     check_list(document, "enemies", check_enemy, problems)
+    check_list(document, "curses", check_curse, problems)
     if #problems > 0 then
         return nil, path .. ":\n  " .. table.concat(problems, "\n  ")
     end
@@ -278,6 +301,7 @@ function FromFile.read(path, sections)
         drops = document.drops or {},
         edits = document.edits or {},
         enemies = document.enemies or {},
+        curses = document.curses or {},
     }
 end
 
@@ -381,6 +405,25 @@ function FromFile.edit(owner, path, edits)
         end
     end
     return applied
+end
+
+--- Adds the checked curses from FromFile.read as the named mod's, logging each that fails. Call it once the
+--- catalog is ready.
+---@param owner string
+---@param path string The file the curses came from, for messages.
+---@param curses table[]
+---@return integer added
+function FromFile.add_curses(owner, path, curses)
+    local count = 0
+    for _, entry in ipairs(curses) do
+        local curse, err = require("sgmod.register.curses").add(owner, entry.asset)
+        if curse then
+            count = count + 1
+        else
+            log.core:error("%s: curse: %s", path, tostring(err))
+        end
+    end
+    return count
 end
 
 --- Applies checked enemy changes from FromFile.read as the named mod's, logging each that fails. Call it once

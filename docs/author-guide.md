@@ -881,6 +881,32 @@ In Lua, pass the same fields to `sg.register.item`:
 The game's own items show how they're built. `types/game/NinjaGarden.lua` lists
 the properties of `UNG_ItemAsset` and the other classes.
 
+### A curse
+
+A curse is an `NG_CurseAsset`, and what it does is a card: a Blueprint whose
+parent is `NG_CorruptionCard`.
+
+1. In `Content/Mods/<YourMod>/`, make a Blueprint with the parent
+   `NG_CorruptionCard`, such as `CC_Frost`. The game calls its events while the
+   curse is active, among them `OnLevelStarted`, `OnNPCSpawned`, `OnNPCDeath`,
+   `OnPlayerAdded` and `OnRemoved`.
+2. Make a data asset of the class `NG_CurseAsset`, such as `CA_Frost`. Set its
+   name, description and icon, and set `Class` to your card. `Weight` and
+   `Conditions` decide when the game picks it. The conditions are the number of
+   players, the stage of the run, and tags.
+3. Run `sgmod pak`.
+4. List the curse in `content.json`:
+
+```json
+{
+  "curses": [{ "asset": "/Game/Mods/MyMod/CA_Frost.CA_Frost" }]
+}
+```
+
+SGMod adds it to the curses the game rolls from when a run starts. In Lua,
+`sg.register.curse(path)` does the same and returns a handle whose `remove()`
+takes the curse out again, or nil and a reason. Curses are added on the host.
+
 ### A Blueprint based on one of the game's Blueprints
 
 The game's Blueprints aren't in your project, so a Blueprint that uses one as

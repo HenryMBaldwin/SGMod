@@ -257,6 +257,49 @@ end
 
 local COMMONER = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
 
+local CURSE = "/Game/Mods/SGTestRoom/CA_TestCurse.CA_TestCurse"
+
+local function active_curses()
+    ---@type any
+    local manager = FindFirstOf("NG_CurseManager")
+    local names = {}
+    for _, curse in ipairs(util.list(manager:GetActiveCurses())) do
+        names[#names + 1] = util.name(curse)
+    end
+    return #names .. ": " .. table.concat(names, ", ")
+end
+
+-- Adds the pak's curse to the game's curse list and asks the game to apply it.
+local function test_curse()
+    ---@type any
+    local manager = sg.find.first(sg.game.paths.short_name(sg.game.paths.classes.asset_manager))
+    ---@type any
+    local curse = attempt("load the curse", function()
+        local loaded = sg.assets.load(CURSE)
+        return loaded
+    end)
+    attempt("curse asset", function()
+        return string.format(
+            "%s, name %s, weight %s, card %s",
+            curse:GetClass():GetFullName(),
+            curse.Name:ToString(),
+            tostring(curse.Weight),
+            kismet():Conv_SoftClassReferenceToString(curse.Class):ToString()
+        )
+    end)
+    attempt("the curse from content.json is in the game's list", function()
+        local count, found = #manager.Curses, false
+        for _, listed in ipairs(util.list(manager.Curses)) do
+            found = found or util.address(listed) == util.address(curse)
+        end
+        return string.format("%d curses, ours among them: %s", count, tostring(found))
+    end)
+    attempt("make it the only curse", function()
+        manager.Curses = { curse }
+        return #manager.Curses
+    end)
+end
+
 local function spawn_commoner(done)
     ---@type any
     local enemy = attempt("spawn a commoner", function()
@@ -296,6 +339,7 @@ local function report_room()
             return string.format("%.0f, %.0f, %.0f", location.X, location.Y, location.Z)
         end)
         spawn_commoner(function()
+            attempt("active curses", active_curses)
             attempt("screenshot", function()
                 local controller = sg.player.controller()
                 kismet():ExecuteConsoleCommand(controller, "HighResShot 1280x720", controller)
@@ -313,6 +357,7 @@ sg.events.on("map_loaded", function()
         if loads == 1 then
             attempt("hook rolls", hook_rolls)
             attempt("redirect the first stages", redirect_first_stages)
+            attempt("test curse", test_curse)
             attempt("commoner stats from content.json", function()
                 local stats = assert(sg.enemies.stats("BP_Commoner", { "MaxHealth", "MovementSpeed" }))
                 return string.format("max health %s, movement speed %s", stats.MaxHealth, stats.MovementSpeed)

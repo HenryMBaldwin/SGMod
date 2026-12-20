@@ -248,6 +248,7 @@ function Loader.run(listing)
                 entries = content.items,
                 edits = content.edits,
                 enemies = content.enemies,
+                curses = content.curses,
             }
             loaded[#loaded + 1] = mod
         else
@@ -267,6 +268,7 @@ function Loader.run(listing)
             from_file.register(batch.mod.name, batch.path, batch.entries)
             from_file.edit(batch.mod.name, batch.path, batch.edits)
             from_file.edit_enemies(batch.mod.name, batch.path, batch.enemies)
+            from_file.add_curses(batch.mod.name, batch.path, batch.curses)
         end
     end)
     return loaded
