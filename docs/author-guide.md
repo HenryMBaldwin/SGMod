@@ -616,8 +616,15 @@ sg.player.state():EquipItem(sg.content.items.get(hat, "MyMod_Crown").object, 1, 
 ```
 
 A copy with a `kind` takes its look and effect from `from` and its family from
-the kind. What your kind's items do beyond their effect, such as where they are
-picked and worn, is up to your mod.
+the kind. An item with a `kind` and no `from` is a plain item with no effect:
+
+```json
+{ "id": "Veil", "kind": "hat", "name": "Veil", "description": "A plain hat." }
+```
+
+The game only equips an item that has an effect, so give a plain item
+`effect_from` if `EquipItem` should take it. What your kind's items do beyond
+their effect, such as where they are picked and worn, is up to your mod.
 
 ## Changing the game's items
 

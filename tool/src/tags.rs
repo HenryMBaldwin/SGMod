@@ -104,7 +104,7 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
                 ),
             },
             (None, None) => bail!(
-                "{}: {}: needs from, or asset and kind",
+                "{}: {}: needs from or kind",
                 content_path.display(),
                 item.id
             ),
@@ -286,10 +286,7 @@ mod tests {
 
         let (_folder, project, game) = setup(Some(r#"{ "items": [ { "id": "Bare" } ] }"#));
         let error = declare(&project, &game).unwrap_err().to_string();
-        assert!(
-            error.contains("Bare: needs from, or asset and kind"),
-            "{error}"
-        );
+        assert!(error.contains("Bare: needs from or kind"), "{error}");
     }
 
     #[test]

@@ -64,7 +64,9 @@ return {
             require("sgmod")
             local source = seed(stub)
             local cases = {
-                { nil, { id = "A" }, "source must be an item" },
+                { 4, { id = "A" }, "source must be an item" },
+                { nil, { id = "A" }, "an item with no source needs options.kind" },
+                { nil, { id = "A", kind = "hat", set = { Strength = 1 } }, "takes no options.set" },
                 { source, { id = "bad id" }, "options.id must be" },
                 { source, { id = "A", rarity = "epic" }, "options.rarity must be" },
                 { source, { id = "A", price = 1.5 }, "options.price must be an integer" },

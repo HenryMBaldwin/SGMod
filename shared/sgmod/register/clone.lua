@@ -1,6 +1,7 @@
 --- New items made at runtime from existing ones.
 
 local arguments = require("sgmod.core.arguments")
+local game_paths = require("sgmod.game.paths")
 local items = require("sgmod.content.items")
 local tags = require("sgmod.core.tags")
 local util = require("sgmod.core.util")
@@ -21,7 +22,7 @@ local Clone = {}
 
 ---@class SG.ClonedItem : SG.Item
 ---@field kind_given boolean? Whether the kind was passed, not taken from the source.
----@field source SG.Item The item it was made from.
+---@field source SG.Item? The item it was made from.
 ---@field local_id string The id it was made with.
 ---@field owner string The name of the mod that made it.
 
@@ -70,10 +71,13 @@ end
 
 local function check_options(source, options)
     local name = "sg.register.item"
-    if type(source) ~= "table" or source.object == nil then
+    if source ~= nil and (type(source) ~= "table" or source.object == nil) then
         error(name .. ": source must be an item from sg.content.items", 4)
     end
     arguments.check(name, "options", options, "table")
+    if source == nil and (options.kind == nil or options.set ~= nil) then
+        error(name .. ": an item with no source needs options.kind and takes no options.set", 4)
+    end
     if type(options.id) ~= "string" or not options.id:match("^[%w_]+$") then
         error(name .. ": options.id must be letters, digits and underscores", 4)
     end
@@ -107,9 +111,10 @@ local function check_options(source, options)
     end
 end
 
---- Makes a new item from an existing one, with the changes in options, and keeps it alive until the game exits.
+--- Makes a new item from an existing one, or a plain one from no source, with the changes in options, and keeps it
+--- alive until the game exits.
 --- Calling it again with the same id, as on hot reload, reuses the existing object and reapplies the options.
----@param source SG.Item
+---@param source SG.Item?
 ---@param options SG.CloneOptions
 ---@return SG.ClonedItem? item
 ---@return string? err
@@ -120,14 +125,14 @@ end
 
 --- Clone.item for a named mod, with options already checked.
 ---@param owner string
----@param source SG.Item
+---@param source SG.Item?
 ---@param options SG.CloneOptions
 ---@return SG.ClonedItem? item
 ---@return string? err
 function Clone.make(owner, source, options)
     local name = object_name(owner, options.id)
     local ok, result = pcall(function()
-        local class = source.object:GetClass()
+        local class = source and source.object:GetClass() or StaticFindObject(game_paths.classes.item_asset)
         local object = find_existing(name, class)
             or StaticConstructObject(
                 class,
@@ -137,7 +142,7 @@ function Clone.make(owner, source, options)
                 0,
                 false,
                 false,
-                source.object
+                source and source.object or nil
             )
         if not util.valid(object) then
             error("StaticConstructObject returned no object")
@@ -146,12 +151,13 @@ function Clone.make(owner, source, options)
         return object
     end)
     if not ok then
-        return nil, string.format("could not clone %s as %s: %s", tostring(source.id), options.id, tostring(result))
+        local from = source and tostring(source.id) or "a plain item"
+        return nil, string.format("could not clone %s as %s: %s", from, options.id, tostring(result))
     end
     local entry = items.describe(result) --[[@as SG.ClonedItem]]
     entry.id = options.id
     entry.local_id = options.id
-    entry.kind = options.kind or source.kind
+    entry.kind = options.kind or (source and source.kind) or "unknown"
     entry.kind_given = options.kind ~= nil
     entry.source = source
     entry.owner = owner

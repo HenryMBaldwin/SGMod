@@ -86,7 +86,11 @@ local function check_entry(entry, label, problems)
     if entry.kind ~= nil and type(entry.kind) ~= "string" then
         problem('kind must be an item kind, such as "hat"')
     end
-    if not item_reference(entry.from) then
+    if entry.from == nil and entry.kind ~= nil then
+        if entry.set ~= nil then
+            problem("set needs from")
+        end
+    elseif not item_reference(entry.from) then
         problem('from must be "<kind>:<id>", such as "seed:HealStatBuff"')
     end
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
@@ -413,9 +417,13 @@ local function register_entry(owner, entry, path)
     if entry.asset then
         return register_asset(owner, entry, path)
     end
-    local source, missing = find_item(entry.from)
-    if not source then
-        return false, string.format("%s: %s: %s in this game version", path, entry.id, missing)
+    local source
+    if entry.from then
+        local missing
+        source, missing = find_item(entry.from)
+        if not source then
+            return false, string.format("%s: %s: %s in this game version", path, entry.id, missing)
+        end
     end
     local effect_from
     if entry.effect_from then

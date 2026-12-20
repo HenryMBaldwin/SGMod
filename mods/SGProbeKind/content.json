@@ -9,6 +9,12 @@
       "name": "Probe Crown",
       "description": "A hat that makes its wearer stronger.",
       "unlock": "Crown"
+    },
+    {
+      "id": "Plain",
+      "kind": "hat",
+      "name": "Plain Hat",
+      "description": "A hat with no effect."
     }
   ]
 }

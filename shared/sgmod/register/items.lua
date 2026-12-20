@@ -106,7 +106,7 @@ end
 
 ---@class SG.NewItemOptions
 ---@field id string Unique within the mod: letters, digits and underscores.
----@field from (SG.Item|string)? The item to copy, or "<kind>:<id>" such as "seed:HealStatBuff".
+---@field from (SG.Item|string)? The item to copy, or "<kind>:<id>" such as "seed:HealStatBuff". Without from or asset, a plain item of kind with no effect.
 ---@field asset string? An item asset in the mod's pak, such as "/Game/Mods/MyMod/Item_Ember.Item_Ember". Not with from.
 ---@field kind SG.ItemKind? One of the game's kinds or a mod's, such as "hat" or "Hats.hat". Required with asset; a copy takes its source's kind without it.
 ---@field name string? Display name. Not with asset.
@@ -139,7 +139,8 @@ local function resolve(value, field)
     return item
 end
 
---- Adds a new item to the game: a copy of an existing item with changes, or an item asset from the mod's pak.
+--- Adds a new item to the game: a copy of an existing item with changes, a plain item of a kind, or an item asset
+--- from the mod's pak.
 --- The game then offers it like its own items: rolled by rarity, filtered by deity and by what the player owns.
 --- Its tag is Item.<Family>.<Mod>_<id>, and its id becomes <Mod>_<id>. A new tag works fully from the game's
 --- next start: SGMod lists it in NinjaGarden/Config/Tags, and until then owning the item does not stop the game
@@ -165,12 +166,16 @@ function Register.item(options)
             { id = options.id, kind = options.kind, unlock = options.unlock }
         )
     else
-        local source, source_err, malformed = resolve(options.from, "from")
-        if malformed then
-            error(api .. ": " .. source_err, 2)
-        end
-        if not source then
-            return nil, source_err
+        local source
+        if options.from ~= nil or options.kind == nil then
+            local source_err, malformed
+            source, source_err, malformed = resolve(options.from, "from")
+            if malformed then
+                error(api .. ": " .. source_err, 2)
+            end
+            if not source then
+                return nil, source_err
+            end
         end
         local changes = { id = options.id, unlock = options.unlock, kind = options.kind }
         for _, field in ipairs(COPY_FIELDS) do
