@@ -174,6 +174,14 @@ return {
             stub.loadable[path] = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {}).object
             local asset = assert(sg.register.item({ id = "Ember", kind = "seed", asset = path, unlock = false }))
             assert(unlock_of(asset) == "None")
+            source.object.Strength = 8
+            local strong = assert(sg.register.item({ id = "Strong", from = source, set = { Strength = 14 } }))
+            assert(strong.object.Strength == 14 and source.object.Strength == 8)
+            local set_ok, set_err = pcall(sg.register.item, { id = "Odd", from = source, set = { Wingspan = 2 } })
+            assert(
+                not set_ok and tostring(set_err):find("TemporaryHeals has no number named Wingspan", 1, true),
+                set_err
+            )
             ---@diagnostic disable-next-line: assign-type-mismatch
             local ok, err = pcall(sg.register.item, { id = "Bad", from = source, unlock = true })
             assert(not ok and tostring(err):find("options.unlock must be an unlock's id or tag", 1, true), err)

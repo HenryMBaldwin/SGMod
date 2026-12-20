@@ -16,6 +16,7 @@ local Clone = {}
 ---@field effect_from SG.Item? An item whose gameplay effect the clone applies instead of its source's.
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
+---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
 
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
@@ -60,6 +61,9 @@ local function apply(object, options, owner)
     if options.effect_from then
         object.GameplayEffect = options.effect_from.object.GameplayEffect
     end
+    for path, number in pairs(options.set or {}) do
+        require("sgmod.register.edits").number_at(object, path, number)
+    end
 end
 
 local function check_options(source, options)
@@ -76,6 +80,18 @@ local function check_options(source, options)
     arguments.check(name, "options.icon", options.icon, "string", true)
     if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
         error(name .. ": options.unlock must be an unlock's id or tag, or false for none", 4)
+    end
+    arguments.check(name, "options.set", options.set, "table", true)
+    for path, number in pairs(options.set or {}) do
+        if type(path) ~= "string" or type(number) ~= "number" then
+            error(name .. ": options.set must map property names to numbers", 4)
+        end
+        local current = util.safe(function()
+            return require("sgmod.register.edits").number_at(source.object, path)
+        end)
+        if type(current) ~= "number" then
+            error(string.format("%s: %s has no number named %s", name, tostring(source.id), path), 4)
+        end
     end
     if options.rarity ~= nil and RARITY_VALUES[options.rarity] == nil then
         error(name .. ': options.rarity must be "common", "rare" or "legendary"', 4)

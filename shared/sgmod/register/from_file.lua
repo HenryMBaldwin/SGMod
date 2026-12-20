@@ -19,6 +19,7 @@ local EDIT_FIELDS = {
     can_drop = true,
     icon = true,
     unlock = true,
+    set = true,
 }
 local ITEM_FIELDS = {
     id = true,
@@ -32,6 +33,7 @@ local ITEM_FIELDS = {
     effect_from = true,
     icon = true,
     unlock = true,
+    set = true,
 }
 
 local function item_reference(value)
@@ -74,7 +76,7 @@ local function check_entry(entry, label, problems)
         if type(entry.kind) ~= "string" or not game_paths.item_families[entry.kind] then
             problem('kind must be an item kind, such as "seed"')
         end
-        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon" }) do
+        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon", "set" }) do
             if entry[field] ~= nil then
                 problem("%s belongs in the asset when the item has one", field)
             end
@@ -259,6 +261,17 @@ local function check_edit(entry, label, problems)
     if entry.can_drop ~= nil and type(entry.can_drop) ~= "boolean" then
         problem("can_drop must be true or false")
     end
+    if entry.set ~= nil then
+        if type(entry.set) ~= "table" then
+            problem('set must be an object of numbers, such as { "Strength": 12 }')
+        else
+            for property, number in pairs(entry.set) do
+                if type(property) ~= "string" or type(number) ~= "number" then
+                    problem("set.%s must be a number", tostring(property))
+                end
+            end
+        end
+    end
     if entry.unlock ~= nil and not require("sgmod.unlocks").is_item_option(entry.unlock) then
         problem("unlock must be an unlock's id or tag, or false for none")
     end
@@ -396,6 +409,7 @@ local function register_entry(owner, entry, path)
         effect_from = effect_from,
         icon = entry.icon,
         unlock = entry.unlock,
+        set = entry.set,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)

@@ -507,7 +507,9 @@ Each item has these fields:
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy takes.                          |
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.                 |
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
+| `set`         |          | Numbers of the copy to change, by property name, such as `{ "Strength": 12 }`.   |
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
+| `set`         |          | Numbers of the item to change, by property name, such as `{ "Strength": 12 }`.   |
 
 Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
 The copy keeps everything you don't change from the original, including its
@@ -589,6 +591,23 @@ in `content.json`:
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item takes.         |
 | `can_drop`    |          | `false` stops the game offering the item.                        |
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`. |
+
+`set` reaches the numbers that weapons and classes carry. A weapon has its eight
+stats, such as `Strength` and `Swiftness`, numbers such as `MaxFatigue`, and a
+base value for each kind of damage, written with a dot, as in
+`"PhysicalDamage.BaseValue"`. A class has the eight stats. `UNG_TreeItemAsset`
+and `UNG_ClassAsset` in `types/game/NinjaGarden.lua` list them.
+
+```json
+{
+  "edits": [
+    {
+      "item": "weapon:Mace",
+      "set": { "Strength": 12, "PhysicalDamage.BaseValue": 40 }
+    }
+  ]
+}
+```
 
 In code, `sg.register.edit(item, fields)` takes an item from `sg.content.items`
 and the same fields, with an item in place of the `effect_from` string. It

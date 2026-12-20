@@ -62,6 +62,67 @@ local FIELDS = {
     },
 }
 local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "icon", "can_drop", "unlock" }
+local SET_PREFIX = "set:"
+
+--- Reads the number at a property path of one or two names, such as "MaxFatigue" or "PhysicalDamage.BaseValue",
+--- after writing value there if one is given.
+---@param object any
+---@param path string
+---@param value number?
+---@return any
+function Edits.number_at(object, path, value)
+    local outer, inner = path:match("^([%w_]+)%.([%w_]+)$")
+    local target, key = object, path
+    if outer then
+        target, key = object[outer], inner
+    end
+    if value ~= nil then
+        target[key] = value
+    end
+    return target[key]
+end
+
+-- The spec of a field: one of FIELDS, or a number from an edit's set table, stored as "set:<path>".
+local function spec_of(field)
+    if FIELDS[field] then
+        return FIELDS[field]
+    end
+    local path = field:sub(#SET_PREFIX + 1)
+    return {
+        value = function(number)
+            return number
+        end,
+        read = function(object)
+            return Edits.number_at(object, path)
+        end,
+        write = function(object, number)
+            Edits.number_at(object, path, number)
+        end,
+    }
+end
+
+local function write(object, spec, value)
+    if spec.write then
+        spec.write(object, value)
+    else
+        object[spec.property] = value
+    end
+end
+
+-- FIELD_ORDER, then the given set fields in name order.
+local function ordered(fields)
+    local order, extra = { table.unpack(FIELD_ORDER) }, {}
+    for field in pairs(fields) do
+        if not FIELDS[field] then
+            extra[#extra + 1] = field
+        end
+    end
+    table.sort(extra)
+    for _, field in ipairs(extra) do
+        order[#order + 1] = field
+    end
+    return order
+end
 
 ---@class SG.ItemEdit
 ---@field name string?
@@ -71,6 +132,7 @@ local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "
 ---@field effect_from SG.Item? An item whose gameplay effect this item applies instead of its own.
 ---@field can_drop boolean? false stops the game offering the item.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
+---@field set table<string, number>? Numbers of the item's asset by property, such as Strength or "PhysicalDamage.BaseValue".
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 
 ---@class SG.EditHandle
@@ -92,13 +154,20 @@ local function apply(entry)
             winners[field] = handle
         end
     end
-    for _, field in ipairs(FIELD_ORDER) do
-        local spec = FIELDS[field]
+    local touched = {}
+    for field in pairs(winners) do
+        touched[field] = true
+    end
+    for field in pairs(entry.originals) do
+        touched[field] = true
+    end
+    for _, field in ipairs(ordered(touched)) do
+        local spec = spec_of(field)
         if winners[field] then
-            entry.object[spec.property] = spec.value(winners[field].fields[field])
+            write(entry.object, spec, spec.value(winners[field].fields[field]))
         elseif entry.originals[field] then
             local original = entry.originals[field].value
-            entry.object[spec.property] = spec.read and spec.value(original) or original
+            write(entry.object, spec, spec.read and spec.value(original) or original)
             entry.originals[field] = nil
         end
     end
@@ -111,8 +180,20 @@ local function check(item, fields, level)
     end
     arguments.check(name, "fields", fields, "table", false, level + 1)
     for key in pairs(fields) do
-        if not FIELDS[key] then
+        if not FIELDS[key] and key ~= "set" then
             error(string.format("%s: unknown field %q", name, tostring(key)), level)
+        end
+    end
+    arguments.check(name, "fields.set", fields.set, "table", true, level + 1)
+    for path, number in pairs(fields.set or {}) do
+        if type(path) ~= "string" or type(number) ~= "number" then
+            error(name .. ": fields.set must map property names to numbers", level)
+        end
+        local current = util.safe(function()
+            return Edits.number_at(item.object, path)
+        end)
+        if type(current) ~= "number" then
+            error(string.format("%s: %s has no number named %s", name, tostring(item.id), path), level)
         end
     end
     arguments.check(name, "fields.name", fields.name, "string", true, level + 1)
@@ -161,9 +242,16 @@ function Edits.add(owner, item, fields)
         entry = { object = item.object, originals = {}, edits = {} }
         by_item[key] = entry
     end
+    if fields.set ~= nil then
+        fields = util.merge(fields, {})
+        for path, number in pairs(fields.set) do
+            fields[SET_PREFIX .. path] = number
+        end
+        fields.set = nil
+    end
     for field in pairs(fields) do
         if not entry.originals[field] then
-            local spec = FIELDS[field]
+            local spec = spec_of(field)
             entry.originals[field] = { value = spec.read and spec.read(item.object) or item.object[spec.property] }
         end
         for _, earlier in ipairs(entry.edits) do

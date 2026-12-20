@@ -102,8 +102,9 @@ end
 ---@field effect_from (SG.Item|string)? An item, or "<kind>:<id>", whose effect the copy has. Not with asset.
 ---@field icon string? A texture's full path. Not with asset.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
+---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength. Not with asset.
 
-local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon" }
+local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon", "set" }
 
 -- Returns the catalog item that an item or a "<kind>:<id>" string names, or nil, why, and whether the value was malformed.
 local function resolve(value, field)

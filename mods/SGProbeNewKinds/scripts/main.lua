@@ -97,6 +97,16 @@ sg.events.on("map_loaded", function()
     end
     started = true
     sg.timer.after_frames(SETTLE_FRAMES, function()
+        attempt("weapon numbers from content.json", function()
+            ---@type any
+            local weapon = sg.content.items.get("weapon", "WinGreatsword").object
+            return string.format(
+                "Strength %s, PhysicalDamage.BaseValue %s, MaxFatigue %s",
+                tostring(weapon.Strength),
+                tostring(weapon.PhysicalDamage.BaseValue),
+                tostring(weapon.MaxFatigue)
+            )
+        end)
         for _, kind in ipairs(KINDS) do
             attempt(kind, function()
                 return check(kind)

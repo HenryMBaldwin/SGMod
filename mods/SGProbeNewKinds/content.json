@@ -1,0 +1,8 @@
+{
+  "edits": [
+    {
+      "item": "weapon:WinGreatsword",
+      "set": { "Strength": 77, "PhysicalDamage.BaseValue": 55.5 }
+    }
+  ]
+}

@@ -172,4 +172,31 @@ return {
             assert(not ok and tostring(err):find("fields.unlock must be an unlock's id or tag", 1, true), err)
         end,
     },
+
+    {
+        "an edit's set changes numbers of the item's asset, in a struct too, and removing it restores them",
+        function(stub)
+            local sg = require("sgmod")
+            local item = seed(stub)
+            item.object.Strength = 8
+            item.object.PhysicalDamage = { BaseValue = 30.0 }
+            local first = sg.register.edit(item, { set = { Strength = 12, ["PhysicalDamage.BaseValue"] = 45 } })
+            assert(item.object.Strength == 12 and item.object.PhysicalDamage.BaseValue == 45)
+            local second = sg.register.edit(item, { price = 5, set = { Strength = 20 } })
+            assert(item.object.Strength == 20 and item.object.Price == 5)
+            second:remove()
+            assert(item.object.Strength == 12 and item.object.Price == 100)
+            first:remove()
+            assert(item.object.Strength == 8 and item.object.PhysicalDamage.BaseValue == 30.0)
+            for _, case in ipairs({
+                { { set = { Wingspan = 3 } }, "TemporaryHeals has no number named Wingspan" },
+                { { set = { ItemName = 3 } }, "TemporaryHeals has no number named ItemName" },
+                { { set = { Strength = "lots" } }, "fields.set must map property names to numbers" },
+            }) do
+                local ok, err = pcall(sg.register.edit, item, case[1])
+                assert(not ok and tostring(err):find(case[2], 1, true), tostring(err))
+            end
+            assert(item.object.Strength == 8)
+        end,
+    },
 }
