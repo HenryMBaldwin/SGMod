@@ -90,6 +90,7 @@ sg.events.on("map_loaded", function(event)
     started = true
     sg.timer.after_frames(SETTLE_FRAMES, function()
         step("pickups before", pickups())
+        ---@type any
         local boss = attempt("spawn the boss", spawn_boss)
         step("boss valid", util.valid(boss))
         attempt("boss classes", function()
