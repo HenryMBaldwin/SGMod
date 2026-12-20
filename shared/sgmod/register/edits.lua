@@ -38,6 +38,12 @@ local FIELDS = {
             return item.object.GameplayEffect
         end,
     },
+    icon = {
+        property = "SoftItemIcon",
+        value = function(path)
+            return assert(require("sgmod.register.icon").reference(path))
+        end,
+    },
     can_drop = {
         property = "bCanDrop",
         value = function(can_drop)
@@ -45,7 +51,7 @@ local FIELDS = {
         end,
     },
 }
-local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "can_drop" }
+local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "icon", "can_drop" }
 
 ---@class SG.ItemEdit
 ---@field name string?
@@ -54,6 +60,7 @@ local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "
 ---@field price integer?
 ---@field effect_from SG.Item? An item whose gameplay effect this item applies instead of its own.
 ---@field can_drop boolean? false stops the game offering the item.
+---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 
 ---@class SG.EditHandle
 ---@field item SG.Item
@@ -99,6 +106,13 @@ local function check(item, fields, level)
     arguments.check(name, "fields.name", fields.name, "string", true, level + 1)
     arguments.check(name, "fields.description", fields.description, "string", true, level + 1)
     arguments.check(name, "fields.can_drop", fields.can_drop, "boolean", true, level + 1)
+    arguments.check(name, "fields.icon", fields.icon, "string", true, level + 1)
+    if fields.icon ~= nil then
+        local _, icon_error = require("sgmod.register.icon").reference(fields.icon)
+        if icon_error then
+            error(name .. ": fields.icon: " .. icon_error, level)
+        end
+    end
     if fields.rarity ~= nil and RARITY_VALUES[fields.rarity] == nil then
         error(name .. ': fields.rarity must be "common", "rare" or "legendary"', level)
     end

@@ -13,6 +13,7 @@ local Clone = {}
 ---@field rarity "common"|"rare"|"legendary"?
 ---@field price integer?
 ---@field effect_from SG.Item? An item whose gameplay effect the clone applies instead of its source's.
+---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field source SG.Item The item it was made from.
@@ -48,6 +49,9 @@ local function apply(object, options)
     if options.price then
         object.Price = options.price
     end
+    if options.icon then
+        object.SoftItemIcon = assert(require("sgmod.register.icon").reference(options.icon))
+    end
     if options.effect_from then
         object.GameplayEffect = options.effect_from.object.GameplayEffect
     end
@@ -64,6 +68,7 @@ local function check_options(source, options)
     end
     arguments.check(name, "options.name", options.name, "string", true)
     arguments.check(name, "options.description", options.description, "string", true)
+    arguments.check(name, "options.icon", options.icon, "string", true)
     if options.rarity ~= nil and RARITY_VALUES[options.rarity] == nil then
         error(name .. ': options.rarity must be "common", "rare" or "legendary"', 4)
     end

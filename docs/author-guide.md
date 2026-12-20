@@ -499,10 +499,15 @@ Each item has these fields:
 | `rarity`      |          | `common`, `rare` or `legendary`.                                         |
 | `price`       |          | A whole number.                                                          |
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy has instead of its own. |
+| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.         |
 
 Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
 The copy keeps everything you don't change from the original, including its icon
 and deity.
+
+An icon comes from your mod's pak. Import the picture into your Unreal project
+as a texture (see "Meshes, textures and other assets" below), and give its path.
+The game then shows it in place of the original's icon.
 
 Seed chests offer the new item as often as its rarity allows, it counts as its
 deity's, and the game stops offering it once the player has it. SGMod checks
@@ -582,6 +587,7 @@ in `content.json`:
 | `price`       |          | A whole number.                                                           |
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item has instead of its own. |
 | `can_drop`    |          | `false` stops the game offering the item.                                 |
+| `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.          |
 
 In code, `sg.register.edit(item, fields)` takes an item from `sg.content.items`
 and the same fields, with an item in place of the `effect_from` string. It

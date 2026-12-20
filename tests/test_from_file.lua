@@ -36,7 +36,7 @@ return {
   "items": [
     { "id": "Bad Id", "from": "HealStatBuff", "rarity": "epic", "price": 2.5, "colour": "red" },
     { "id": "Twice", "from": "seed:A" },
-    { "id": "Twice", "from": "spell:B", "effect_from": "Swiftness", "name": 3 }
+    { "id": "Twice", "from": "spell:B", "effect_from": "Swiftness", "name": 3, "icon": 4 }
   ],
   "extra": true
 }]])
@@ -52,6 +52,7 @@ return {
                 'items[3] (Twice): from must be "<kind>:<id>"',
                 'items[3] (Twice): effect_from must be "<kind>:<id>"',
                 "items[3] (Twice): name must be a string",
+                "items[3] (Twice): icon must be a string",
             }) do
                 assert(err:find(expected, 1, true), expected .. "\n" .. err)
             end
@@ -129,12 +130,13 @@ return {
             assert(content, err)
             assert(#content.edits == 1 and content.edits[1].price == 40 and content.edits[1].can_drop == false)
             local _, problems = read([[
-{ "edits": [ { "item": "TemporaryHeals", "cost": 1, "can_drop": "no", "price": 1.5 } ] }]])
+{ "edits": [ { "item": "TemporaryHeals", "cost": 1, "can_drop": "no", "price": 1.5, "icon": true } ] }]])
             for _, expected in ipairs({
                 'edits[1]: item must be "<kind>:<id>"',
                 'edits[1]: unknown field "cost"',
                 "edits[1]: can_drop must be true or false",
                 "edits[1]: price must be a whole number",
+                "edits[1]: icon must be a string",
             }) do
                 assert(problems:find(expected, 1, true), problems)
             end

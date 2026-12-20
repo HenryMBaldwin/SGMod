@@ -190,9 +190,15 @@ restore() {
         if pgrep -f '[N]injaGarden-Win64-Shipping\.exe' >/dev/null; then
             echo "warning: the game is still running; saves not restored; the previous saves are in $save_backup" >&2
         else
+            local ledger="Steam/sgmod_unlocks.sav" had_ledger=0
+            [[ -e "$saves/$ledger" ]] && had_ledger=1
             rm -rf "$saves"
             mkdir -p "$saves"
             cp -a "$save_backup/." "$saves/"
+            # Steam Cloud downloads a deleted file again, so a ledger the run created is emptied instead.
+            if [[ $had_ledger -eq 1 && ! -e "$saves/$ledger" && -d "$saves/Steam" ]]; then
+                printf 'return {\n    unlocks = {},\n}\n' >"$saves/$ledger"
+            fi
             echo "the game changed its saves; restored them from $save_backup"
         fi
     else

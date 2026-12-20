@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeItemIcon",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Checks whether a PNG loaded at runtime can be a registered item's icon.",
+  "dependencies": []
+}

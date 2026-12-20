@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields
+---@diagnostic disable: need-check-nil, param-type-mismatch, missing-fields, undefined-field
 
 local fixtures = require("game_fixtures")
 local seed, attribute = fixtures.seed, fixtures.attribute
@@ -16,7 +16,51 @@ local function printed(stub, text)
     return false
 end
 
+local ICON = "/Game/Mods/Test/T_Icon.T_Icon"
+
+-- A texture at ICON and a system library that turns objects into soft references.
+local function icon_textures(stub)
+    stub.loadable[ICON] = stub.object("T_Icon", "Texture2D")
+    stub.loadable["/Game/Mods/Test/SM_Hat.SM_Hat"] = stub.object("SM_Hat", "StaticMesh")
+    stub.objects["/Script/Engine.Default__KismetSystemLibrary"] =
+        stub.object("Default__KismetSystemLibrary", "KismetSystemLibrary", {
+            Conv_ObjectToSoftObjectReference = function(_, object)
+                return { soft = object:GetFName():ToString() }
+            end,
+        })
+end
+
 return {
+    {
+        "edit sets an item's icon from a texture path and remove puts the original back",
+        function(stub)
+            local sg = require("sgmod")
+            icon_textures(stub)
+            local item = seed(stub)
+            item.object.SoftItemIcon = "original icon"
+            local handle = sg.register.edit(item, { icon = ICON })
+            assert(item.object.SoftItemIcon.soft == "T_Icon")
+            handle:remove()
+            assert(item.object.SoftItemIcon == "original icon")
+            local ok, err = pcall(sg.register.edit, item, { icon = "/Game/Mods/Test/T_Missing.T_Missing" })
+            assert(not ok and err:find("no texture at /Game/Mods/Test/T_Missing", 1, true), err)
+            ok, err = pcall(sg.register.edit, item, { icon = "/Game/Mods/Test/SM_Hat.SM_Hat" })
+            assert(not ok and err:find("is a StaticMesh, not a texture", 1, true), err)
+        end,
+    },
+    {
+        "a clone takes its icon from a texture path",
+        function(stub)
+            local sg = require("sgmod")
+            icon_textures(stub)
+            fixtures.allow_construction(stub)
+            local clone = assert(sg.register.clone(seed(stub), { id = "Iconic", icon = ICON }))
+            assert(clone.object.SoftItemIcon.soft == "T_Icon")
+            local missing, err =
+                sg.register.clone(seed(stub), { id = "Missing", icon = "/Game/Mods/Test/T_Gone.T_Gone" })
+            assert(missing == nil and err:find("no texture at", 1, true), err)
+        end,
+    },
     {
         "edit changes the item's fields and remove puts the originals back",
         function(stub)

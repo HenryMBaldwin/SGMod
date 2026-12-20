@@ -17,6 +17,7 @@ local EDIT_FIELDS = {
     price = true,
     effect_from = true,
     can_drop = true,
+    icon = true,
 }
 local ITEM_FIELDS = {
     id = true,
@@ -26,6 +27,7 @@ local ITEM_FIELDS = {
     rarity = true,
     price = true,
     effect_from = true,
+    icon = true,
 }
 
 local function item_reference(value)
@@ -61,7 +63,7 @@ local function check_entry(entry, label, problems)
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
         problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
     end
-    for _, field in ipairs({ "name", "description" }) do
+    for _, field in ipairs({ "name", "description", "icon" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -142,7 +144,7 @@ local function check_edit(entry, label, problems)
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
         problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
     end
-    for _, field in ipairs({ "name", "description" }) do
+    for _, field in ipairs({ "name", "description", "icon" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -254,6 +256,7 @@ local function register_entry(owner, entry, path)
         rarity = entry.rarity,
         price = entry.price,
         effect_from = effect_from,
+        icon = entry.icon,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)
@@ -281,6 +284,12 @@ local function edit_entry(owner, entry, path)
         fields.effect_from, effect_missing = find_item(entry.effect_from)
         if not fields.effect_from then
             return false, string.format("%s: edit of %s: effect_from: %s", path, entry.item, effect_missing)
+        end
+    end
+    if entry.icon then
+        local _, icon_error = require("sgmod.register.icon").reference(entry.icon)
+        if icon_error then
+            return false, string.format("%s: edit of %s: icon: %s", path, entry.item, icon_error)
         end
     end
     require("sgmod.register.edits").add(owner, item, fields)
