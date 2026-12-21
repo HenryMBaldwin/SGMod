@@ -19,6 +19,7 @@ local Clone = {}
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
 ---@field kind string? The copy's kind when it differs from its source's, such as a mod's "hat".
+---@field deity string? The deity a blessing belongs to: an id from sg.content.deities, or the id of the mod's own deity.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field kind_given boolean? Whether the kind was passed, not taken from the source.
@@ -42,7 +43,22 @@ local function find_existing(name, class)
     return nil
 end
 
+-- The prayer tag of a deity named by its id in the catalog, or by the id the owner's own deity was declared with.
+local function deity_tag(owner, id)
+    local known = require("sgmod.content.deities").by_id(id)
+    local own = "Gameplay.Prayer." .. tags.owner(owner) .. "_" .. id
+    for _, tag in ipairs({ known and known.tag or own, own, "Gameplay.Prayer." .. id }) do
+        if tags.registered(tag, "Gameplay.Prayer") then
+            return tag
+        end
+    end
+    error(string.format("the game does not know the deity %s", id))
+end
+
 local function apply(object, options, owner)
+    if options.deity then
+        object.PrayerTag = tags.struct(deity_tag(owner, options.deity))
+    end
     if options.unlock ~= nil then
         object.UnlockedTag = tags.struct(require("sgmod.unlocks").item_tag(owner, options.unlock))
     end
@@ -84,6 +100,7 @@ local function check_options(source, options)
     arguments.check(name, "options.name", options.name, "string", true)
     arguments.check(name, "options.description", options.description, "string", true)
     arguments.check(name, "options.icon", options.icon, "string", true)
+    arguments.check(name, "options.deity", options.deity, "string", true)
     if options.unlock ~= nil and not require("sgmod.unlocks").is_item_option(options.unlock) then
         error(name .. ": options.unlock must be an unlock's id or tag, or false for none", 4)
     end

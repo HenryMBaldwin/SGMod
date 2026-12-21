@@ -125,13 +125,7 @@ def edit(blueprint):
         self.assertEqual(code[3]["CodeOffset"], edit_bytecode.LABEL_BASE + 1)
         self.assertEqual(
             graph["LoadedProperties"][1],
-            {
-                "$type": "UAssetAPI.FieldTypes.FGenericProperty, UAssetAPI",
-                "Name": "Key",
-                "SerializedType": "StrProperty",
-                "ElementSize": 16,
-                "PropertyFlags": "CPF_None",
-            },
+            dict(edit_bytecode.GENERIC_PROPERTY, Name="Key", SerializedType="StrProperty", ElementSize=16),
         )
         self.assertEqual(document["NameMap"][:4], ["Graph", "Old", "Key", "StrProperty"])
         self.assertEqual(document["NamesReferencedFromExportDataCount"], 4)

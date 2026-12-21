@@ -2,6 +2,7 @@
 
 Adds the Storm, a deity the game can pick for the prayer statues after a stage.
 Its statue looks like the Heretic's. Praying there offers Gale and Squall, which
-are renamed copies of two of the Heretic's blessings, and Doctrine of Ash.
+are copies of two of the Heretic's blessings given to the Storm, and Doctrine of
+Ash.
 
 Requires SGMod.

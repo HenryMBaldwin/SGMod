@@ -5,6 +5,8 @@ local util = require("sgmod.core.util")
 
 local TAG = "Gameplay.Prayer.Storms_Storm"
 local STATUE_TABLE = "/Game/Mods/SGMod/DeityStatues.DeityStatues"
+local ICON_TABLE = "/Game/Mods/SGMod/DeityIcons.DeityIcons"
+local SET_DEITY = paths.assets.blessing_choice_set_deity
 
 local function list(values)
     local array = values
@@ -54,10 +56,25 @@ local function tag_library(stub, registered)
     stub.objects[paths.objects.tag_library] = library
 end
 
-local function install_statue_copy()
+local function install_copy(pak)
     local folder = require("sgmod.core.paths").library_paks_directory
     os.execute("mkdir -p '" .. folder .. "'")
-    util.write_file(folder .. "/SGModPrayerStatue_P.utoc", "copy")
+    util.write_file(folder .. "/" .. pak .. ".utoc", "copy")
+end
+
+local function install_statue_copy()
+    install_copy("SGModPrayerStatue_P")
+end
+
+local function enable_blueprint_hooks(stub, path)
+    local core_paths = require("sgmod.core.paths")
+    os.execute("mkdir -p '" .. core_paths.ue4ss_directory .. "/UE4SS_Signatures'")
+    util.write_file(
+        core_paths.ue4ss_directory .. "/UE4SS-settings.ini",
+        "[Hooks]\nHookProcessLocalScriptFunction = 1\n"
+    )
+    util.write_file(core_paths.ue4ss_directory .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua", "-- signature")
+    stub.loaded_functions[path] = true
 end
 
 local OPTIONS = { id = "Storm", name = "the Storm", statue = "heretic", blessings = { "Gale", "blessing:Burning" } }
@@ -166,6 +183,68 @@ return {
                 prompts[TAG] == 'Press <input name="IA_Interact"/> to profess your devotion to the Storm',
                 prompts[TAG]
             )
+        end,
+    },
+
+    {
+        "the choice screen is given a deity's icon when it is told its deity",
+        function(stub)
+            settings(stub)
+            tag_library(stub, { [TAG] = true })
+            install_statue_copy()
+            install_copy("SGModBlessingChoice_P")
+            enable_blueprint_hooks(stub, SET_DEITY)
+            local deities = require("sgmod.register.deities")
+            assert(table.concat(deities.problems({ icon = "T_Storm" }), "; "):find("icon must be a texture", 1, true))
+            local rows
+            local library = stub.object("Default__KismetStringTableLibrary", "KismetStringTableLibrary")
+            function library:GetTableId()
+                return "table"
+            end
+            function library:GetKeysFromStringTable()
+                return {}
+            end
+            function library:ImportTableFromCSVString(_, csv)
+                rows = csv
+                return true
+            end
+            stub.objects[paths.objects.string_table_library] = library
+            stub.objects[ICON_TABLE] = stub.object("DeityIcons", "StringTable")
+
+            local catalog = require("sgmod").content.deities
+            local options = {
+                id = OPTIONS.id,
+                name = OPTIONS.name,
+                statue = OPTIONS.statue,
+                blessings = OPTIONS.blessings,
+                icon = "/Game/Mods/Storms/T_Storm.T_Storm",
+            }
+            local deity = assert(deities.add("Storms", options))
+            assert(catalog.by_tag(TAG).blessing_icon == options.icon)
+            stub.call_hook(SET_DEITY)
+            assert(rows == 'Key,SourceString\n"' .. TAG .. '","' .. options.icon .. '"\n', rows)
+
+            deity:remove()
+            assert(deities.add("Storms", OPTIONS))
+            assert(catalog.by_tag(TAG).blessing_icon == catalog.by_id("heretic").blessing_icon)
+        end,
+    },
+
+    {
+        "a copied blessing takes the deity it names, the mod's own or the game's",
+        function(stub)
+            local fixtures = require("game_fixtures")
+            fixtures.allow_construction(stub)
+            require("sgmod")
+            tag_library(stub, { [TAG] = true, ["Gameplay.Prayer.Heretic"] = true })
+            local clone = require("sgmod.register.clone")
+            local source = fixtures.seed(stub)
+            local own = assert(clone.make("Storms", source, { id = "Gale", deity = "Storm" }))
+            assert(own.object.PrayerTag.TagName:ToString() == TAG)
+            local game = assert(clone.make("Storms", source, { id = "Ash", deity = "heretic" }))
+            assert(game.object.PrayerTag.TagName:ToString() == "Gameplay.Prayer.Heretic")
+            local none, err = clone.make("Storms", source, { id = "Lost", deity = "Tide" })
+            assert(none == nil and err:find("the game does not know the deity Tide", 1, true), err)
         end,
     },
 }

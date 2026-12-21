@@ -14,6 +14,9 @@ local PARENT = "Gameplay.Prayer"
 -- SGMod's edited copy of the prayer statue reads a new deity's statue from this table by the deity's tag.
 local STATUE_PAK = "SGModPrayerStatue_P"
 local STATUE_TABLE = "/Game/Mods/SGMod/DeityStatues.DeityStatues"
+-- SGMod's edited copy of the blessing choice screen reads a deity's icon from this table by the deity's tag.
+local ICON_PAK = "SGModBlessingChoice_P"
+local ICON_TABLE = "/Game/Mods/SGMod/DeityIcons.DeityIcons"
 local STATUES = { dream = true, heretic = true, keeper = true, matriarch = true, reflection = true, tree = true }
 local PROMPT = 'Press <input name="IA_Interact"/> to profess your devotion to %s'
 
@@ -23,6 +26,7 @@ local PROMPT = 'Press <input name="IA_Interact"/> to profess your devotion to %s
 ---@field statue "dream"|"heretic"|"keeper"|"matriarch"|"reflection"|"tree" The game deity whose statue it has.
 ---@field blessings string[] What its statue offers: your blessings' ids, or "<kind>:<id>" for any item. The statue shows the first four.
 ---@field prompt string? The statue's whole prompt, in place of the usual line with name.
+---@field icon string? The texture the blessing choice screen shows, by full path. Default: that of the statue's deity.
 
 ---@class SG.AddedDeity
 ---@field active boolean False once removed.
@@ -59,6 +63,14 @@ local function statue_rows()
     return rows
 end
 
+local function icon_rows()
+    local rows = {}
+    for tag, deity in pairs(registered) do
+        rows[tag] = deity.icon
+    end
+    return rows
+end
+
 -- Gives statues the looks and prompts of the deities this Lua state added, and has a prayer offer their blessings.
 local function watch()
     if watching then
@@ -77,6 +89,13 @@ local function watch()
             end
         end)
     end)
+    if require("sgmod.capabilities").edited_copy(ICON_PAK) then
+        require("sgmod.hooks").blueprint(game_paths.assets.blessing_choice_set_deity, {
+            after = function()
+                require("sgmod.string_tables").write(ICON_TABLE, icon_rows())
+            end,
+        })
+    end
     require("sgmod.offers").watch("blessing_choices")
     require("sgmod.unload").add(function()
         for _, deity in pairs(registered) do
@@ -106,7 +125,7 @@ function Deities.problems(options)
     if type(options) ~= "table" then
         return { "must be a table of options" }
     end
-    local known = { id = true, name = true, statue = true, blessings = true, prompt = true }
+    local known = { id = true, name = true, statue = true, blessings = true, prompt = true, icon = true }
     for key in pairs(options) do
         if not known[key] then
             problems[#problems + 1] = string.format("unknown field %q", tostring(key))
@@ -123,6 +142,9 @@ function Deities.problems(options)
     end
     if options.prompt ~= nil and (type(options.prompt) ~= "string" or options.prompt == "") then
         problems[#problems + 1] = "prompt must be text"
+    end
+    if options.icon ~= nil and (type(options.icon) ~= "string" or not options.icon:find("^/.+%.")) then
+        problems[#problems + 1] = 'icon must be a texture\'s full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon"'
     end
     local blessings = options.blessings
     if type(blessings) ~= "table" or #blessings == 0 then
@@ -181,11 +203,16 @@ function Deities.add(owner, options)
         offers[index] = reference:find(":", 1, true) and reference
             or ("blessing:" .. tags.owner(owner) .. "_" .. reference)
     end
-    catalog.add({ id = id, name = options.name, tag = tag, symbol = like.symbol, mod = owner }, offers)
+    local icon = options.icon or like.blessing_icon
+    catalog.add(
+        { id = id, name = options.name, tag = tag, symbol = like.symbol, blessing_icon = icon, mod = owner },
+        offers
+    )
     local handle = setmetatable({ active = true, id = id, tag = tag, owner = owner }, AddedDeity)
     registered[tag] = {
         handle = handle,
         statue_name = like.tag:match("[^.]+$"),
+        icon = icon,
         prompt = options.prompt or PROMPT:format(options.name),
     }
     watch()

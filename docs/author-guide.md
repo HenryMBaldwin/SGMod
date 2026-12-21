@@ -513,8 +513,7 @@ Each item has these fields:
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.                 |
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
 | `set`         |          | Numbers of the copy to change, by property name, such as `{ "Strength": 12 }`.   |
-| `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
-| `set`         |          | Numbers of the item to change, by property name, such as `{ "Strength": 12 }`.   |
+| `deity`       |          | For a blessing, the deity it belongs to: a deity's id, or your own deity's `id`. |
 
 Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
 The copy keeps everything you don't change from the original, including its
@@ -860,10 +859,18 @@ A deity is a statue to pray at and the blessings it offers. List yours in
       "id": "Storm",
       "name": "the Storm",
       "statue": "heretic",
+      "icon": "/Game/Mods/MyMod/T_Storm.T_Storm",
       "blessings": ["Gale", "blessing:Burning"]
     }
   ],
-  "items": [{ "id": "Gale", "from": "blessing:Burning", "name": "Gale" }]
+  "items": [
+    {
+      "id": "Gale",
+      "from": "blessing:Burning",
+      "name": "Gale",
+      "deity": "Storm"
+    }
+  ]
 }
 ```
 
@@ -874,20 +881,29 @@ A deity is a statue to pray at and the blessings it offers. List yours in
 | `statue`    | The game deity whose statue it has: `dream`, `heretic`, `keeper`, `matriarch`, `reflection` or `tree`. |
 | `blessings` | What the statue offers. An id is one of your blessings, and `"<kind>:<id>"` is any item.               |
 | `prompt`    | The statue's whole prompt, if you want other words. Optional.                                          |
+| `icon`      | The texture in the middle of the choice screen, by full path. Optional.                                |
 
 The game then treats the deity like its own. It picks it for statues after a
 stage, and praying there shows the usual choice screen with your blessings. The
 screen shows four of them. The deity's tag is `Gameplay.Prayer.<your mod>_<id>`,
 and its id in `sg.content.deities` is `<your mod>_<id>`.
 
+Without `icon`, the choice screen shows the icon of the statue's deity. The
+Keeper has none.
+
+A blessing's `deity` says whose it is. A copy belongs to its source's deity
+until you give it yours. The card and sound of your deity's blessings are those
+of the statue's deity.
+
 `examples/SGStormDeity` is a mod made this way.
 
 In Lua, `sg.register.deity(options)` takes the same fields. It returns a handle
 whose `remove()` takes the deity out again, or nil and a reason.
 
-Deities rely on SGMod's edited copy of the game's prayer statue. After a game
-update, that copy is removed until an SGMod release has one for the new game
-files. Until then SGMod doesn't add your deity, and its log says so.
+Deities rely on SGMod's edited copies of the game's prayer statue, choice screen
+and blessing card. After a game update, those copies are removed until an SGMod
+release has them for the new game files. Without the statue's copy SGMod doesn't
+add your deity, and its log says so.
 
 ## Data for other mods
 

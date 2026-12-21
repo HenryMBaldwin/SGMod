@@ -32,6 +32,7 @@ local ITEM_FIELDS = {
     price = true,
     effect_from = true,
     icon = true,
+    deity = true,
     unlock = true,
     set = true,
 }
@@ -76,7 +77,7 @@ local function check_entry(entry, label, problems)
         if type(entry.kind) ~= "string" then
             problem('kind must be an item kind, such as "seed"')
         end
-        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon", "set" }) do
+        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon", "deity", "set" }) do
             if entry[field] ~= nil then
                 problem("%s belongs in the asset when the item has one", field)
             end
@@ -96,7 +97,7 @@ local function check_entry(entry, label, problems)
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
         problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
     end
-    for _, field in ipairs({ "name", "description", "icon" }) do
+    for _, field in ipairs({ "name", "description", "icon", "deity" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -454,6 +455,7 @@ local function register_entry(owner, entry, path)
         price = entry.price,
         effect_from = effect_from,
         icon = entry.icon,
+        deity = entry.deity,
         unlock = entry.unlock,
         set = entry.set,
         kind = entry.kind,

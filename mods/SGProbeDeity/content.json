@@ -4,7 +4,8 @@
       "id": "Storm",
       "name": "the Storm",
       "statue": "heretic",
-      "blessings": ["Gale", "blessing:Burning", "blessing:NoSuchBlessing"]
+      "blessings": ["Gale", "blessing:Burning", "blessing:NoSuchBlessing"],
+      "icon": "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
     }
   ],
   "items": [
@@ -12,7 +13,8 @@
       "id": "Gale",
       "from": "blessing:Burning",
       "name": "Gale",
-      "description": "A blessing from a mod, offered by a deity from a mod."
+      "description": "A blessing from a mod, offered by a deity from a mod.",
+      "deity": "Storm"
     }
   ]
 }

@@ -26,6 +26,17 @@ PREFIX = "UAssetAPI.Kismet.Bytecode.Expressions."
 LABEL_BASE = 0xF0000000
 END_OF_SCRIPT = PREFIX + "EX_EndOfScript, UAssetAPI"
 CORE_PACKAGE = "/Script/CoreUObject"
+GENERIC_PROPERTY = {
+    "$type": "UAssetAPI.FieldTypes.FGenericProperty, UAssetAPI",
+    "ArrayDim": "TArray",
+    "PropertyFlags": "CPF_None",
+    "RepIndex": 0,
+    "RepNotifyFunc": "None",
+    "BlueprintReplicationCondition": "COND_None",
+    "RawValue": None,
+    "Flags": "RF_NoFlags",
+    "MetaDataMap": None,
+}
 
 
 def expression(kind, **fields):
@@ -138,8 +149,7 @@ class Blueprint:
         properties = self.export(function)["LoadedProperties"]
         if any(entry["Name"] == name for entry in properties):
             raise SystemExit(f"{function} already has a local named {name}")
-        template = next(entry for entry in properties if entry["$type"].endswith("FGenericProperty, UAssetAPI"))
-        added = dict(template, Name=name, SerializedType=type_name, ElementSize=size, PropertyFlags="CPF_None")
+        added = dict(GENERIC_PROPERTY, Name=name, SerializedType=type_name, ElementSize=size)
         properties.append(added)
         self.export_name(name)
         self.export_name(type_name)

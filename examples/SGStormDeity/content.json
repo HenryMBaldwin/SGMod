@@ -8,7 +8,17 @@
     }
   ],
   "items": [
-    { "id": "Gale", "from": "blessing:CritChanceScaling", "name": "Gale" },
-    { "id": "Squall", "from": "blessing:BaseFireDmg", "name": "Squall" }
+    {
+      "id": "Gale",
+      "from": "blessing:CritChanceScaling",
+      "name": "Gale",
+      "deity": "Storm"
+    },
+    {
+      "id": "Squall",
+      "from": "blessing:BaseFireDmg",
+      "name": "Squall",
+      "deity": "Storm"
+    }
   ]
 }

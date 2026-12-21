@@ -9,7 +9,7 @@ local Deities = {}
 ---@field name string
 ---@field tag string Such as "Gameplay.Prayer.Matriarch".
 ---@field symbol string The deity's house symbol texture. A mod's deity has that of the deity whose statue it uses.
----@field blessing_icon string? The blessing icon texture. Nil when the game has none.
+---@field blessing_icon string? The texture the blessing choice screen shows. Nil when the game has none.
 ---@field mod string? The mod that added the deity. Nil for the game's own.
 
 local DEITIES = require("sgmod.game.generated.deities")
@@ -21,7 +21,7 @@ for _, entry in ipairs(DEITIES) do
 end
 
 -- Mods' deities are kept in UE4SS's shared variables, which every mod's Lua state reads: the tags under INDEX, and
--- under RECORD .. tag the lines mod, id, name, symbol, then one "<kind>:<id>" for each blessing.
+-- under RECORD .. tag the lines mod, id, name, symbol, blessing icon, then one "<kind>:<id>" for each blessing.
 local INDEX = "sgmod.deities"
 local RECORD = "sgmod.deity."
 
@@ -51,7 +51,8 @@ local function added(tag)
         lines[#lines + 1] = line
     end
     local entry = { mod = lines[1], id = lines[2], name = lines[3], symbol = lines[4], tag = tag, offers = {} }
-    for index = 5, #lines do
+    entry.blessing_icon = lines[5] ~= "" and lines[5] or nil
+    for index = 6, #lines do
         entry.offers[#entry.offers + 1] = lines[index]
     end
     return entry
@@ -74,7 +75,7 @@ end
 ---@param entry SG.Deity
 ---@param offers string[] The blessings it offers, each as "<kind>:<id>".
 function Deities.add(entry, offers)
-    local lines = { entry.mod, entry.id, (entry.name:gsub("\n", " ")), entry.symbol }
+    local lines = { entry.mod, entry.id, (entry.name:gsub("\n", " ")), entry.symbol, entry.blessing_icon or "" }
     for _, reference in ipairs(offers) do
         lines[#lines + 1] = reference
     end
