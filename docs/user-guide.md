@@ -158,10 +158,10 @@ tool if you can.
    `NinjaGarden/Content/Paks/~mods` (make that folder if it's missing) and
    rename the copy to the mod's name.
 
-SGMod's zip holds an edited copy of the game's unlock screen, in
-`NinjaGarden/Content/Paks/~mods/SGMod`. It was made for one version of the game.
-After a game update, delete the `SGModUnlockView_P` files there until an SGMod
-release has a new copy.
+SGMod's zip holds edited copies of a few of the game's Blueprints, in
+`NinjaGarden/Content/Paks/~mods/SGMod`. They were made for one version of the
+game. After a game update, delete every file there but the three named `SGMod_P`
+until an SGMod release has new copies.
 
 SGMod's zip also installs a file UE4SS needs to hook the game's Blueprint
 functions, `ue4ss/UE4SS_Signatures/ProcessLocalScriptFunction.lua`. Without it,

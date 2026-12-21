@@ -143,6 +143,11 @@ def edit(blueprint):
         self.assertEqual(document["Imports"][4]["OuterIndex"], -4)
         self.assertIn("Convert", document["NameMap"])
 
+    def test_reads_the_offsets_of_a_function_whose_name_has_spaces(self):
+        (self.root / "spaced.offsets").write_text("OFFSETS Update Concepts Visibility 0 20\nOFFSETS Graph 0\n")
+        offsets = edit_bytecode.read_offsets(self.root / "spaced.offsets")
+        self.assertEqual(offsets, {"Update Concepts Visibility": [0, 20], "Graph": [0]})
+
     def test_a_wrong_offset_an_unknown_function_and_no_edits_stop_it(self):
         for edits, message in (
             ('def edit(blueprint):\n    blueprint.replace("Graph", 11, [])\n', "no expression at offset 11"),

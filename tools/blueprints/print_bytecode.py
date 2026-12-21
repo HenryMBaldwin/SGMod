@@ -1,11 +1,11 @@
 """Prints decoded Blueprint bytecode from kismet-analyzer JSON as compact pseudo-code."""
-import json, sys
+import json, re, sys
 d = json.load(open(sys.argv[1])); offsets_file = sys.argv[2]; wanted = sys.argv[3:]
 OFFSETS = {}
 for line in open(offsets_file):
     if line.startswith("OFFSETS "):
-        parts = line.split()
-        OFFSETS[parts[1]] = [int(x) for x in parts[2:]]
+        name, numbers = re.match(r"OFFSETS (.*?)((?: \d+)*)$", line.rstrip("\n")).groups()
+        OFFSETS[name] = [int(x) for x in numbers.split()]
 FROM = int(wanted.pop(0)) if wanted and wanted[0].isdigit() else None
 COUNT = int(wanted.pop(0)) if wanted and wanted[0].isdigit() else 40
 imports, exports = d["Imports"], d["Exports"]

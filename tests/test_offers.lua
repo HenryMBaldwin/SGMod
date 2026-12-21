@@ -156,6 +156,54 @@ return {
     },
 
     {
+        "a rule sets how many seeds a chest lets the player take, and a new roll starts from the chest's own numbers",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local sg = require("sgmod")
+            local objects = three_seeds(stub)
+            add_player_and_catalog(stub, objects)
+            local chest, open = chest_with(stub, { objects[1], objects[2], objects[3] })
+            local function tags()
+                local list = {}
+                for index, name in ipairs(chest.Tags or {}) do
+                    list[index] = name:ToString()
+                end
+                return table.concat(list, ",")
+            end
+            chest.Tags = { FName("Lit") }
+            local seen
+            sg.offers.rule("seed_chest", function(offer)
+                seen = offer.picks
+                offer.picks = offer.picks + 2
+                offer.count = offer.count - 1
+            end)
+
+            open()
+            assert(seen == 1 and tags() == "Lit" and chest.NumberOfItems == 2, tags())
+            local warned = false
+            for _, line in ipairs(stub.printed) do
+                warned = warned
+                    or line:find("a seed chest gives one pick: SGMod's SGModSeedChest_P is not installed") ~= nil
+            end
+            assert(warned, table.concat(stub.printed, "\n"))
+
+            local folder = require("sgmod.core.paths").library_paks_directory
+            os.execute("mkdir -p '" .. folder .. "'")
+            require("sgmod.core.util").write_file(folder .. "/SGModSeedChest_P.utoc", "copy")
+            stub.advance_frames(1)
+            assert(chest.NumberOfItems == 3)
+            open()
+            assert(seen == 1 and tags() == "Lit,SGMod.PickAgain,SGMod.PickAgain", tags())
+
+            -- The chest's own code swaps one tag for the other at each pick.
+            chest.Tags = { FName("Lit"), FName("SGMod.PickAgain"), FName("SGMod.Picked") }
+            stub.advance_frames(1)
+            open()
+            assert(seen == 1 and tags() == "Lit,SGMod.Picked,SGMod.PickAgain", tags())
+        end,
+    },
+
+    {
         "rules run from the lowest priority, a failing rule is logged, and an unchanged offer is not written",
         function(stub)
             enable_blueprint_hooks(stub)

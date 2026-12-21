@@ -1306,6 +1306,20 @@ A count below 1 becomes 1. When a rule raises `count` past the number of items,
 SGMod has the game roll that many seeds and runs the rules once more on the new
 list, holding `count`. The seed menu has room for six cards.
 
+`offer.picks` is how many of those seeds the player may take, 1 in the game.
+With more, the menu stays open after a pick and shows the seeds that are left.
+The chest is used up after the last pick or when one seed is left to take:
+
+```lua
+-- Seed chests give one more pick.
+sg.offers.rule("seed_chest", function(offer)
+    offer.picks = offer.picks + 1
+end)
+```
+
+More than one pick needs the edited seed chest in SGMod's own game files. On a
+game without it, SGMod logs a warning and the chest gives one pick.
+
 For `prayer_statues`, `offer.items` holds deities like those from
 `sg.content.deities`, and `offer.count` is how many statues the set has, 1 or 2.
 The rule runs when the set is created:

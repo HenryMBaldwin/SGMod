@@ -1,0 +1,7 @@
+{
+  "name": "SGProbePicks",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Gives a seed chest two picks with an offer rule, opens it in a run and takes two seeds without leaving the screen.",
+  "dependencies": []
+}

@@ -18,10 +18,12 @@ local Offers = {}
 ---@field kind SG.OfferKind
 ---@field items (SG.Item|SG.Deity)[] What is offered or picked from. A rule changes this list in place.
 ---@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every blessing for blessing_choices.
+---@field picks integer? For seed_chest, how many of the seeds shown the player may take. More than 1 needs SGMod's own game files.
 ---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
 ---@field refilled boolean? Internal.
 ---@field filled boolean? Internal.
+---@field taken integer? Internal.
 
 ---@class SG.OfferRule
 ---@field active boolean False once removed.
@@ -43,6 +45,56 @@ end
 local run_rules
 local refilling = false
 
+local PICK_AGAIN = "SGMod.PickAgain"
+local PICKED = "SGMod.Picked"
+local SEED_CHEST_PAK = "SGModSeedChest_P"
+local ROLL_PREFIX = "sgmod.seed_chest_roll."
+
+local function tag_names(chest)
+    local names = {}
+    for index, name in ipairs(util.list(chest.Tags)) do
+        names[index] = name:ToString()
+    end
+    return names
+end
+
+local function count_of(names, wanted)
+    local count = 0
+    for _, name in ipairs(names) do
+        if name == wanted then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local rolls_begun = {}
+
+-- True for the first mod whose rules see a roll of the chest. One frame later the chest has its own seed count
+-- back, which keeps a reroll from adding to a count that rules already raised.
+local function begins_roll(chest)
+    local key = ROLL_PREFIX .. tostring(util.identity(chest))
+    if rolls_begun[key] then
+        return true
+    end
+    -- UE4SS's Types.lua omits GetSharedVariable's name parameter.
+    ---@diagnostic disable-next-line: redundant-parameter
+    if ModRef:GetSharedVariable(key) ~= nil then
+        return false
+    end
+    local count = chest.NumberOfItems
+    rolls_begun[key] = true
+    ModRef:SetSharedVariable(key, count)
+    require("sgmod.timer").after_frames(1, function()
+        rolls_begun[key] = nil
+        ModRef:SetSharedVariable(key, nil)
+        if util.valid(chest) then
+            chest.NumberOfItems = count
+        end
+    end)
+    return true
+end
+
 -- For each kind: how to watch for the offer, read it from the game object, tell whether rules changed it, and
 -- write it back.
 local KINDS = {
@@ -61,14 +113,23 @@ local KINDS = {
             for index, object in ipairs(util.list(chest.LootList)) do
                 offered[index] = items.from_object(object) or items.describe(object)
             end
-            return { items = offered, count = chest.NumberOfItems }
+            local names = tag_names(chest)
+            local again, taken = count_of(names, PICK_AGAIN), count_of(names, PICKED)
+            local first = begins_roll(chest)
+            return {
+                items = offered,
+                count = chest.NumberOfItems,
+                picks = first and 1 or again + taken + 1,
+                taken = taken,
+                filled = first and again > 0,
+            }
         end,
         signature = function(offer)
             local parts = {}
             for index, item in ipairs(offer.items) do
                 parts[index] = tostring(util.address(item.object))
             end
-            return table.concat(parts, ",") .. "|" .. tostring(offer.count)
+            return table.concat(parts, ",") .. "|" .. tostring(offer.count) .. "|" .. tostring(offer.picks)
         end,
         -- The chest shows NumberOfItems seeds drawn from LootList. When rules ask for more than the list holds, the
         -- game rolls a longer list and the rules run once more on it with the count held.
@@ -76,8 +137,11 @@ local KINDS = {
             if math.type(offer.count) ~= "integer" then
                 error("count must be a whole number, not " .. tostring(offer.count))
             end
+            if math.type(offer.picks) ~= "integer" then
+                error("picks must be a whole number, not " .. tostring(offer.picks))
+            end
             offer.count = math.max(offer.count, 1)
-            local raised = offer.count > tonumber(before:match("|(%-?%d+)$"))
+            local raised = offer.count > tonumber(before:match("|(%-?%d+)|[^|]*$"))
             if raised and offer.count > #offer.items and not offer.refilled then
                 local favor = chest.FathersFavor
                 refilling = true
@@ -99,6 +163,22 @@ local KINDS = {
                 objects[index] = item.object
             end
             chest.LootList = objects
+
+            local again = math.max(offer.picks - 1 - offer.taken, 0)
+            if again > 0 and not require("sgmod.capabilities").edited_copy(SEED_CHEST_PAK) then
+                log.core:warn("a seed chest gives one pick: SGMod's %s is not installed", SEED_CHEST_PAK)
+                again = 0
+            end
+            local names = {}
+            for _, name in ipairs(tag_names(chest)) do
+                if name ~= PICK_AGAIN then
+                    names[#names + 1] = FName(name)
+                end
+            end
+            for _ = 1, again do
+                names[#names + 1] = FName(PICK_AGAIN)
+            end
+            chest.Tags = names
         end,
     },
     prayer_statues = {

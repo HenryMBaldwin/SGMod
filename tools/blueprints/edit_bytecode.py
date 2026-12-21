@@ -18,6 +18,7 @@ Blueprints do: the engine reads such a parameter from the last variable an expre
 import copy
 import importlib.util
 import json
+import re
 import sys
 
 PREFIX = "UAssetAPI.Kismet.Bytecode.Expressions."
@@ -47,8 +48,8 @@ def read_offsets(path):
     offsets = {}
     for line in open(path):
         if line.startswith("OFFSETS "):
-            parts = line.split()
-            offsets[parts[1]] = [int(part) for part in parts[2:]]
+            name, numbers = re.match(r"OFFSETS (.*?)((?: \d+)*)$", line.rstrip("\n")).groups()
+            offsets[name] = [int(number) for number in numbers.split()]
     return offsets
 
 
@@ -118,9 +119,13 @@ class Blueprint:
     def package(self, path):
         return self.add_import(path, CORE_PACKAGE, "Package", 0)
 
+    def native_class(self, package, name):
+        """The import of a native class, such as native_class("/Script/Engine", "Actor")."""
+        return self.add_import(name, CORE_PACKAGE, "Class", self.package(package))
+
     def function(self, package, class_name, name):
         """The import of a native class's function, such as function("/Script/Engine", "KismetTextLibrary", "TextIsEmpty")."""
-        owner = self.add_import(class_name, CORE_PACKAGE, "Class", self.package(package))
+        owner = self.native_class(package, class_name)
         # retoc writes a function's import with the class Object, and the game's own imports read the same.
         return self.add_import(name, CORE_PACKAGE, "Object", owner)
 

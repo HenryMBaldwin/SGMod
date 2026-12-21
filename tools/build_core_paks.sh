@@ -55,6 +55,8 @@ edited_copy() {
 }
 edited_copy W_UnlockView unlock_view SGModUnlockView_P
 edited_copy BP_Prayer_Statue prayer_statue SGModPrayerStatue_P
+edited_copy BP_SeedChoice_Base seed_chest SGModSeedChest_P
+edited_copy W_ItemChoice item_choice SGModItemChoice_P
 python3 -c 'import json, sys
 entries = [json.loads(line) for line in open(sys.argv[1])]
 json.dump(entries, open(sys.argv[2], "w"), indent=4)
