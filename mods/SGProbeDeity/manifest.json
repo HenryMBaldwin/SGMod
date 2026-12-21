@@ -2,6 +2,6 @@
   "name": "SGProbeDeity",
   "version_number": "0.1.0",
   "website_url": "",
-  "description": "Adds a deity from content.json, pins a statue to it, prays there and takes its blessing. Run with SGTestRoom.",
+  "description": "Adds a deity from content.json, leaves it as the game's only choice for a statue, prays there and takes its blessing. Run with SGTestRoom.",
   "dependencies": []
 }

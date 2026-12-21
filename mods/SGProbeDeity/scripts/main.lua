@@ -1,4 +1,4 @@
--- Pins a statue to the deity from content.json, prays there and takes its blessing. Run with SGTestRoom.
+-- Leaves the deity from content.json as the game's only choice for a statue, prays there and takes its blessing. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -89,11 +89,19 @@ end
 
 local NEW_DEITY = "Gameplay.Prayer.SGProbeDeity_Storm"
 
-sg.offers.rule("prayer_statues", function(offer)
-    ---@diagnostic disable-next-line: missing-fields
-    offer.items = { { tag = NEW_DEITY } }
-    offer.count = 1
-end)
+-- Leaves the new deity as the only one the game can pick, so a statue of it is the game's own choice.
+local function disable_game_deities()
+    ---@type any
+    local settings = sg.assets.find("/Script/NinjaGarden.Default__NG_GameplaySettings")
+    local disabled = 0
+    settings.AvailableBlessings:ForEach(function(key, value)
+        if key:get().TagName:ToString() ~= NEW_DEITY then
+            value:get().Enabled = false
+            disabled = disabled + 1
+        end
+    end)
+    return disabled .. " disabled"
+end
 
 -- Runs after SGMod's own rule, which gives the deity its blessings.
 sg.offers.rule("blessing_choices", function(offer)
@@ -231,6 +239,7 @@ sg.events.on("map_loaded", function()
     loads = loads + 1
     if loads == 2 then
         attempt("settings", describe_settings)
+        attempt("game deities", disable_game_deities)
         attempt("deities", function()
             local names = {}
             for index, deity in ipairs(sg.content.deities.all()) do
