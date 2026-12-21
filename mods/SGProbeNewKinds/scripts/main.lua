@@ -1,4 +1,4 @@
--- Copies one calling, weapon, class and relic with no unlock and records whether the game's lists include the copies.
+-- Copies one calling, weapon, class and relic with no unlock and records whether the game's lists and screens include the copies.
 
 local sg = require("sgmod")
 local tags = require("sgmod.core.tags")
@@ -157,6 +157,71 @@ local function equip_stronger_weapon(done)
     end)
 end
 
+local SCREEN_SETTLE_MS = 3000
+
+---@return any
+local function push(class_path)
+    ---@type any
+    local controller = sg.player.controller()
+    ---@diagnostic disable-next-line: undefined-field
+    return sg.assets.find("/Script/NinjaGarden.Default__NG_UIBlueprintLibrary"):PushContentToLayer_ForPlayer(
+        controller.Player,
+        tags.struct("UI.Layer.GameMenu"),
+        sg.assets.load(class_path)
+    )
+end
+
+local function names(objects)
+    local list = {}
+    for index, object in ipairs(util.list(objects)) do
+        list[index] = util.safe(function()
+            return util.unwrap(object).ItemName:ToString()
+        end) or tostring(util.name(util.unwrap(object)))
+    end
+    return #list .. ": " .. table.concat(list, ", ")
+end
+
+local function screenshot()
+    local controller = sg.player.controller()
+    ---@diagnostic disable-next-line: undefined-field
+    sg.assets
+        .find("/Script/Engine.Default__KismetSystemLibrary")
+        :ExecuteConsoleCommand(controller, "Shot showui", controller)
+end
+
+-- Opens the callings view and the class and weapon screen and records what each lists.
+local function show_screens(done)
+    ---@type any
+    local callings = attempt("open the callings view", function()
+        return push("/Game/UI/Callings/W_CallingsView.W_CallingsView_C")
+    end)
+    sg.timer.after(SCREEN_SETTLE_MS, function()
+        attempt("callings listed", function()
+            return names(callings.Callings:GetListItems())
+        end)
+        attempt("screenshot", screenshot)
+        sg.timer.after(1000, function()
+            attempt("close the callings view", function()
+                callings:DeactivateWidget()
+            end)
+            ---@type any
+            local selection = attempt("open the class and weapon screen", function()
+                return push("/Game/UI/ClassSelection/W_ClassWeaponSelection.W_ClassWeaponSelection_C")
+            end)
+            sg.timer.after(SCREEN_SETTLE_MS, function()
+                attempt("classes listed", function()
+                    return names(selection.ClassCarousel.Items)
+                end)
+                attempt("weapons listed", function()
+                    return names(selection.WeaponCarousel.Items)
+                end)
+                attempt("screenshot", screenshot)
+                sg.timer.after(1000, done)
+            end)
+        end)
+    end)
+end
+
 local started = false
 sg.events.on("map_loaded", function()
     if started then
@@ -179,6 +244,8 @@ sg.events.on("map_loaded", function()
                 return check(kind)
             end)
         end
-        equip_stronger_weapon(finish)
+        equip_stronger_weapon(function()
+            show_screens(finish)
+        end)
     end)
 end)
