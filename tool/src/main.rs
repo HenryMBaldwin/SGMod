@@ -11,7 +11,7 @@ use sgmod::fetch::{self, Source};
 use sgmod::game::Game;
 use sgmod::pak::Engine;
 use sgmod::project::Project;
-use sgmod::{deploy, install, new, overrides, package, pak, tags, unreal};
+use sgmod::{deploy, effect, install, new, overrides, package, pak, tags, unreal};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -63,6 +63,8 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
+    /// Write the gameplay effects that items declare in content.json into paks/, which dev and build also do
+    Effects,
     /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
         /// A release zip, a link to one, or a GitHub repository
@@ -257,6 +259,14 @@ fn main() -> Result<()> {
                     declared.added
                 ),
                 None => println!("no content.json in {}", project.root.display()),
+            }
+        }
+        Command::Effects => {
+            let project = Project::find(&current)?;
+            let generated = effect::generate(&project)?;
+            match generated.effects {
+                0 => println!("no item in content.json declares an effect"),
+                count => println!("{}: {count} gameplay effects", generated.container.display()),
             }
         }
         Command::Setup { source, yes, game } => {

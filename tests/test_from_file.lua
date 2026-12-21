@@ -228,4 +228,50 @@ return {
             assert(logged)
         end,
     },
+
+    {
+        "reads an item's effect and lists its problems",
+        function()
+            local content, err = read([[
+{ "items": [
+  { "id": "Gale", "kind": "seed", "effect": { "modifiers": [
+    { "attribute": "CritChance", "add": 5 }, { "attribute": "MaxHealth", "multiply": 1.5 } ] } },
+  { "id": "Own", "kind": "seed", "effect": "/Game/Mods/SomeMod/GE_Own.GE_Own_C" }
+] }]])
+            assert(content, err)
+            assert(content.items[1].effect.modifiers[2].multiply == 1.5)
+            local _, problems = read([[
+{ "items": [
+  { "id": "Empty", "kind": "seed", "effect": { "modifiers": [] } },
+  { "id": "Two", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": 5, "multiply": 2 } ] } },
+  { "id": "Nameless", "kind": "seed", "effect": { "modifiers": [ { "add": 5 } ] } },
+  { "id": "Both", "from": "seed:HealStatBuff", "effect": "/Game/A.A_C", "effect_from": "attribute:Swiftness" },
+  { "id": "Asset", "kind": "seed", "asset": "/Game/A.A", "effect": "/Game/A.A_C" }
+] }]])
+            for _, expected in ipairs({
+                "items[1] (Empty): effect must be a gameplay effect class's path or an object with a list of modifiers",
+                "items[2] (Two): effect modifier 1 needs one of add, multiply, multiply_compound, override, add_final",
+                'items[3] (Nameless): effect modifier 1 needs an attribute, such as "CritChance"',
+                "items[4] (Both): give effect or effect_from, not both",
+                "items[5] (Asset): effect belongs in the asset when the item has one",
+            }) do
+                assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
+            end
+        end,
+    },
+
+    {
+        "register logs an item whose effect has not been generated",
+        function(stub)
+            local added = require("sgmod.register.from_file").register("SomeMod", "content.json", {
+                { id = "Lost", kind = "seed", effect = { modifiers = { { attribute = "CritChance", add = 5 } } } },
+            })
+            assert(added == 0, added)
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("Lost: its effect has not been generated: run sgmod dev", 1, true) ~= nil
+            end
+            assert(logged)
+        end,
+    },
 }

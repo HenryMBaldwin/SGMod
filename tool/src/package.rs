@@ -69,6 +69,7 @@ pub fn find_projects(root: &Path) -> Result<Vec<Project>> {
 
 /// build, writing the zip into build_dir.
 fn build_into(project: &Project, build_dir: &Path) -> Result<PathBuf> {
+    crate::effect::generate(project)?;
     let mut problems = project.manifest.problems();
     let pak_files = project.pak_files()?;
     for entry in &project.manifest.overrides {

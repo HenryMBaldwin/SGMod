@@ -32,11 +32,48 @@ local ITEM_FIELDS = {
     rarity = true,
     price = true,
     effect_from = true,
+    effect = true,
     icon = true,
     deity = true,
     unlock = true,
     set = true,
 }
+local OPERATIONS = { "add", "multiply", "multiply_compound", "override", "add_final" }
+
+-- The problems with an item's effect: a class path, or { modifiers = { { attribute = ..., <operation> = number } } }.
+local function effect_problems(effect)
+    if type(effect) == "string" then
+        return {}
+    end
+    local modifiers = type(effect) == "table" and effect.modifiers
+    if type(modifiers) ~= "table" or #modifiers == 0 or next(effect, next(effect)) ~= nil then
+        return { "effect must be a gameplay effect class's path or an object with a list of modifiers" }
+    end
+    local problems = {}
+    for index, modifier in ipairs(modifiers) do
+        local label = string.format("effect modifier %d", index)
+        if type(modifier) ~= "table" or type(modifier.attribute) ~= "string" then
+            problems[#problems + 1] = label .. ' needs an attribute, such as "CritChance"'
+        else
+            local operations, fields = 0, 0
+            for _ in pairs(modifier) do
+                fields = fields + 1
+            end
+            for _, operation in ipairs(OPERATIONS) do
+                if type(modifier[operation]) == "number" then
+                    operations = operations + 1
+                end
+            end
+            if operations ~= 1 or fields ~= 2 then
+                problems[#problems + 1] = label
+                    .. " needs one of "
+                    .. table.concat(OPERATIONS, ", ")
+                    .. " with a number"
+            end
+        end
+    end
+    return problems
+end
 
 local function item_reference(value)
     if type(value) ~= "string" then
@@ -78,7 +115,17 @@ local function check_entry(entry, label, problems)
         if type(entry.kind) ~= "string" then
             problem('kind must be an item kind, such as "seed"')
         end
-        for _, field in ipairs({ "name", "description", "rarity", "price", "effect_from", "icon", "deity", "set" }) do
+        for _, field in ipairs({
+            "name",
+            "description",
+            "rarity",
+            "price",
+            "effect_from",
+            "effect",
+            "icon",
+            "deity",
+            "set",
+        }) do
             if entry[field] ~= nil then
                 problem("%s belongs in the asset when the item has one", field)
             end
@@ -97,6 +144,14 @@ local function check_entry(entry, label, problems)
     end
     if entry.effect_from ~= nil and not item_reference(entry.effect_from) then
         problem('effect_from must be "<kind>:<id>", such as "attribute:Swiftness"')
+    end
+    if entry.effect ~= nil then
+        if entry.effect_from ~= nil then
+            problem("give effect or effect_from, not both")
+        end
+        for _, effect_problem in ipairs(effect_problems(entry.effect)) do
+            problem("%s", effect_problem)
+        end
     end
     for _, field in ipairs({ "name", "description", "icon", "deity" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
@@ -462,6 +517,14 @@ local function register_entry(owner, entry, path)
             return false, string.format("%s: %s: effect_from: %s", path, entry.id, effect_missing)
         end
     end
+    local effect = entry.effect
+    if type(effect) == "table" then
+        effect = string.format("/Game/Mods/%s/Generated/%s_Effect.%s_Effect_C", owner, entry.id, entry.id)
+        if not util.valid(require("sgmod.assets").load(effect)) then
+            local hint = "run sgmod dev or sgmod build, which write it into paks/, and restart the game"
+            return false, string.format("%s: %s: its effect has not been generated: %s", path, entry.id, hint)
+        end
+    end
     local clone, clone_error = require("sgmod.register.clone").make(owner, source, {
         id = entry.id,
         name = entry.name,
@@ -469,6 +532,7 @@ local function register_entry(owner, entry, path)
         rarity = entry.rarity,
         price = entry.price,
         effect_from = effect_from,
+        effect = effect,
         icon = entry.icon,
         deity = entry.deity,
         unlock = entry.unlock,

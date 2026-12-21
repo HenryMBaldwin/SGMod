@@ -74,6 +74,7 @@ export SG_GAME_DIR
 python3 "$repo/tools/gen_paths.py" --dump "$dump"
 python3 "$repo/tools/gen_deities.py"
 python3 "$repo/tools/gen_bones.py"
+python3 "$repo/tools/gen_attributes.py"
 python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
 
 game_types="$ue4ss/Mods/shared/types"

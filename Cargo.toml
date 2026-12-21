@@ -5,3 +5,7 @@ resolver = "3"
 [profile.release]
 strip = true
 lto = "thin"
+
+# retoc names jmap by branch; this is the revision in retoc's lock file.
+[patch."https://github.com/trumank/jmap.git"]
+jmap = { git = "https://github.com//trumank/jmap", rev = "3ba766e3f2b3035f8c4334ed9598e41122823746" }

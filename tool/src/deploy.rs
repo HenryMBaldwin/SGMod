@@ -31,6 +31,7 @@ pub struct DeployReport {
 
 /// Mirrors the project's mod files into the game's Mods folder, with enabled.txt so UE4SS starts the mod.
 pub fn deploy(project: &Project, game: &Game) -> Result<DeployReport> {
+    crate::effect::generate(project)?;
     let target = game.mods_dir().join(project.name());
     let mut report = DeployReport::default();
     let files = project.mod_files()?;

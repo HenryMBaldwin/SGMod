@@ -151,6 +151,28 @@ return {
     },
 
     {
+        "sg.register.item gives an item the gameplay effect class at a path",
+        function(stub)
+            allow_construction(stub)
+            asset_manager(stub)
+            tag_library(stub, {})
+            local sg = require("sgmod")
+            local source = with_container(seed(stub), { "Item.Seed.TemporaryHeals" }, {})
+            catalog_with(stub, { source.object })
+            local path = "/Game/Mods/SomeMod/GE_Gale.GE_Gale_C"
+            stub.loadable[path] = stub.object("GE_Gale_C", "BlueprintGeneratedClass")
+            local item, err = sg.register.item({ id = "Gale", from = source, effect = path })
+            assert(item, err)
+            assert(item.object.GameplayEffect == stub.loadable[path])
+            local _, missing_err = sg.register.item({ id = "Lost", from = source, effect = "/Game/Gone.Gone_C" })
+            assert(tostring(missing_err):find("no gameplay effect class at /Game/Gone.Gone_C", 1, true), missing_err)
+            local ok, both_err =
+                pcall(sg.register.item, { id = "Both", from = source, effect = path, effect_from = source })
+            assert(not ok and tostring(both_err):find("pass effect or effect_from, not both", 1, true), both_err)
+        end,
+    },
+
+    {
         "an item's unlock option sets the unlock it needs, on a copy and on an asset item",
         function(stub)
             allow_construction(stub)

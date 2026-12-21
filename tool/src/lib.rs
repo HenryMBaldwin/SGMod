@@ -2,6 +2,7 @@
 
 pub mod actions;
 pub mod deploy;
+pub mod effect;
 pub mod fetch;
 pub mod game;
 pub mod install;

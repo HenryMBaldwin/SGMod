@@ -15,6 +15,7 @@ local Clone = {}
 ---@field rarity "common"|"rare"|"legendary"?
 ---@field price integer?
 ---@field effect_from SG.Item? An item whose gameplay effect the clone applies instead of its source's.
+---@field effect string? The full path of a gameplay effect class the item applies, such as "/Game/Mods/MyMod/GE_Gale.GE_Gale_C".
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
@@ -80,6 +81,13 @@ local function apply(object, options, owner)
     if options.effect_from then
         object.GameplayEffect = options.effect_from.object.GameplayEffect
     end
+    if options.effect then
+        local class = require("sgmod.assets").load(options.effect)
+        if not util.valid(class) then
+            error("no gameplay effect class at " .. options.effect)
+        end
+        object.GameplayEffect = class
+    end
     for path, number in pairs(options.set or {}) do
         require("sgmod.register.edits").number_at(object, path, number)
     end
@@ -125,6 +133,10 @@ local function check_options(source, options)
     end
     if options.effect_from ~= nil and (type(options.effect_from) ~= "table" or options.effect_from.object == nil) then
         error(name .. ": options.effect_from must be an item from sg.content.items", 4)
+    end
+    arguments.check(name, "options.effect", options.effect, "string", true)
+    if options.effect ~= nil and options.effect_from ~= nil then
+        error(name .. ": pass effect or effect_from, not both", 4)
     end
 end
 

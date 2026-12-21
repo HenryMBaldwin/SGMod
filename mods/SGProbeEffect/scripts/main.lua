@@ -1,4 +1,4 @@
--- Equips a new seed whose gameplay effect was generated with no editor and records the player's attributes. Run with SGTestRoom.
+-- Equips the seed in content.json, whose effect sgmod generated from its modifiers, and records the player's attributes. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -7,7 +7,6 @@ local mod = sg.mod({})
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
-local EFFECT = "/Game/Mods/SGProbeEffect/GE_Gale.GE_Gale_C"
 local GAME_EFFECT = "/Game/GameplayAbilitySystem/Seeds/BasicCrit/GE_Seed_BasicCrit.GE_Seed_BasicCrit_C"
 local SETTLE_MS = 1500
 
@@ -47,16 +46,20 @@ local function pawn()
     return sg.player.controller().Pawn
 end
 
-local WATCHED = { "CritChance", "MaxHealth", "CritMultiplier", "MovementSpeed" }
+local SHARED = { "CritChance", "MaxHealth", "CritMultiplier", "MovementSpeed" }
+local PLAYER = { "Strength" }
 
 local function attributes()
     local library = find("/Script/GameplayAbilities.Default__AbilitySystemBlueprintLibrary")
-    local set =
-        library:GetAbilitySystemComponent(pawn()):GetAttributeSet(find("/Script/NinjaGarden.NG_SharedAttributeSet"))
+    local abilities = library:GetAbilitySystemComponent(pawn())
     local parts = {}
-    for index, name in ipairs(WATCHED) do
-        parts[index] = string.format("%s %.2f", name, set[name].CurrentValue)
+    for class, names in pairs({ NG_SharedAttributeSet = SHARED, NG_PlayerAttributeSet = PLAYER }) do
+        local set = abilities:GetAttributeSet(find("/Script/NinjaGarden." .. class))
+        for _, name in ipairs(names) do
+            parts[#parts + 1] = string.format("%s %.2f", name, set[name].CurrentValue)
+        end
     end
+    table.sort(parts)
     return table.concat(parts, ", ")
 end
 
@@ -77,33 +80,16 @@ local function modifiers(effect)
 end
 
 local function probe()
-    ---@type any
-    local class = attempt("load the generated effect", function()
-        return sg.assets.load(EFFECT)
-    end)
-    if not util.valid(class) then
-        return finish()
-    end
-    attempt("its class", function()
-        return class:GetFullName() .. ", parent " .. class:GetSuperStruct():GetFullName()
-    end)
-    attempt("its modifiers", function()
-        return modifiers(class:GetCDO())
-    end)
-    ---@type any
-    local seed = attempt("register a seed", function()
-        local made, err = sg.register.item({ id = "Gale", kind = "seed", name = "Gale", unlock = false })
-        return made or error(err)
-    end)
+    local seed = sg.content.items.get("seed", mod.name .. "_Gale")
     if not seed then
+        step("the seed", "not in the catalog")
         return finish()
     end
     ---@type any
     local object = seed.object
-    attempt("the seed's effect before", function()
-        return tostring(util.valid(object.GameplayEffect) and object.GameplayEffect:GetFullName() or "none")
+    attempt("the seed's effect", function()
+        return object.GameplayEffect:GetFullName() .. ": " .. modifiers(object.GameplayEffect:GetCDO())
     end)
-    object.GameplayEffect = class
     step("before", attributes())
     ---@type any
     local state = sg.player.state()

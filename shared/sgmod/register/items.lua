@@ -114,12 +114,13 @@ end
 ---@field rarity ("common"|"rare"|"legendary")? Not with asset.
 ---@field price integer? Not with asset.
 ---@field effect_from (SG.Item|string)? An item, or "<kind>:<id>", whose effect the copy has. Not with asset.
+---@field effect string? The full path of a gameplay effect class the item applies, such as one in the mod's pak. Not with asset or effect_from.
 ---@field icon string? A texture's full path. Not with asset.
 ---@field deity string? The deity a blessing belongs to: an id from sg.content.deities, or your own deity's id. Not with asset.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength. Not with asset.
 
-local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "icon", "deity", "set" }
+local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "effect", "icon", "deity", "set" }
 
 -- Returns the catalog item that an item or a "<kind>:<id>" string names, or nil, why, and whether the value was malformed.
 local function resolve(value, field)

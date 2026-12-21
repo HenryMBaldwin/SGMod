@@ -474,21 +474,23 @@ end)
 
 ## Adding new items
 
-SGMod can add items to the game. A new item starts as a copy of an existing one,
-with a new name and description, and optionally a different rarity, price or
-effect. Describe your items in a file called `content.json` in your project:
+SGMod can add items to the game. Describe yours in a file called `content.json`
+in your project. Each item names its kind and what it does to the player who has
+it:
 
 ```json
 {
   "items": [
     {
-      "id": "Quickening",
-      "from": "seed:HealStatBuff",
-      "name": "Quickening",
-      "description": "Gain 1 Dexterity.",
+      "id": "Gale",
+      "kind": "seed",
+      "name": "Gale",
+      "description": "Gain 5 Critical Chance.",
       "rarity": "rare",
       "price": 275,
-      "effect_from": "attribute:Swiftness"
+      "effect": {
+        "modifiers": [{ "attribute": "CritChance", "add": 5 }]
+      }
     }
   ]
 }
@@ -496,15 +498,44 @@ effect. Describe your items in a file called `content.json` in your project:
 
 SGMod adds the items in every enabled mod's `content.json` when the game starts.
 A mod that only adds items needs no Lua. Delete its `scripts` folder, and the
-mod is the manifest, `content.json`, README and icon. `examples/SGNewSeed` is
-one.
+mod is the manifest, `content.json`, README and icon.
+
+An effect is a list of modifiers. Each one names an attribute and gives one
+operation with a number:
+
+| Operation           | What it does to the attribute                        |
+| ------------------- | ---------------------------------------------------- |
+| `add`               | Adds the number.                                     |
+| `multiply`          | Multiplies by the number. 1.5 is half as much again. |
+| `multiply_compound` | Multiplies by the number after every `multiply`.     |
+| `override`          | Sets the attribute to the number.                    |
+| `add_final`         | Adds the number after everything else.               |
+
+Several `multiply` modifiers on one attribute add up before they apply. Two of
+1.5 make 2. Two `multiply_compound` modifiers of 1.5 make 2.25.
+
+The attributes are the fields of `UNG_SharedAttributeSet` and
+`UNG_PlayerAttributeSet` in `types/game/NinjaGarden.lua`, such as `MaxHealth`,
+`CritChance` and `Strength`. The game shows `Swiftness` as Dexterity.
+
+`sgmod dev` and `sgmod build` turn the modifiers into a gameplay effect and
+write it to `paks/<YourMod>_Generated_P`. You don't need Unreal Editor. They
+stop with an error if the game has no attribute of a name you gave. The game
+loads paks when it starts, so restart it after you change an effect.
+`sgmod effects` writes the pak without doing anything else.
+
+`effect` can also be the path of a gameplay effect class in your pak, such as
+`"/Game/Mods/MyMod/GE_Gale.GE_Gale_C"`. See "Items, effects and Blueprints of
+your own" below.
 
 Each item has these fields:
 
 | Field         | Required | Meaning                                                                          |
 | ------------- | -------- | -------------------------------------------------------------------------------- |
 | `id`          | yes      | Letters, digits and underscores, unique within your mod.                         |
-| `from`        | yes      | The item to copy, as `<kind>:<id>`.                                              |
+| `kind`        | yes      | The item's kind, such as `seed`. A copy takes its source's.                      |
+| `effect`      |          | Modifiers, or the path of a gameplay effect class.                               |
+| `from`        |          | A game item to copy, as `<kind>:<id>`.                                           |
 | `name`        |          | The name the game shows.                                                         |
 | `description` |          | Supports the game's markup, such as `<Math>1</>`.                                |
 | `rarity`      |          | `common`, `rare` or `legendary`.                                                 |
@@ -514,11 +545,6 @@ Each item has these fields:
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
 | `set`         |          | Numbers of the copy to change, by property name, such as `{ "Strength": 12 }`.   |
 | `deity`       |          | For a blessing, the deity it belongs to: a deity's id, or your own deity's `id`. |
-
-Here, `effect_from` gives the new seed the Dexterity attribute's +1 Dexterity.
-The copy keeps everything you don't change from the original, including its
-icon, its deity and the unlock it needs. A copy of a weapon the player hasn't
-unlocked stays hidden until you give it another `unlock`.
 
 An icon comes from your mod's pak. Import the picture into your Unreal project
 as a texture (see "Meshes, textures and other assets" below), and give its path.
@@ -537,25 +563,28 @@ Mods' items are added in dependency order. A mod's items come after those of the
 mods listed in its manifest's `dependencies`. Mods that don't depend on each
 other go in the order UE4SS's `mods.txt` lists them, then by name.
 
-To build items in code instead, for example to compute their values, use
-`sg.register.item(options)`. The options are the same fields. `from` and
-`effect_from` take the `<kind>:<id>` strings or items from `sg.content.items`.
-It returns the new item, or nil and a reason:
+To build items in code, for example to compute their prices, use
+`sg.register.item(options)`. The options are the same fields, with one
+difference. `effect` takes only a class path, since modifiers are built into a
+pak before the game starts. It returns the new item, or nil and a reason:
 
 ```lua
 sg.events.on("catalog_ready", function()
     local item, err = sg.register.item({
         id = "Steadfast",
-        from = "seed:HealStatBuff",
+        kind = "seed",
         name = "Steadfast",
         description = "Gain 1 Toughness.",
-        effect_from = "attribute:Resilience",
+        effect = "/Game/Mods/MyMod/Generated/Gale_Effect.Gale_Effect_C",
     })
     if not item then
         mod.log:error("could not add the seed: %s", err)
     end
 end)
 ```
+
+The effect generated for an item in `content.json` is at
+`/Game/Mods/<YourMod>/Generated/<id>_Effect.<id>_Effect_C`.
 
 New items have some limits:
 
@@ -565,11 +594,45 @@ New items have some limits:
   in code, or a mod copied in by hand, SGMod writes the file itself and logs a
   warning. Until the next launch, the game keeps offering the item after the
   player has it.
-- An item described this way can only borrow an effect that already exists in
-  the game. For an effect of your own, build the item in Unreal Editor. See
-  "Items, effects and Blueprints of your own" below.
+- Modifiers change attributes. For an effect that does anything else, such as
+  granting an ability, build it in Unreal Editor. See "Items, effects and
+  Blueprints of your own" below.
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.
+
+### A copy of a game item
+
+An item can start as a copy of one of the game's. Give `from` in place of
+`kind`:
+
+```json
+{
+  "items": [
+    {
+      "id": "Quickening",
+      "from": "seed:HealStatBuff",
+      "name": "Quickening",
+      "description": "Gain 1 Dexterity.",
+      "effect_from": "attribute:Swiftness"
+    }
+  ]
+}
+```
+
+`effect_from` gives the copy another game item's effect. Here that is the
+Dexterity attribute's +1 Dexterity. `examples/SGNewSeed` is a mod made this way.
+
+A copy keeps everything you don't change, including the original's icon, its
+deity and the unlock it needs. A copy of a weapon the player hasn't unlocked
+stays hidden until you give it another `unlock`.
+
+A copy shares its effect with the item the effect came from. If a mod changes
+that item's effect, the copy changes too. A copy is also taken from the item as
+it stands when your mod loads, after the edits of mods loaded before yours. Give
+the copy an `effect` of its own to avoid both.
+
+In Lua, `from` and `effect_from` take the `<kind>:<id>` strings or items from
+`sg.content.items`.
 
 ## A new kind of item
 

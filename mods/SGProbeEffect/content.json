@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "Gale",
+      "kind": "seed",
+      "name": "Gale",
+      "description": "A seed with an effect of its own.",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          { "attribute": "CritChance", "add": 7 },
+          { "attribute": "MaxHealth", "multiply": 1.5 },
+          { "attribute": "CritMultiplier", "multiply_compound": 2 },
+          { "attribute": "MovementSpeed", "override": 900 },
+          { "attribute": "Strength", "add": 3 }
+        ]
+      }
+    }
+  ]
+}
