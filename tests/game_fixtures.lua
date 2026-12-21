@@ -38,13 +38,14 @@ function Fixtures.allow_construction(stub)
     local constructed = {}
     StaticConstructObject = function(class, outer, name, flags, internal, _, _, template)
         assert(class ~= nil and outer:IsValid())
-        local fields = {}
-        for key, value in pairs(template) do
+        local fields = { ItemTagContainer = { GameplayTags = {}, ParentTags = {} } }
+        for key, value in pairs(template or {}) do
             if type(value) ~= "function" then
                 fields[key] = value
             end
         end
-        local object = stub.object(name:ToString(), template:GetClass():GetFName():ToString(), fields)
+        local class_name = template and template:GetClass():GetFName():ToString() or "NG_ItemAsset"
+        local object = stub.object(name:ToString(), class_name, fields)
         object.flags, object.internal = flags, internal
         stub.objects["/Engine/Transient." .. name:ToString()] = object
         constructed[#constructed + 1] = object

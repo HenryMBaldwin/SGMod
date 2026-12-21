@@ -171,6 +171,21 @@
           "/Game/GameplayAbilitySystem/Seeds/ProcSummon/GA_Seed_ProcSummon.GA_Seed_ProcSummon_C"
         ]
       }
+    },
+    {
+      "id": "Petal",
+      "kind": "seed",
+      "name": "Petal",
+      "deity": "dream",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Swiftness",
+            "add": 1
+          }
+        ]
+      }
     }
   ]
 }

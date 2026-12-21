@@ -2,12 +2,21 @@
   "items": [
     {
       "id": "Quickening",
-      "from": "seed:HealStatBuff",
+      "kind": "seed",
       "name": "Quickening",
       "description": "Gain 1 Dexterity.",
       "rarity": "rare",
       "price": 275,
-      "effect_from": "attribute:Swiftness"
+      "deity": "dream",
+      "icon": "/Game/Textures/UI/Seeds/Cards/UI_Ikon_Seed_Dream_01.UI_Ikon_Seed_Dream_01",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Swiftness",
+            "add": 1
+          }
+        ]
+      }
     }
   ]
 }

@@ -39,7 +39,8 @@ starting point. You don't need them to play.
 - `examples/SGBuildOverlay` shows the items you have equipped in a panel on the
   HUD. Press F7 to hide or show it.
 - `examples/SGNewSeed` adds a new seed, Quickening, which seed chests offer like
-  any other seed. It has no Lua, only a `content.json`.
+  any other seed. It has no Lua, only a `content.json` that says what the seed
+  does.
 - `examples/SGEliteSpoils` gives elite enemies and the Berserker boss a chance
   to drop an item when they die. It also has only a `content.json`.
 - `examples/SGFusedRoot` adds a seed with an effect of its own, built in Unreal

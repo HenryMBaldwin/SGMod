@@ -20,7 +20,7 @@ local Clone = {}
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
 ---@field kind string? The copy's kind when it differs from its source's, such as a mod's "hat".
----@field deity string? The deity a blessing belongs to: an id from sg.content.deities, or the id of the mod's own deity.
+---@field deity string? The deity a seed or blessing belongs to: an id from sg.content.deities, or the id of the mod's own deity.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field kind_given boolean? Whether the kind was passed, not taken from the source.

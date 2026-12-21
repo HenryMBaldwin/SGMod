@@ -63,7 +63,7 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Write the gameplay effects that items declare in content.json into paks/, which dev and build also do
+    /// Write the gameplay effects that items declare in content.json into paks/, which dev and package also do
     Effects,
     /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
@@ -267,8 +267,9 @@ fn main() -> Result<()> {
             match generated.effects {
                 0 => println!("no item in content.json declares an effect"),
                 count => println!(
-                    "{}: {count} gameplay effects",
-                    generated.container.display()
+                    "{}: {count} gameplay effect{}",
+                    generated.container.display(),
+                    if count == 1 { "" } else { "s" }
                 ),
             }
         }

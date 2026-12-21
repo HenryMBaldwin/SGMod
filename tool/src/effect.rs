@@ -732,10 +732,10 @@ pub fn generate(project: &Project) -> Result<Generated> {
             changed,
         });
     }
-    let staging = std::env::temp_dir().join(format!("sgmod-effects-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&staging)
-        .with_context(|| format!("could not create {}", staging.display()))?;
-    let staged = staging.join(container.file_name().unwrap_or_default());
+    let staging = tempfile::tempdir().context("could not create a temporary folder")?;
+    let staged = staging
+        .path()
+        .join(container.file_name().unwrap_or_default());
     let copied = write_container(&staged, &containers).and_then(|()| {
         std::fs::create_dir_all(project.paks_dir())?;
         for extension in CONTAINER_EXTENSIONS {
@@ -749,7 +749,6 @@ pub fn generate(project: &Project) -> Result<Generated> {
         }
         Ok(())
     });
-    let _ = std::fs::remove_dir_all(&staging);
     copied?;
     Ok(Generated {
         container,

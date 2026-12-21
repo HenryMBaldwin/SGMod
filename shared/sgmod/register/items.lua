@@ -16,8 +16,16 @@ local tag_struct = tags.struct
 -- Gives the item new_tag in place of old_tag, with the parent tags of what it then holds, which the game's queries match.
 local function retag(object, old_tag, new_tag)
     local container, parents, seen = {}, {}, {}
+    local names, holds_new = {}, false
     for _, name in ipairs(tags.names(object.ItemTagContainer.GameplayTags)) do
         name = name == old_tag and new_tag or name
+        holds_new = holds_new or name == new_tag
+        names[#names + 1] = name
+    end
+    if not holds_new then
+        names[#names + 1] = new_tag
+    end
+    for _, name in ipairs(names) do
         container[#container + 1] = tag_struct(name)
         local parent = name:match("^(.+)%.[^.]+$")
         while parent do
@@ -116,7 +124,7 @@ end
 ---@field effect_from (SG.Item|string)? An item, or "<kind>:<id>", whose effect the copy has. Not with asset.
 ---@field effect string? The full path of a gameplay effect class the item applies, such as one in the mod's pak. Not with asset or effect_from.
 ---@field icon string? A texture's full path. Not with asset.
----@field deity string? The deity a blessing belongs to: an id from sg.content.deities, or your own deity's id. Not with asset.
+---@field deity string? The deity a seed or blessing belongs to: an id from sg.content.deities, or your own deity's id. Not with asset.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength. Not with asset.
 

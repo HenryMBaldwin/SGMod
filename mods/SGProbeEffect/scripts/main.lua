@@ -9,6 +9,7 @@ local mod = sg.mod({})
 local ROOM_READY_MS = 15000
 local GAME_EFFECT = "/Game/GameplayAbilitySystem/Seeds/BasicCrit/GE_Seed_BasicCrit.GE_Seed_BasicCrit_C"
 local SETTLE_MS = 1500
+local ROLLS = 2000
 local GRANTED_ABILITIES = { "GA_Seed_ProcSummon_C", "NG_GameplayAbility_Jump" }
 local GRANTED_TAG = "SGProbeEffect.Marked"
 
@@ -170,7 +171,42 @@ local function run_case(index)
     end)
 end
 
+-- Rolls the seed chest's draw ROLLS times and counts what comes back.
+local function roll_seeds()
+    local library = find("/Script/NinjaGarden.Default__NG_ItemBlueprintFunctionLibrary")
+    local require_tags = { GameplayTags = { require("sgmod.core.tags").struct("Item.Seed") }, ParentTags = {} }
+    local counts, distinct, empty = {}, 0, 0
+    for _ = 1, ROLLS do
+        local item = library:GetRandomItem(sg.player.controller(), require_tags, {}, true, true)
+        if util.valid(item) then
+            local name = util.name(item) or "unnamed"
+            if not counts[name] then
+                counts[name] = 0
+                distinct = distinct + 1
+            end
+            counts[name] = counts[name] + 1
+        else
+            empty = empty + 1
+        end
+    end
+    local ours = {}
+    for name, count in pairs(counts) do
+        if name:find(mod.name, 1, true) then
+            ours[#ours + 1] = name .. " " .. count
+        end
+    end
+    table.sort(ours)
+    return string.format("%d rolls, %d distinct, %d empty, ours: %s", ROLLS, distinct, empty, table.concat(ours, ", "))
+end
+
 local function probe()
+    attempt("seed rolls", roll_seeds)
+    for _, id in ipairs({ "Gale", "Petal" }) do
+        attempt(id .. "'s deity", function()
+            local item = sg.content.items.get("seed", mod.name .. "_" .. id) --[[@as any]]
+            return tostring(item.deity) .. " / " .. tostring(item.deity_tag)
+        end)
+    end
     for _, case in ipairs(CASES) do
         local item = sg.content.items.get(case[1], mod.name .. "_" .. case[2]) --[[@as any]]
         if item and case[3] == 1 then

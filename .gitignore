@@ -13,3 +13,4 @@ mods/SGCheckRegistration/capture/*
 /examples/*/.luarc.json
 mods/SGProbePak/capture/*
 !mods/SGProbePak/capture/.keep
+/examples/*/paks/*_Generated_P.*

@@ -1,2 +1,3 @@
 /dist/
 /.luarc.json
+/paks/*_Generated_P.*

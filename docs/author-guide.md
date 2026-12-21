@@ -498,7 +498,8 @@ it:
 
 SGMod adds the items in every enabled mod's `content.json` when the game starts.
 A mod that only adds items needs no Lua. Delete its `scripts` folder, and the
-mod is the manifest, `content.json`, README and icon.
+mod is the manifest, `content.json`, README and icon. `examples/SGNewSeed` is a
+mod made this way.
 
 An effect is a list of modifiers. Each one names an attribute and gives one
 operation with a number:
@@ -550,11 +551,13 @@ your pak. In Lua, `GetFullName()` on a class gives its path. A tag can be one of
 the game's or a new one. `sgmod dev` declares new tags to the game along with
 your items' tags.
 
-`sgmod dev` and `sgmod build` turn the effect into a gameplay effect class and
+`sgmod dev` and `sgmod package` turn the effect into a gameplay effect class and
 write it to `paks/<YourMod>_Generated_P`. You don't need Unreal Editor. They
 stop with an error if the game has no attribute of a name you gave. The game
 loads paks when it starts, so restart it after you change an effect.
-`sgmod effects` writes the pak and does nothing else.
+`sgmod effects` writes the pak and does nothing else. A new project's
+`.gitignore` leaves the generated pak out of git, since the tool writes it again
+each time.
 
 `effect` can also be the path of a gameplay effect class in your pak, such as
 `"/Game/Mods/MyMod/GE_Gale.GE_Gale_C"`. See "Items, effects and Blueprints of
@@ -576,11 +579,11 @@ Each item has these fields:
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.                 |
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
 | `set`         |          | Numbers of the copy to change, by property name, such as `{ "Strength": 12 }`.   |
-| `deity`       |          | For a blessing, the deity it belongs to: a deity's id, or your own deity's `id`. |
+| `deity`       |          | The deity a seed or blessing belongs to: a deity's id, or your own deity's `id`. |
 
-An icon comes from your mod's pak. Import the picture into your Unreal project
-as a texture (see "Meshes, textures and other assets" below), and give its path.
-The game then shows it in place of the original's icon.
+An icon is one of the game's textures or one from your mod's pak. For your own,
+import the picture into your Unreal project as a texture (see "Meshes, textures
+and other assets" below), and give its path.
 
 Seed chests offer the new item as often as its rarity allows, it counts as its
 deity's, and the game stops offering it once the player has it. SGMod checks
@@ -652,7 +655,7 @@ An item can start as a copy of one of the game's. Give `from` in place of
 ```
 
 `effect_from` gives the copy another game item's effect. Here that is the
-Dexterity attribute's +1 Dexterity. `examples/SGNewSeed` is a mod made this way.
+Dexterity attribute's +1 Dexterity.
 
 A copy keeps everything you don't change, including the original's icon, its
 deity and the unlock it needs. A copy of a weapon the player hasn't unlocked

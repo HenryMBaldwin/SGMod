@@ -558,7 +558,7 @@ local function register_entry(owner, entry, path)
     if type(effect) == "table" then
         effect = string.format("/Game/Mods/%s/Generated/%s_Effect.%s_Effect_C", owner, entry.id, entry.id)
         if not util.valid(require("sgmod.assets").load(effect)) then
-            local hint = "run sgmod dev or sgmod build, which write it into paks/, and restart the game"
+            local hint = "run sgmod dev or sgmod package, which write it into paks/, and restart the game"
             return false, string.format("%s: %s: its effect has not been generated: %s", path, entry.id, hint)
         end
     end

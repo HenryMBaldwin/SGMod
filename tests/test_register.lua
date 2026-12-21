@@ -86,6 +86,25 @@ return {
     },
 
     {
+        "a plain item holds its own tag and the tag's parents, which the game's rolls match",
+        function(stub)
+            allow_construction(stub)
+            asset_manager(stub)
+            tag_library(stub, {})
+            stub.objects["/Script/NinjaGarden.NG_ItemAsset"] = stub.object("NG_ItemAsset", "Class")
+            require("sgmod")
+            local item = assert(require("sgmod.register.clone").item(nil, { id = "Gale", kind = "seed" }))
+            assert(require("sgmod.register.items").add(item))
+            assert(container_names(item.object) == item.tag, container_names(item.object))
+            local parents = {}
+            for index, tag in ipairs(item.object.ItemTagContainer.ParentTags) do
+                parents[index] = tag.TagName:ToString()
+            end
+            assert(table.concat(parents, ",") == "Item.Seed,Item", table.concat(parents, ","))
+        end,
+    },
+
+    {
         "register adds the clone to the item map under its own tag and lists a new tag in the tag file",
         function(stub)
             allow_construction(stub)

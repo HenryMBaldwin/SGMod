@@ -2,6 +2,6 @@
   "name": "SGProbeExampleItem",
   "version_number": "0.1.0",
   "website_url": "",
-  "description": "Equips the seed from the installed SGFusedRoot example and reads the player's stats. Run with --keep SGFusedRoot.",
+  "description": "Rolls and equips the seeds of the installed SGFusedRoot and SGNewSeed examples and reads the player's stats. Run with --keep SGFusedRoot --keep SGNewSeed.",
   "dependencies": []
 }
