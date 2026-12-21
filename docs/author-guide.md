@@ -750,7 +750,9 @@ screen lists: `Strength`, `Faith`, `Intelligence`, `Resilience`, `Stamina`,
 `Swiftness`, `Finesse` and `Luck`.
 
 The game's weapon screen lists the new weapon with its own. A weapon with no
-`unlock` is there from the start.
+`unlock` is there from the start. The game saves a player's choice only for its
+own weapons, classes and callings, so SGMod remembers a choice of a mod's and
+equips it again each time the hub loads.
 
 ## A new kind of item
 

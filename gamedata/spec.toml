@@ -35,6 +35,9 @@ give_reward = "NG_PlayerState:ServerGiveReward"
 interaction_info = "BP_Interactable_Base_C:GetInteractionInfo"
 post_interact = "BP_Interactable_Base_C:PostInteract"
 reset_progression = "NG_PlayerState:ServerResetProgression"
+set_default_calling = "NG_PlayerController:SetDefaultMushroom"
+set_default_class = "NG_PlayerController:SetDefaultClass"
+set_default_weapon = "NG_PlayerController:SetDefaultWeapon"
 
 [objects]
 item_library = "Default__NG_ItemBlueprintFunctionLibrary"

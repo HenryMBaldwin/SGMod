@@ -109,6 +109,7 @@ function Register.add(item)
             registered[tag] = nil
         end)
     end
+    require("sgmod.defaults").registered(item)
     return true
 end
 

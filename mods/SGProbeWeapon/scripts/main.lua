@@ -3,7 +3,7 @@
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
 
-local mod = sg.mod({ config = { choose_as_default = false } })
+local mod = sg.mod({ config = { choose_in_hub = false } })
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
@@ -243,14 +243,6 @@ local function probe()
                     local last = equipped_weapon()
                     step("weapon at the end", last and last.id or "none")
                     step("the player at the end", (facts()))
-                    if mod.config.choose_as_default then
-                        attempt("choose it as the default weapon", function()
-                            local library = find("/Script/Engine.Default__KismetSystemLibrary")
-                            local id = library:GetPrimaryAssetIdFromObject(object)
-                            sg.player.controller():SetDefaultWeapon(id)
-                            return id.PrimaryAssetType.Name:ToString() .. ":" .. id.PrimaryAssetName:ToString()
-                        end)
-                    end
                     finish()
                 end)
             end)
@@ -262,9 +254,32 @@ local loads = 0
 sg.events.on("map_loaded", function()
     loads = loads + 1
     if loads == 1 then
-        sg.timer.after(2000, function()
-            local weapon = equipped_weapon()
-            step("weapon in the hub", weapon and weapon.id or "none")
+        sg.timer.after(500, function()
+            local function held(kind)
+                local ids = {}
+                for _, item in ipairs(sg.player.equipped_items()) do
+                    if item.kind == kind then
+                        ids[#ids + 1] = item.id
+                    end
+                end
+                return table.concat(ids, ", ")
+            end
+            step("weapon in the hub", held("weapon"))
+            step("calling in the hub", held("calling"))
+            if mod.config.choose_in_hub then
+                attempt("choose the mod's weapon and calling the way the game's screens do", function()
+                    local edge = sg.content.items.get("weapon", mod.name .. "_Edge") --[[@as any]]
+                    local calling = sg.content.items.get("calling", mod.name .. "_Rootcall") --[[@as any]]
+                    local library = find("/Script/Engine.Default__KismetSystemLibrary")
+                    ---@type any
+                    local state, controller = sg.player.state(), sg.player.controller()
+                    state:EquipItem(edge.object, 1, false)
+                    controller:SetDefaultWeapon(library:GetPrimaryAssetIdFromObject(edge.object))
+                    state:EquipItem(calling.object, 1, false)
+                    controller:SetDefaultMushroom(library:GetPrimaryAssetIdFromObject(calling.object))
+                    return held("weapon") .. " | " .. held("calling")
+                end)
+            end
         end)
     end
     if loads == 2 then

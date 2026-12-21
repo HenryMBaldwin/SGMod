@@ -265,6 +265,7 @@ function Loader.run(listing)
         log.core:info("loading content from %s", table.concat(names, ", "))
     end
     require("sgmod.unlocks").keep_ledger()
+    require("sgmod.defaults").keep()
     require("sgmod.events").on("catalog_ready", function()
         for _, batch in ipairs(batches) do
             from_file.register(batch.mod.name, batch.path, batch.entries)

@@ -81,12 +81,10 @@ return {
                 assert(not ok and tostring(err):find(case[2], 1, true), tostring(err))
             end
             assert(Weapon.problems(4)[1] == "weapon must be an object")
-            assert(
-                #Weapon.problems({
-                        model = "weapon:Warhammer",
-                        upgrades = { "weapon_mastery:Mace.Primary.Finisher" },
-                    }) == 0
-            )
+            assert(#Weapon.problems({
+                model = "weapon:Warhammer",
+                upgrades = { "weapon_mastery:Mace.Primary.Finisher" },
+            }) == 0)
         end,
     },
 

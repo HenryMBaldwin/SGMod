@@ -58,6 +58,7 @@ local test_files = {
     "test_interactable",
     "test_enemies",
     "test_weapon",
+    "test_defaults",
     "test_curses",
     "test_encounters",
     "test_offers",

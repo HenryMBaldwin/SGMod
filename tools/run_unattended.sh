@@ -194,14 +194,19 @@ restore() {
         else
             local ledger="Steam/sgmod_unlocks.sav" had_ledger=0
             [[ -e "$saves/$ledger" ]] && had_ledger=1
+            local defaults="Steam/sgmod_defaults.sav" had_defaults=0
+            [[ -e "$saves/$defaults" ]] && had_defaults=1
             rm -rf "$saves"
             mkdir -p "$saves"
             cp -a "$save_backup/." "$saves/"
             # Steam Cloud keeps whichever copy is newer, so the restored saves get the current time.
             find "$saves" -type f -exec touch {} +
-            # Steam Cloud downloads a deleted file again, so a ledger the run created is emptied instead.
+            # Steam Cloud downloads a deleted file again, so a file of SGMod's the run created is emptied instead.
             if [[ $had_ledger -eq 1 && ! -e "$saves/$ledger" && -d "$saves/Steam" ]]; then
                 printf 'return {\n    unlocks = {},\n}\n' >"$saves/$ledger"
+            fi
+            if [[ $had_defaults -eq 1 && ! -e "$saves/$defaults" && -d "$saves/Steam" ]]; then
+                printf 'return {\n    defaults = {},\n}\n' >"$saves/$defaults"
             fi
             echo "the game changed its saves; restored them from $save_backup"
         fi
