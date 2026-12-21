@@ -37,13 +37,22 @@ local ITEM_FIELDS = {
     deity = true,
     unlock = true,
     set = true,
+    flavor = true,
+    weapon = true,
 }
 local OPERATIONS = { "add", "multiply", "multiply_compound", "override", "add_final" }
 
--- Whether value is a modifier's number, or a list with a number for each level.
+-- Whether value is a modifier's number, a list with a number for each level, or a share of an attribute.
 local function magnitude(value)
     if type(value) == "number" then
         return true
+    end
+    if type(value) == "table" and value.of ~= nil then
+        local fields = 0
+        for _ in pairs(value) do
+            fields = fields + 1
+        end
+        return type(value.of) == "string" and type(value.times) == "number" and fields == 2
     end
     if type(value) ~= "table" or #value == 0 then
         return false
@@ -105,7 +114,7 @@ local function effect_problems(effect)
                 problems[#problems + 1] = label
                     .. " needs one of "
                     .. table.concat(OPERATIONS, ", ")
-                    .. " with a number, or a list of numbers by level"
+                    .. ' with a number, a list of numbers by level, or { "of": attribute, "times": number }'
             end
         end
     end
@@ -162,6 +171,8 @@ local function check_entry(entry, label, problems)
             "icon",
             "deity",
             "set",
+            "flavor",
+            "weapon",
         }) do
             if entry[field] ~= nil then
                 problem("%s belongs in the asset when the item has one", field)
@@ -173,8 +184,8 @@ local function check_entry(entry, label, problems)
         problem('kind must be an item kind, such as "hat"')
     end
     if entry.from == nil and entry.kind ~= nil then
-        if entry.set ~= nil then
-            problem("set needs from")
+        if entry.set ~= nil and type(entry.set) ~= "table" then
+            problem("set must be an object")
         end
     elseif not item_reference(entry.from) then
         problem('from must be "<kind>:<id>", such as "seed:HealStatBuff"')
@@ -190,7 +201,16 @@ local function check_entry(entry, label, problems)
             problem("%s", effect_problem)
         end
     end
-    for _, field in ipairs({ "name", "description", "icon", "deity" }) do
+    if entry.weapon ~= nil then
+        local from_kind = type(entry.from) == "string" and entry.from:match("^([%w_.]+):")
+        if (entry.kind or from_kind) ~= "weapon" then
+            problem("weapon is for an item of kind weapon")
+        end
+        for _, weapon_problem in ipairs(require("sgmod.register.weapon").problems(entry.weapon)) do
+            problem("%s", weapon_problem)
+        end
+    end
+    for _, field in ipairs({ "name", "description", "flavor", "icon", "deity" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -575,6 +595,8 @@ local function register_entry(owner, entry, path)
         unlock = entry.unlock,
         set = entry.set,
         kind = entry.kind,
+        flavor = entry.flavor,
+        weapon = entry.weapon,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)

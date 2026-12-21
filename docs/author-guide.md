@@ -528,6 +528,15 @@ A number can be a list, with one number for each level of the item:
 The item adds 10 at level 1, 25 at level 2 and 40 at level 3. Past the last
 number the game keeps going by the last step, so level 5 adds 70.
 
+A number can also be a share of one of the player's attributes:
+
+```json
+{ "attribute": "BasePhysicalDamage", "add": { "of": "Strength", "times": 0.6 } }
+```
+
+A player with 20 Strength gets 12 from it, and the number follows their Strength
+as it changes.
+
 An effect can also grant abilities and gameplay tags for as long as the player
 has the item:
 
@@ -578,7 +587,9 @@ Each item has these fields:
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect the copy takes.                          |
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`.                 |
 | `unlock`      |          | The unlock a player needs: one of your unlocks, or a full tag. `false` for none. |
-| `set`         |          | Numbers of the copy to change, by property name, such as `{ "Strength": 12 }`.   |
+| `set`         |          | Numbers of the item to change, by property name, such as `{ "Strength": 12 }`.   |
+| `flavor`      |          | For a weapon, the line under its name.                                           |
+| `weapon`      |          | For a weapon, its model, attacks and upgrades. See "A new weapon" below.         |
 | `deity`       |          | The deity a seed or blessing belongs to: a deity's id, or your own deity's `id`. |
 
 An icon is one of the game's textures or one from your mod's pak. For your own,
@@ -668,6 +679,78 @@ the copy an `effect` of its own to avoid both.
 
 In Lua, `from` and `effect_from` take the `<kind>:<id>` strings or items from
 `sg.content.items`.
+
+## A new weapon
+
+A weapon is an item of kind `weapon`. Its `weapon` fields say which of the
+game's weapons it looks like and which attacks it has. Its effect says how hard
+it hits:
+
+```json
+{
+  "items": [
+    {
+      "id": "Stormhammer",
+      "kind": "weapon",
+      "name": "Stormhammer",
+      "flavor": "Breaks the sky.",
+      "weapon": {
+        "model": "weapon:WinGreatsword",
+        "attacks": "weapon:Warhammer",
+        "special": "weapon:WinGreatsword",
+        "upgrades": [
+          "weapon_mastery:Mace.Primary.Finisher",
+          "weapon_mastery:WindGreatsword.Special.Aoe"
+        ]
+      },
+      "set": { "Strength": 3 },
+      "effect": {
+        "modifiers": [
+          { "attribute": "BasePhysicalDamage", "add": 20 },
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": { "of": "Strength", "times": 0.6 }
+          },
+          { "attribute": "BaseFatigueDamage", "add": 100 }
+        ]
+      }
+    }
+  ]
+}
+```
+
+| Field               | Meaning                                                                 |
+| ------------------- | ----------------------------------------------------------------------- |
+| `model`             | The weapon whose model and stance it has.                               |
+| `attacks`           | The weapon whose attacks and upgrades it has.                           |
+| `primary`           | The weapon whose primary attack it has, in place of `attacks`'s.        |
+| `primary_sprinting` | The same for the attack made while sprinting.                           |
+| `primary_falling`   | The same for the attack made while falling.                             |
+| `secondary`         | The same for the secondary attack.                                      |
+| `special`           | The same for the special attack.                                        |
+| `utility`           | The same for the utility slot.                                          |
+| `defensive`         | The same for the defensive slot.                                        |
+| `block`             | The same for the block.                                                 |
+| `upgrades`          | The weapon masteries a player can find for it, in place of `attacks`'s. |
+
+A weapon is `weapon:<id>`. An attack can also be the full path of a gameplay
+ability class from your pak, and `model` the full path of a class based on the
+game's `BP_TreeInstanceBase`. An attack plays its own animation, so an attack
+taken from a sword swings the model like a sword.
+
+The game takes a weapon's damage from its effect. `BasePhysicalDamage` is the
+physical damage of a hit before the attack's own multiplier, and the game has
+`BaseBlightDamage`, `BaseSoulDamage`, `BaseSanguineDamage`, `BaseFireDamage`,
+`BaseLightningDamage` and `BaseFatigueDamage` beside it. The game's weapons add
+a flat number and a share of one or more stats, as the example does. SGMod fills
+the damage numbers on the weapon's card from the effect.
+
+`set` gives the stats the weapon adds while it is held, which the game's weapon
+screen lists: `Strength`, `Faith`, `Intelligence`, `Resilience`, `Stamina`,
+`Swiftness`, `Finesse` and `Luck`.
+
+The game's weapon screen lists the new weapon with its own. A weapon with no
+`unlock` is there from the start.
 
 ## A new kind of item
 

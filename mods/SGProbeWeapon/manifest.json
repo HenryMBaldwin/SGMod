@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeWeapon",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Equips the weapon content.json declares, with one game weapon's model and another's attacks, and swings it at a Commoner. Run with SGTestRoom.",
+  "dependencies": []
+}

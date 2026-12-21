@@ -21,6 +21,8 @@ local Clone = {}
 ---@field set table<string, number>? Numbers of the copy's asset by property, such as Strength or "PhysicalDamage.BaseValue".
 ---@field kind string? The copy's kind when it differs from its source's, such as a mod's "hat".
 ---@field deity string? The deity a seed or blessing belongs to: an id from sg.content.deities, or the id of the mod's own deity.
+---@field flavor string? The line under a weapon's name.
+---@field weapon table? For a weapon: model, attacks, a slot such as primary, and upgrades. See sg.register.item.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field kind_given boolean? Whether the kind was passed, not taken from the source.
@@ -31,6 +33,14 @@ local Clone = {}
 local RF_MARK_AS_ROOT_SET = 0x80
 local TRANSIENT_PACKAGE = "/Engine/Transient"
 local RARITY_VALUES = { common = 0, rare = 1, legendary = 2 }
+
+-- The asset class of a plain item of a kind whose items are not NG_ItemAsset.
+local PLAIN_CLASSES = {
+    weapon = game_paths.classes.weapon_asset,
+    class = game_paths.classes.class_asset,
+}
+
+local WEAPON_CLASS_NAME = game_paths.short_name(game_paths.classes.weapon_asset)
 
 local function object_name(mod_name, id)
     return "SGMod_" .. mod_name:gsub("[^%w_]", "_") .. "_" .. id
@@ -69,6 +79,12 @@ local function apply(object, options, owner)
     if options.description then
         object.ItemDescription = FText(options.description)
     end
+    if options.flavor then
+        object.ItemFlavor = FText(options.flavor)
+    end
+    if options.weapon then
+        require("sgmod.register.weapon").apply(object, options.weapon)
+    end
     if options.rarity then
         object.ItemRarity = RARITY_VALUES[options.rarity]
     end
@@ -88,8 +104,15 @@ local function apply(object, options, owner)
         end
         object.GameplayEffect = class
     end
+    if (options.effect or options.effect_from) and util.name(object:GetClass()) == WEAPON_CLASS_NAME then
+        require("sgmod.register.weapon").card(object)
+    end
     for path, number in pairs(options.set or {}) do
-        require("sgmod.register.edits").number_at(object, path, number)
+        local edits = require("sgmod.register.edits")
+        if type(edits.number_at(object, path)) ~= "number" then
+            error(string.format("the item has no number named %s", path))
+        end
+        edits.number_at(object, path, number)
     end
 end
 
@@ -99,8 +122,15 @@ local function check_options(source, options)
         error(name .. ": source must be an item from sg.content.items", 4)
     end
     arguments.check(name, "options", options, "table")
-    if source == nil and (options.kind == nil or options.set ~= nil) then
-        error(name .. ": an item with no source needs options.kind and takes no options.set", 4)
+    if source == nil and options.kind == nil then
+        error(name .. ": an item with no source needs options.kind", 4)
+    end
+    arguments.check(name, "options.flavor", options.flavor, "string", true)
+    if options.weapon ~= nil then
+        local problem = require("sgmod.register.weapon").problems(options.weapon)[1]
+        if problem then
+            error(name .. ": " .. problem, 4)
+        end
     end
     if type(options.id) ~= "string" or not options.id:match("^[%w_]+$") then
         error(name .. ": options.id must be letters, digits and underscores", 4)
@@ -118,10 +148,11 @@ local function check_options(source, options)
         if type(path) ~= "string" or type(number) ~= "number" then
             error(name .. ": options.set must map property names to numbers", 4)
         end
-        local current = util.safe(function()
-            return require("sgmod.register.edits").number_at(source.object, path)
-        end)
-        if type(current) ~= "number" then
+        local current = source
+            and util.safe(function()
+                return require("sgmod.register.edits").number_at(source.object, path)
+            end)
+        if source and type(current) ~= "number" then
             error(string.format("%s: %s has no number named %s", name, tostring(source.id), path), 4)
         end
     end
@@ -161,7 +192,8 @@ end
 function Clone.make(owner, source, options)
     local name = object_name(owner, options.id)
     local ok, result = pcall(function()
-        local class = source and source.object:GetClass() or StaticFindObject(game_paths.classes.item_asset)
+        local class = source and source.object:GetClass()
+            or StaticFindObject(PLAIN_CLASSES[options.kind] or game_paths.classes.item_asset)
         local object = find_existing(name, class)
             or StaticConstructObject(
                 class,

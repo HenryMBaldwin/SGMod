@@ -1,0 +1,50 @@
+{
+  "enemies": [
+    {
+      "enemy": "BP_Commoner",
+      "set": {
+        "MaxHealth": 5000
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "Edge",
+      "kind": "weapon",
+      "name": "Edge",
+      "flavor": "Cuts both ways.",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:WinGreatsword",
+        "attacks": "weapon:Warhammer",
+        "special": "weapon:WinGreatsword",
+        "upgrades": [
+          "weapon_mastery:Mace.Primary.Finisher",
+          "weapon_mastery:WindGreatsword.Special.Aoe"
+        ]
+      },
+      "set": {
+        "Strength": 3
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": {
+              "of": "Strength",
+              "times": 2
+            }
+          },
+          {
+            "attribute": "BaseFatigueDamage",
+            "add": 100
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -126,9 +126,25 @@ end
 ---@field icon string? A texture's full path. Not with asset.
 ---@field deity string? The deity a seed or blessing belongs to: an id from sg.content.deities, or your own deity's id. Not with asset.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
----@field set table<string, number>? Numbers of the copy's asset by property, such as Strength. Not with asset.
+---@field set table<string, number>? Numbers of the item's asset by property, such as Strength. Not with asset.
+---@field flavor string? The line under a weapon's name. Not with asset.
+---@field weapon SG.WeaponOptions? For a weapon: its model, attacks and upgrades. Not with asset.
 
-local COPY_FIELDS = { "name", "description", "rarity", "price", "effect_from", "effect", "icon", "deity", "set" }
+---@class SG.WeaponOptions
+---@field model (SG.Item|string)? The weapon whose model and stance it has, or an instance class's path.
+---@field attacks (SG.Item|string)? The weapon whose attacks and upgrades it has.
+---@field primary (SG.Item|string)? The weapon whose primary attack it has, or an ability class's path.
+---@field primary_sprinting (SG.Item|string)?
+---@field primary_falling (SG.Item|string)?
+---@field secondary (SG.Item|string)?
+---@field utility (SG.Item|string)?
+---@field special (SG.Item|string)?
+---@field defensive (SG.Item|string)?
+---@field block (SG.Item|string)?
+---@field upgrades (SG.Item|string)[]? The weapon masteries a player can find for it.
+
+local COPY_FIELDS =
+    { "name", "description", "flavor", "rarity", "price", "effect_from", "effect", "icon", "deity", "set", "weapon" }
 
 -- Returns the catalog item that an item or a "<kind>:<id>" string names, or nil, why, and whether the value was malformed.
 local function resolve(value, field)

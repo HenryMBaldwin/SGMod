@@ -79,12 +79,21 @@ pub struct Modifier {
     pub value: Magnitude,
 }
 
-/// A modifier's number: one for every level of the item, or one per level from level 1.
+/// A modifier's number: one for every level of the item, one per level from level 1, or a share of an attribute.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum Magnitude {
     Fixed(f32),
     PerLevel(Vec<f32>),
+    Scaled(Scaling),
+}
+
+/// A number that is `times` the attribute `of` of whoever has the item.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scaling {
+    pub of: String,
+    pub times: f32,
 }
 
 impl From<f32> for Magnitude {
@@ -118,10 +127,20 @@ pub struct Effect {
     pub abilities: Vec<String>,
     /// Gameplay tags the effect grants.
     pub tags: Vec<String>,
+    /// Gameplay tags the effect itself carries.
+    pub asset_tags: Vec<String>,
 }
 
 const ABILITIES_COMPONENT: &str = "AbilitiesGameplayEffectComponent";
 const TAGS_COMPONENT: &str = "TargetTagsGameplayEffectComponent";
+const ASSET_TAGS_COMPONENT: &str = "AssetTagsGameplayEffectComponent";
+/// The tag every weapon effect of the game carries.
+pub const WEAPON_EFFECT_TAG: &str = "Effect.Type.Weapon";
+/// Where the magnitude's stat-scaling coefficient and its empty backing attribute sit after CURVE_END.
+const COEFFICIENT_START: usize = 9;
+const COEFFICIENT_END: usize = 13;
+const BACKING_START: usize = 40;
+const BACKING_END: usize = 55;
 const ABILITIES_PACKAGE: &str = "/Script/GameplayAbilities";
 const CLASS_IMPORT: usize = 2;
 const DEFAULTS_TEMPLATE_IMPORT: usize = 5;
@@ -160,7 +179,7 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
         .iter()
         .filter_map(|modifier| match &modifier.value {
             Magnitude::PerLevel(values) => Some(values.as_slice()),
-            Magnitude::Fixed(_) => None,
+            Magnitude::Fixed(_) | Magnitude::Scaled(_) => None,
         })
         .collect();
     if curves.iter().any(|values| values.is_empty()) {
@@ -177,6 +196,16 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
         if !attributes.contains(&name) {
             attributes.push(name);
         }
+        if let Magnitude::Scaled(Scaling { of, .. }) = &modifier.value {
+            if attribute_set(of).is_none() {
+                bail!(
+                    "the effect of {item} scales with {of:?}, which is not one of the game's attributes"
+                );
+            }
+            if !attributes.contains(&of.as_str()) {
+                attributes.push(of);
+            }
+        }
     }
     let mut abilities = Vec::new();
     for path in &effect.abilities {
@@ -191,10 +220,10 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
         abilities.push((package, class));
     }
     let mut tag_names: Vec<&str> = Vec::new();
-    for tag in &effect.tags {
+    for tag in effect.tags.iter().chain(&effect.asset_tags) {
         let base = split_number(tag).0;
         if tag.is_empty() {
-            bail!("the effect of {item} grants an empty tag");
+            bail!("the effect of {item} has an empty tag");
         }
         if !tag_names.contains(&base) {
             tag_names.push(base);
@@ -275,7 +304,10 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
         -(header.imports.len() as i32)
     };
     let shared_set = -(SHARED_SET_IMPORT as i32) - 1;
-    let player_set = if sets.contains(&PLAYER_SET) {
+    let scales_with_player_set = modifiers.iter().any(|modifier| {
+        matches!(&modifier.value, Magnitude::Scaled(scaling) if attribute_set(&scaling.of) == Some(PLAYER_SET))
+    });
+    let player_set = if sets.contains(&PLAYER_SET) || scales_with_player_set {
         let outer = header.imports[SHARED_SET_IMPORT].outer_index.index;
         import(&mut header, core, class_class, outer, PLAYER_SET)
     } else {
@@ -313,8 +345,14 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
                 component(&mut header, ABILITIES_COMPONENT),
             ));
         }
-        if !tag_names.is_empty() {
+        if !effect.tags.is_empty() {
             component_imports.push((TAGS_COMPONENT, component(&mut header, TAGS_COMPONENT)));
+        }
+        if !effect.asset_tags.is_empty() {
+            component_imports.push((
+                ASSET_TAGS_COMPONENT,
+                component(&mut header, ASSET_TAGS_COMPONENT),
+            ));
         }
         for (ability_package, class) in &abilities {
             let script = ability_package.starts_with("/Script/");
@@ -366,6 +404,30 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
         if !additive {
             exports.push(modifier.operation.byte());
         }
+        let tail = &TEMPLATE_EXPORTS[CURVE_END..MODIFIER_END];
+        if let Magnitude::Scaled(Scaling { of, times }) = &modifier.value {
+            let of_set = if attribute_set(of) == Some(PLAYER_SET) {
+                player_set
+            } else {
+                shared_set
+            };
+            exports.extend([0x00, 0x0b, 0x01, 0x80, 0x07, 0x01]);
+            exports.extend(&TEMPLATE_EXPORTS[VALUE_END..CURVE_END]);
+            exports.extend(&tail[..COEFFICIENT_START]);
+            exports.extend(times.to_le_bytes());
+            exports.extend(&tail[COEFFICIENT_END..BACKING_START]);
+            exports.extend([0x00, 0x07]);
+            exports.extend((of.len() as i32 + 1).to_le_bytes());
+            exports.extend(of.bytes());
+            exports.push(0);
+            exports.extend(1i32.to_le_bytes());
+            exports.extend((attribute_name(of) as i32).to_le_bytes());
+            exports.extend(0i32.to_le_bytes());
+            exports.extend(of_set.to_le_bytes());
+            exports.extend(of_set.to_le_bytes());
+            exports.extend(&tail[BACKING_END..]);
+            continue;
+        }
         exports.extend(&TEMPLATE_EXPORTS[MAGNITUDE_START..VALUE_START]);
         match &modifier.value {
             Magnitude::Fixed(value) => {
@@ -380,8 +442,9 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
                 exports.extend(0i32.to_le_bytes());
                 row += 1;
             }
+            Magnitude::Scaled(_) => {}
         }
-        exports.extend(&TEMPLATE_EXPORTS[CURVE_END..MODIFIER_END]);
+        exports.extend(tail);
     }
     if has_components {
         exports.extend((component_imports.len() as i32).to_le_bytes());
@@ -406,10 +469,15 @@ pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String
                 exports.extend((-1i32).to_le_bytes());
             }
         } else {
+            let tags = if *name == TAGS_COMPONENT {
+                &effect.tags
+            } else {
+                &effect.asset_tags
+            };
             exports.extend([0x00, 0x03, 0x00, 0x05]);
             for _ in 0..2 {
-                exports.extend((effect.tags.len() as i32).to_le_bytes());
-                for tag in &effect.tags {
+                exports.extend((tags.len() as i32).to_le_bytes());
+                for tag in tags {
                     let (base, number) = split_number(tag);
                     let position = tag_names.iter().position(|name| *name == base).unwrap_or(0);
                     exports.extend(((first_tag_name + position) as i32).to_le_bytes());
@@ -601,7 +669,16 @@ struct Content {
 #[derive(Deserialize)]
 struct ContentItem {
     id: String,
+    kind: Option<String>,
+    from: Option<String>,
     effect: Option<ContentEffect>,
+}
+
+impl ContentItem {
+    fn is_weapon(&self) -> bool {
+        let copied = self.from.as_deref().and_then(|from| from.split_once(':'));
+        self.kind.as_deref() == Some("weapon") || copied.is_some_and(|(kind, _)| kind == "weapon")
+    }
 }
 
 /// An item's effect in content.json: the path of a class the mod brings, or modifiers to generate one from.
@@ -708,6 +785,11 @@ pub fn generate(project: &Project) -> Result<Generated> {
                     modifiers,
                     abilities: declared.abilities.clone(),
                     tags: declared.tags.clone(),
+                    asset_tags: if item.is_weapon() {
+                        vec![WEAPON_EFFECT_TAG.to_string()]
+                    } else {
+                        vec![]
+                    },
                 };
                 let built = assets(name, &item.id, &effect)
                     .with_context(|| content_path.display().to_string())?;
@@ -1072,6 +1154,88 @@ mod tests {
     }
 
     #[test]
+    fn a_weapon_effect_matches_the_game_s_bytes_for_a_scaled_modifier_and_its_asset_tag() {
+        const GAME: &[u8] = include_bytes!("../tests/fixtures/game_weapon_effect.uexp");
+        let add = |attribute: &str, value: Magnitude| Modifier {
+            attribute: attribute.to_string(),
+            operation: Operation::Add,
+            value,
+        };
+        let scaling = Scaling {
+            of: "Strength".to_string(),
+            times: 0.6,
+        };
+        let effect = Effect {
+            modifiers: vec![
+                add("BasePhysicalDamage", 12.0.into()),
+                add("BasePhysicalDamage", Magnitude::Scaled(scaling)),
+                add("BaseFatigueDamage", 150.0.into()),
+            ],
+            asset_tags: vec![WEAPON_EFFECT_TAG.to_string()],
+            ..Effect::default()
+        };
+        let built = assets("MyMod", "Maul", &effect).unwrap();
+        assert_eq!(built.len(), 1);
+        let exports = &built[0].1.exports;
+        let header = FLegacyPackageHeader::deserialize(
+            &mut Cursor::new(&built[0].1.header),
+            Some(ENGINE.package_file_version()),
+        )
+        .unwrap();
+        let names = header.name_map.copy_raw_names();
+        let name = |wanted: &str| names.iter().position(|name| name == wanted).unwrap() as i32;
+        let import = |wanted: &str| {
+            let position = header
+                .imports
+                .iter()
+                .position(|import| names[import.object_name.index as usize] == wanted)
+                .unwrap();
+            -(position as i32) - 1
+        };
+
+        // The game's bytes with its name and import numbers swapped for this asset's.
+        let mut modifiers = GAME[0x92..0x351].to_vec();
+        let mut put =
+            |at: usize, value: i32| modifiers[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        let shared = import(SHARED_SET);
+        let player = import(PLAYER_SET);
+        for owner in [40, 44, 269, 273, 514, 518] {
+            put(owner, shared);
+        }
+        put(261, name("BasePhysicalDamage"));
+        put(345, name("Strength"));
+        put(353, player);
+        put(357, player);
+        put(506, name("BaseFatigueDamage"));
+        let start = CLASS_EXPORT_END + 8;
+        assert_eq!(
+            &exports[start..start + modifiers.len()],
+            modifiers.as_slice()
+        );
+
+        let mut component = GAME[..0x20].to_vec();
+        for at in [8, 20] {
+            component[at..at + 4].copy_from_slice(&name(WEAPON_EFFECT_TAG).to_le_bytes());
+        }
+        let end = exports.len() - PACKAGE_TAG.len();
+        assert_eq!(&exports[end - component.len()..end], component.as_slice());
+        assert_eq!(header.exports.len(), 3);
+
+        let unknown = Effect {
+            modifiers: vec![add(
+                "MaxHealth",
+                Magnitude::Scaled(Scaling {
+                    of: "Mana".to_string(),
+                    times: 1.0,
+                }),
+            )],
+            ..Effect::default()
+        };
+        let err = assets("MyMod", "Maul", &unknown).unwrap_err().to_string();
+        assert!(err.contains("scales with \"Mana\""), "{err}");
+    }
+
+    #[test]
     fn abilities_and_tags_become_components_of_the_effect() {
         let version = Some(ENGINE.package_file_version());
         let ability =
@@ -1175,6 +1339,7 @@ mod tests {
             modifiers: vec![crit(Operation::Add), levels],
             abilities: vec!["/Game/A/GA_Dash.GA_Dash_C".to_string()],
             tags: vec!["Gameplay.Untargetable".to_string()],
+            asset_tags: vec![],
         };
         let built = assets("MyMod", "Gale", &effect).unwrap();
         write_container(&utoc, &built).unwrap();

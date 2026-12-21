@@ -66,7 +66,14 @@ return {
             local cases = {
                 { 4, { id = "A" }, "source must be an item" },
                 { nil, { id = "A" }, "an item with no source needs options.kind" },
-                { nil, { id = "A", kind = "hat", set = { Strength = 1 } }, "takes no options.set" },
+                { source, { id = "A", flavor = 3 }, "options.flavor must be a string" },
+                {
+                    source,
+                    { id = "A", weapon = { handle = "weapon:Warhammer" } },
+                    'weapon has the unknown field "handle"',
+                },
+                { source, { id = "A", weapon = { model = 4 } }, "weapon model must be a weapon" },
+                { source, { id = "A", weapon = { upgrades = "weapon:Warhammer" } }, "weapon upgrades must be a list" },
                 { source, { id = "bad id" }, "options.id must be" },
                 { source, { id = "A", rarity = "epic" }, "options.rarity must be" },
                 { source, { id = "A", price = 1.5 }, "options.price must be an integer" },
@@ -77,6 +84,9 @@ return {
                 local ok, err = pcall(require("sgmod.register.clone").item, case[1], case[2])
                 assert(not ok and tostring(err):match(case[3]), tostring(err))
             end
+            local plain, plain_err =
+                require("sgmod.register.clone").item(nil, { id = "Hat", kind = "hat", set = { Strength = 1 } })
+            assert(plain == nil and plain_err:match("the item has no number named Strength"), plain_err)
             StaticConstructObject = function()
                 error("no memory")
             end

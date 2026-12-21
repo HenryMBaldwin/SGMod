@@ -236,7 +236,8 @@ return {
 { "items": [
   { "id": "Gale", "kind": "seed", "effect": { "modifiers": [
     { "attribute": "CritChance", "add": 5 }, { "attribute": "MaxHealth", "multiply": 1.5 },
-    { "attribute": "MaxEnergy", "add": [10, 25, 40] } ] } },
+    { "attribute": "MaxEnergy", "add": [10, 25, 40] },
+    { "attribute": "BasePhysicalDamage", "add": { "of": "Strength", "times": 0.6 } } ] } },
   { "id": "Own", "kind": "seed", "effect": "/Game/Mods/SomeMod/GE_Own.GE_Own_C" },
   { "id": "Grant", "kind": "seed", "effect": { "abilities": ["/Game/A/GA_Dash.GA_Dash_C"], "tags": ["Gameplay.Untargetable"] } }
 ] }]])
@@ -250,6 +251,7 @@ return {
   { "id": "Nameless", "kind": "seed", "effect": { "modifiers": [ { "add": 5 } ] } },
   { "id": "NoLevels", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": [] } ] } },
   { "id": "Odd", "kind": "seed", "effect": { "abilities": [4], "grants": [] } },
+  { "id": "Share", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": { "of": "Luck" } } ] } },
   { "id": "Both", "from": "seed:HealStatBuff", "effect": "/Game/A.A_C", "effect_from": "attribute:Swiftness" },
   { "id": "Asset", "kind": "seed", "asset": "/Game/A.A", "effect": "/Game/A.A_C" }
 ] }]])
@@ -258,11 +260,12 @@ return {
                 "items[2] (Two): effect modifier 1 needs one of add, multiply, multiply_compound, override, add_final",
                 'items[3] (Nameless): effect modifier 1 needs an attribute, such as "CritChance"',
                 "items[4] (NoLevels): effect modifier 1 needs one of add",
-                "with a number, or a list of numbers by level",
+                'with a number, a list of numbers by level, or { "of": attribute, "times": number }',
                 "items[5] (Odd): effect abilities must be a list of strings",
                 'items[5] (Odd): effect has the unknown field "grants"',
-                "items[6] (Both): give effect or effect_from, not both",
-                "items[7] (Asset): effect belongs in the asset when the item has one",
+                "items[6] (Share): effect modifier 1 needs one of add",
+                "items[7] (Both): give effect or effect_from, not both",
+                "items[8] (Asset): effect belongs in the asset when the item has one",
             }) do
                 assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
             end
