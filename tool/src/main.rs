@@ -51,6 +51,15 @@ enum Command {
         #[arg(long, env = "UE_ROOT")]
         engine: Option<PathBuf>,
     },
+    /// Make stand-ins in the mod's Unreal project for the game's Blueprints, for your Blueprints to have as parents
+    Standin {
+        /// The game's Blueprints by name, such as BP_TreeWeaponActorBase
+        #[arg(required = true)]
+        blueprints: Vec<String>,
+        /// The Unreal Engine 5.8 folder that contains Engine (default: a standard install)
+        #[arg(long, env = "UE_ROOT")]
+        engine: Option<PathBuf>,
+    },
     /// Build the mod's release zip into dist/
     Package {
         /// Package every mod project under the current folder into ./dist
@@ -63,7 +72,7 @@ enum Command {
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Write the gameplay effects that items declare in content.json into paks/, which dev and package also do
+    /// Write the gameplay effects and weapon models that items declare in content.json into paks/, which dev and package also do
     Effects,
     /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
@@ -264,13 +273,18 @@ fn main() -> Result<()> {
         Command::Effects => {
             let project = Project::find(&current)?;
             let generated = effect::generate(&project)?;
-            match generated.effects {
-                0 => println!("no item in content.json declares an effect"),
-                count => println!(
-                    "{}: {count} gameplay effect{}",
+            if generated.effects + generated.instances == 0 {
+                println!("no item in content.json declares an effect or a model of its own");
+            } else {
+                let plural = |count: usize| if count == 1 { "" } else { "s" };
+                println!(
+                    "{}: {} gameplay effect{}, {} weapon model{}",
                     generated.container.display(),
-                    if count == 1 { "" } else { "s" }
-                ),
+                    generated.effects,
+                    plural(generated.effects),
+                    generated.instances,
+                    plural(generated.instances)
+                );
             }
         }
         Command::Setup { source, yes, game } => {
@@ -422,6 +436,14 @@ fn main() -> Result<()> {
             }
             for path in &built.paks {
                 println!("wrote {}", path.display());
+            }
+        }
+        Command::Standin { blueprints, engine } => {
+            let project = Project::find(&current)?;
+            let engine = Engine::locate(engine.as_deref())?;
+            pak::stand_ins(&project, &engine, &blueprints, |step| println!("{step}"))?;
+            for blueprint in &blueprints {
+                println!("made the stand-in for {blueprint}");
             }
         }
         Command::Package { all: false } => {

@@ -672,6 +672,12 @@ struct ContentItem {
     kind: Option<String>,
     from: Option<String>,
     effect: Option<ContentEffect>,
+    weapon: Option<ContentWeapon>,
+}
+
+#[derive(Deserialize)]
+struct ContentWeapon {
+    model: Option<crate::instance::ContentModel>,
 }
 
 impl ContentItem {
@@ -745,6 +751,8 @@ pub struct Generated {
     /// The container's .utoc, whether or not it changed.
     pub container: PathBuf,
     pub effects: usize,
+    /// How many weapons got an instance class for a model of the mod's own.
+    pub instances: usize,
     pub changed: bool,
 }
 
@@ -768,6 +776,7 @@ pub fn generate(project: &Project) -> Result<Generated> {
     let content_path = project.root.join(CONTENT_FILE);
     let mut containers = Vec::new();
     let mut effects = 0;
+    let mut instances = 0;
     if content_path.is_file() {
         let text = std::fs::read_to_string(&content_path)
             .with_context(|| format!("could not read {}", content_path.display()))?;
@@ -796,6 +805,20 @@ pub fn generate(project: &Project) -> Result<Generated> {
                 effects += 1;
                 containers.extend(built);
             }
+            let model = item
+                .weapon
+                .as_ref()
+                .and_then(|weapon| weapon.model.as_ref());
+            if let Some(crate::instance::ContentModel::Own(model)) = model {
+                let built = model
+                    .stance(&item.id)
+                    .and_then(|stance| {
+                        crate::instance::asset(name, &item.id, &model.actor, &stance)
+                    })
+                    .with_context(|| content_path.display().to_string())?;
+                instances += 1;
+                containers.push(built);
+            }
         }
     }
     let mut changed = false;
@@ -811,6 +834,7 @@ pub fn generate(project: &Project) -> Result<Generated> {
         return Ok(Generated {
             container,
             effects,
+            instances,
             changed,
         });
     }
@@ -835,6 +859,7 @@ pub fn generate(project: &Project) -> Result<Generated> {
     Ok(Generated {
         container,
         effects,
+        instances,
         changed,
     })
 }

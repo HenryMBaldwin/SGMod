@@ -60,6 +60,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static FString DescribeClass(UClass* Class);
 
+	/**
+	 * Makes the stand-in for one of the game's Blueprints, such as "BP_TreeWeaponActorBase", at the game's path, with the game's parent, components and variables.
+	 * Returns an empty string, or why it could not.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static FString MakeStandIn(const FString& Blueprint);
+
 	/** Adds an event node for one of the parent class's Blueprint events, such as OnLevelStarted, so the Blueprint has that function. */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static bool AddEvent(UBlueprint* Blueprint, FName Event);

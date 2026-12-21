@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeWeaponModel",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Equips a weapon whose model, weapon actor and instance class come from the mod's pak, and swings it at a Commoner. Run with SGTestRoom.",
+  "dependencies": []
+}

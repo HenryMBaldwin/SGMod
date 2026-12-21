@@ -20,6 +20,7 @@ local started_path = capture_directory .. "/started"
 local catalog_path = capture_directory .. "/item_catalog.tsv"
 local blessings_path = capture_directory .. "/available_blessings.tsv"
 local bones_path = capture_directory .. "/player_bones.tsv"
+local stances_path = capture_directory .. "/weapon_stances.tsv"
 local settings_path = "/Script/NinjaGarden.Default__NG_GameplaySettings"
 
 local finished = false
@@ -202,6 +203,68 @@ local function capture_bones()
         return nil, "could not read the bones: " .. tostring(err)
     end
     local written, write_error = util.write_file(bones_path, table.concat(rows, "\n") .. "\n")
+    if not written then
+        return nil, tostring(write_error)
+    end
+    return #rows - 1
+end
+
+-- An asset's path as "<package>.<name>", or "" for none.
+local function asset_path(object)
+    if not util.valid(object) then
+        return ""
+    end
+    return (object:GetFullName():gsub("^%S+ ", ""))
+end
+
+-- Writes how each weapon is held: its first actor's socket and transform, its montages and its animation layers.
+local function capture_stances()
+    local rows = {
+        "weapon\tsocket\trotation\ttranslation\tscale\tequip\tunequip\theavy_landing\tequipped_layer\tdefault_layer",
+    }
+    local function numbers(...)
+        local parts = {}
+        for index, number in ipairs({ ... }) do
+            parts[index] = string.format("%.17g", number)
+        end
+        return table.concat(parts, " ")
+    end
+    local ok, err = pcall(function()
+        for _, item in ipairs(sg.content.items.of_kind("weapon")) do
+            ---@type any
+            local instance = item.object.InstanceType
+            if util.valid(instance) then
+                local defaults = instance:GetCDO()
+                local spawn = util.list(defaults.ActorsToSpawn)[1]
+                if spawn then
+                    local transform = spawn.AttachTransform
+                    local rotation, translation, scale = transform.Rotation, transform.Translation, transform.Scale3D
+                    rows[#rows + 1] = table.concat({
+                        item.id,
+                        spawn.AttachSocket:ToString(),
+                        numbers(rotation.X, rotation.Y, rotation.Z, rotation.W),
+                        numbers(translation.X, translation.Y, translation.Z),
+                        numbers(scale.X, scale.Y, scale.Z),
+                        asset_path(defaults.TreeEquipMontage),
+                        asset_path(defaults.TreeUnequipMontage),
+                        asset_path(defaults.HeavyLandingMontage),
+                        asset_path(defaults.TreeEquippedAnimLayer),
+                        asset_path(defaults.DefaultAnimLayer),
+                    }, "\t")
+                end
+            end
+        end
+    end)
+    if not ok then
+        return nil, "could not read the weapons: " .. tostring(err)
+    end
+    table.sort(rows, function(a, b)
+        if a:sub(1, 7) == "weapon\t" or b:sub(1, 7) == "weapon\t" then
+            return a:sub(1, 7) == "weapon\t" and b:sub(1, 7) ~= "weapon\t"
+        end
+        return a < b
+    end)
+    local written, write_error = util.write_file(stances_path, table.concat(rows, "\n") .. "\n")
     if not written then
         return nil, tostring(write_error)
     end
@@ -440,6 +503,9 @@ local function capture()
     local bone_count, bones_error = capture_bones()
     report.player_bones = bone_count
     report.player_bones_error = bones_error
+    local stance_count, stances_error = capture_stances()
+    report.weapon_stances = stance_count
+    report.weapon_stances_error = stances_error
 
     local dump_ok, dump_error = pcall(DumpAllObjects)
     report.object_dump = dump_ok
@@ -450,6 +516,7 @@ local function capture()
     report.status = report.catalog
             and report.blessing_entries
             and report.player_bones
+            and report.weapon_stances
             and dump_ok
             and types_ok
             and "complete"

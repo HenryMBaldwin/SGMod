@@ -723,7 +723,7 @@ it hits:
 
 | Field               | Meaning                                                                 |
 | ------------------- | ----------------------------------------------------------------------- |
-| `model`             | The weapon whose model and stance it has.                               |
+| `model`             | The weapon whose model and stance it has, or a model of your own.       |
 | `attacks`           | The weapon whose attacks and upgrades it has.                           |
 | `primary`           | The weapon whose primary attack it has, in place of `attacks`'s.        |
 | `primary_sprinting` | The same for the attack made while sprinting.                           |
@@ -736,8 +736,7 @@ it hits:
 | `upgrades`          | The weapon masteries a player can find for it, in place of `attacks`'s. |
 
 A weapon is `weapon:<id>`. An attack can also be the full path of a gameplay
-ability class from your pak, and `model` the full path of a class based on the
-game's `BP_TreeInstanceBase`. An attack plays its own animation, so an attack
+ability class from your pak. An attack plays its own animation, so an attack
 taken from a sword swings the model like a sword.
 
 The game takes a weapon's damage from its effect. `BasePhysicalDamage` is the
@@ -757,6 +756,52 @@ The game's weapon screen lists the new weapon with its own. A weapon with no
 `unlock` is there from the start. The game saves a player's choice only for its
 own weapons, classes and callings, so SGMod remembers a choice of a mod's and
 equips it again each time the hub loads.
+
+### A weapon model of your own
+
+The game shows a weapon as an actor in the player's hand. Yours is a Blueprint
+in your Unreal project (see "Meshes, textures and other assets" below):
+
+1. Import your model as a skeletal mesh. One bone is enough.
+2. Run `sgmod standin BP_TreeWeaponActorBase`. It puts a stand-in for the game's
+   weapon actor in your project.
+3. In `Content/Mods/<YourMod>/`, make a Blueprint with `BP_TreeWeaponActorBase`
+   as its parent, such as `BP_Blade`. Set its `Mesh` component's skeletal mesh
+   to yours.
+4. Size and place its `CapsuleCollider` to cover the part of the model that
+   hits. An attack hits what the capsule touches.
+5. Run `sgmod pak`.
+
+Then give the weapon that actor and the game weapon it is held like:
+
+```json
+"weapon": {
+  "model": {
+    "actor": "/Game/Mods/MyMod/BP_Blade.BP_Blade_C",
+    "stance": "weapon:Warhammer"
+  },
+  "attacks": "weapon:Warhammer"
+}
+```
+
+| Field         | Meaning                                                            |
+| ------------- | ------------------------------------------------------------------ |
+| `actor`       | Your weapon actor's class.                                         |
+| `stance`      | The weapon whose grip, idle pose and equip animations it has.      |
+| `socket`      | The socket on the player it attaches to, in place of the stance's. |
+| `translation` | Its offset from the socket in cm, as `[x, y, z]`.                  |
+| `rotation`    | Its rotation at the socket in degrees, as `[pitch, yaw, roll]`.    |
+| `scale`       | Its size, where 1 is the size you modelled it.                     |
+
+The game's weapons attach to `hand_weaponslot_r`, `hand_r` or `hand_r_Socket`.
+Model yours along the Z axis with the grip at the origin, as the game's are.
+
+`sgmod dev` and `sgmod package` write the class that ties the actor to the
+stance into `paks/<YourMod>_Generated_P`, beside the effects.
+
+The game draws a weapon's trail between the sockets `Trail_Top` and
+`Trail_Bottom` of its mesh, and starts hit effects at `Socket_Trail`. Add them
+to your skeletal mesh to place those.
 
 ## A new class
 
@@ -1401,34 +1446,30 @@ the host.
 ### A Blueprint based on one of the game's Blueprints
 
 The game's Blueprints aren't in your project, so a Blueprint that uses one as
-its parent needs a stand-in for it. Make a Blueprint in your project with the
-same name, in the same folder, as the game's. Give it the same parent class,
-interfaces, components and variables. `types/game/<Blueprint>.lua` lists the
-components and variables as fields, and yours must come out in the same order:
+its parent needs a stand-in for it. Name the game's Blueprint and `sgmod` makes
+the stand-in:
 
-- Add the components starting from the last one the file lists. A new Actor
-  Blueprint already has `DefaultSceneRoot`.
-- Add the variables in the order the file lists them.
-- If the file has an `UberGraphFrame` field, put an event, such as BeginPlay, in
-  the stand-in's event graph.
-
-To see the order your stand-in has, run this in the editor's Python console. It
-prints the properties, then the functions:
-
-```python
-blueprint = unreal.load_asset("/Game/Blueprints/Chests/BP_Interactable_Base")
-print(unreal.SGModKitLibrary.describe_class(blueprint.generated_class()))
+```sh
+sgmod standin BP_Interactable_Base
 ```
 
-For example, the game's interactable is `BP_Interactable_Base` in
-`/Game/Blueprints/Chests/`. Its stand-in is an Actor Blueprint there with the
-interface `NG_Interactable_Actor`, a bool variable `CanBeInteractedWith`, a box
-component `InteractableCollider`, and a BeginPlay event. A Blueprint in
-`Content/Mods/<YourMod>/` with that stand-in as its parent is an interactable in
-the game. It can override `GetInteractionInfo` to set its own prompt.
+The stand-in is a Blueprint in your project with the game's name and folder. It
+has the game's parent class, components and variables in the order the game
+stores them, and `sgmod` checks that order before it saves. A Blueprint in
+`Content/Mods/<YourMod>/` with the stand-in as its parent has the game's
+Blueprint as its parent in the game. A stand-in never goes into your pak.
 
-If a stand-in's layout doesn't match the game's, your Blueprint's values load
-into the wrong properties, so check it against the types file before you pack.
+A stand-in has no functions and no interfaces. To override one of the game
+Blueprint's functions in yours, first give the stand-in that function, with the
+same inputs and outputs, or the interface it comes from. The game's interactable
+`BP_Interactable_Base` has the interface `NG_Interactable_Actor`. With that
+interface added to its stand-in, your interactable can override
+`GetInteractionInfo` to set its own prompt.
+
+Seven of the game's Blueprints use structs that are the game's own assets, and
+`sgmod standin` says so for those. In the editor's Python console,
+`unreal.SGModKitLibrary.make_stand_in("BP_Interactable_Base")` does what the
+command does.
 
 ### Keeping the stand-ins current
 

@@ -14,3 +14,4 @@ mods/SGCheckRegistration/capture/*
 mods/SGProbePak/capture/*
 !mods/SGProbePak/capture/.keep
 /examples/*/paks/*_Generated_P.*
+/mods/*/unreal/

@@ -35,6 +35,7 @@ test-gen:
     python3 tests/test_gen_bones.py
     python3 tests/test_gen_types.py
     python3 tests/test_gen_standins.py
+    python3 tests/test_gen_blueprint_standins.py
     python3 tests/test_edit_bytecode.py
     python3 tests/test_package.py
     python3 tools/gen_paths.py --check

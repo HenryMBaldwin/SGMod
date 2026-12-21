@@ -37,6 +37,56 @@ local function is_reference(value)
     return type(value) == "string" or (type(value) == "table" and value.object ~= nil)
 end
 
+local MODEL_FIELDS = { actor = true, stance = true, socket = true, translation = true, rotation = true, scale = true }
+
+local function three_numbers(value)
+    if type(value) ~= "table" or #value ~= 3 then
+        return false
+    end
+    for _, number in ipairs(value) do
+        if type(number) ~= "number" then
+            return false
+        end
+    end
+    return true
+end
+
+--- Whether a weapon's model is an actor of the mod's own with a stance, which sgmod builds an instance class for.
+---@param model any
+---@return boolean
+function Weapon.is_own_model(model)
+    return type(model) == "table" and model.object == nil
+end
+
+-- The problems with a model of the mod's own.
+local function own_model_problems(model)
+    local problems = {}
+    for key in pairs(model) do
+        if not MODEL_FIELDS[key] then
+            problems[#problems + 1] = string.format("weapon model has the unknown field %q", tostring(key))
+        end
+    end
+    if type(model.actor) ~= "string" or model.actor:sub(1, 1) ~= "/" then
+        problems[#problems + 1] =
+            'weapon model needs actor, a class path such as "/Game/Mods/MyMod/BP_Blade.BP_Blade_C"'
+    end
+    if type(model.stance) ~= "string" then
+        problems[#problems + 1] = 'weapon model needs stance, a weapon such as "weapon:Warhammer"'
+    end
+    if model.socket ~= nil and type(model.socket) ~= "string" then
+        problems[#problems + 1] = "weapon model socket must be a string"
+    end
+    for _, field in ipairs({ "translation", "rotation" }) do
+        if model[field] ~= nil and not three_numbers(model[field]) then
+            problems[#problems + 1] = string.format("weapon model %s must be three numbers", field)
+        end
+    end
+    if model.scale ~= nil and type(model.scale) ~= "number" then
+        problems[#problems + 1] = "weapon model scale must be a number"
+    end
+    return problems
+end
+
 --- The problems with the shape of an item's weapon fields.
 ---@param weapon any
 ---@return string[]
@@ -56,6 +106,10 @@ function Weapon.problems(weapon)
             if not list then
                 problems[#problems + 1] =
                     'weapon upgrades must be a list of items, such as "weapon_mastery:Mace.Primary.Finisher"'
+            end
+        elseif key == "model" and Weapon.is_own_model(value) then
+            for _, problem in ipairs(own_model_problems(value)) do
+                problems[#problems + 1] = problem
             end
         elseif not is_reference(value) then
             problems[#problems + 1] =
@@ -119,6 +173,9 @@ function Weapon.apply(object, weapon)
             local source = weapon_of(weapon[field], field)
             object[property] = source and source.object[property] or class_at(weapon[field], field)
         end
+    end
+    if Weapon.is_own_model(weapon.model) then
+        error("weapon model: an actor with a stance goes in content.json, where sgmod builds its instance class")
     end
     if weapon.model ~= nil then
         local source = weapon_of(weapon.model, "model")

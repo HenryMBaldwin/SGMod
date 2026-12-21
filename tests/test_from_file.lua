@@ -289,4 +289,20 @@ return {
             assert(logged)
         end,
     },
+
+    {
+        "register logs a weapon whose model has not been generated",
+        function(stub)
+            local model = { actor = "/Game/Mods/SomeMod/BP_Blade.BP_Blade_C", stance = "weapon:Warhammer" }
+            local added = require("sgmod.register.from_file").register("SomeMod", "content.json", {
+                { id = "Blade", kind = "weapon", weapon = { model = model } },
+            })
+            assert(added == 0, added)
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("Blade: its model has not been generated: run sgmod dev", 1, true) ~= nil
+            end
+            assert(logged)
+        end,
+    },
 }

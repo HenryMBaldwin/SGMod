@@ -108,6 +108,89 @@ fn default_locations() -> Vec<PathBuf> {
     locations
 }
 
+/// The mod's Unreal project file, when the project exists and this version of sgmod made it.
+fn current_project(project: &Project) -> Result<PathBuf> {
+    let unreal = project.unreal_dir();
+    let uproject = unreal.join(PROJECT_FILE);
+    if !uproject.is_file() {
+        bail!(
+            "{} has no Unreal project; create it with sgmod unreal",
+            project.root.display()
+        );
+    }
+    if !crate::unreal::is_current(project) {
+        bail!(
+            "{} was made by another version of sgmod; bring it up to date with sgmod unreal --update",
+            unreal.display()
+        );
+    }
+    Ok(uproject)
+}
+
+fn build_plugin(engine: &Engine, uproject: &Path, logs: &Path) -> Result<()> {
+    let mut build = Command::new(engine.root.join(host::BUILD_SCRIPT));
+    build
+        .args(["ModKitEditor", host::BUILD_PLATFORM, "Development"])
+        .arg(format!("-Project={}", uproject.display()))
+        .arg("-WaitMutex")
+        .args(host::BUILD_FLAGS);
+    run(build, &logs.join("build.log"), "building the editor plugin")
+}
+
+/// The editor script that makes each stand-in and writes what went wrong, one line each, to `result`.
+fn stand_in_script(blueprints: &[String], result: &Path) -> String {
+    let names: Vec<String> = blueprints.iter().map(|name| format!("{name:?}")).collect();
+    format!(
+        "import unreal\n\nproblems = []\nfor name in [{}]:\n    problem = unreal.SGModKitLibrary.make_stand_in(name)\n    if problem:\n        problems.append(name + \": \" + problem)\nwith open({:?}, \"w\") as result:\n    result.write(\"\\n\".join(problems))\n",
+        names.join(", "),
+        result.display().to_string()
+    )
+}
+
+/// Makes a stand-in in the mod's Unreal project for each of the game's Blueprints named, such as
+/// "BP_TreeWeaponActorBase".
+///
+/// # Errors
+///
+/// Fails when the project is missing or out of date, the editor fails, or a stand-in could not be made.
+pub fn stand_ins(
+    project: &Project,
+    engine: &Engine,
+    blueprints: &[String],
+    mut report: impl FnMut(&str),
+) -> Result<()> {
+    let uproject = current_project(project)?;
+    let logs = project.unreal_dir().join("Saved/sgmod");
+    std::fs::create_dir_all(&logs)
+        .with_context(|| format!("could not create {}", logs.display()))?;
+    report("building the editor plugin");
+    build_plugin(engine, &uproject, &logs)?;
+
+    report("making the stand-ins");
+    let script = logs.join("standins.py");
+    let result = logs.join("standins.txt");
+    let _ = std::fs::remove_file(&result);
+    std::fs::write(&script, stand_in_script(blueprints, &result))
+        .with_context(|| format!("could not write {}", script.display()))?;
+    let mut editor = Command::new(engine.binary(host::EDITOR));
+    editor
+        .arg(&uproject)
+        .arg("-run=pythonscript")
+        .arg(format!("-script={}", script.display()))
+        .args(["-unattended", "-nosplash", "-nullrhi", "-stdout"]);
+    run(editor, &logs.join("standins.log"), "making the stand-ins")?;
+    let problems = std::fs::read_to_string(&result).with_context(|| {
+        format!(
+            "the editor made no stand-ins; see {}",
+            logs.join("standins.log").display()
+        )
+    })?;
+    if !problems.trim().is_empty() {
+        bail!("{}", problems.trim());
+    }
+    Ok(())
+}
+
 /// The package path of each map under the mod's asset folder, for the cook's -Map argument.
 fn map_packages(assets: &Path, name: &str) -> Result<Vec<String>> {
     let mut maps = Vec::new();
@@ -143,19 +226,7 @@ pub struct Built {
 /// paks/<mod>_P.pak, .utoc and .ucas; progress goes to report.
 pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -> Result<Built> {
     let unreal = project.unreal_dir();
-    let uproject = unreal.join(PROJECT_FILE);
-    if !uproject.is_file() {
-        bail!(
-            "{} has no Unreal project; create it with sgmod unreal",
-            project.root.display()
-        );
-    }
-    if !crate::unreal::is_current(project) {
-        bail!(
-            "{} was made by another version of sgmod; bring it up to date with sgmod unreal --update",
-            unreal.display()
-        );
-    }
+    let uproject = current_project(project)?;
     let name = project.name();
     let assets = mod_content_dir(&unreal, name);
     let logs = unreal.join("Saved/sgmod");
@@ -163,13 +234,7 @@ pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -
         .with_context(|| format!("could not create {}", logs.display()))?;
 
     report("building the editor plugin");
-    let mut build = Command::new(engine.root.join(host::BUILD_SCRIPT));
-    build
-        .args(["ModKitEditor", host::BUILD_PLATFORM, "Development"])
-        .arg(format!("-Project={}", uproject.display()))
-        .arg("-WaitMutex")
-        .args(host::BUILD_FLAGS);
-    run(build, &logs.join("build.log"), "building the editor plugin")?;
+    build_plugin(engine, &uproject, &logs)?;
 
     report(&format!("cooking {}", assets.display()));
     let cooked = unreal.join("Saved/Cooked").join(host::COOK_PLATFORM);

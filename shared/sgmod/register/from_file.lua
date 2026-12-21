@@ -597,6 +597,19 @@ local function register_entry(owner, entry, path)
             return false, string.format("%s: %s: its effect has not been generated: %s", path, entry.id, hint)
         end
     end
+    local weapon = entry.weapon
+    if weapon and require("sgmod.register.weapon").is_own_model(weapon.model) then
+        local instance = string.format("/Game/Mods/%s/Generated/%s_Instance.%s_Instance_C", owner, entry.id, entry.id)
+        if not util.valid(require("sgmod.assets").load(instance)) then
+            local hint = "run sgmod dev or sgmod package, which write it into paks/, and restart the game"
+            return false, string.format("%s: %s: its model has not been generated: %s", path, entry.id, hint)
+        end
+        weapon = {}
+        for key, value in pairs(entry.weapon) do
+            weapon[key] = value
+        end
+        weapon.model = instance
+    end
     local clone, clone_error = require("sgmod.register.clone").make(owner, source, {
         id = entry.id,
         name = entry.name,
@@ -611,7 +624,7 @@ local function register_entry(owner, entry, path)
         set = entry.set,
         kind = entry.kind,
         flavor = entry.flavor,
-        weapon = entry.weapon,
+        weapon = weapon,
         relic = relic,
         passive = entry.passive,
     })

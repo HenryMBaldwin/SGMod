@@ -6,6 +6,6 @@ public class SGModKitEditor : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "BlueprintGraph", "Kismet", "PhysicsUtilities", "PhysicsCore", "AssetRegistry" });
+		PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "BlueprintGraph", "Kismet", "PhysicsUtilities", "PhysicsCore", "AssetRegistry", "Json", "Projects" });
 	}
 }

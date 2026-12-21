@@ -6,6 +6,7 @@ pub mod effect;
 pub mod fetch;
 pub mod game;
 pub mod install;
+pub mod instance;
 pub mod manifest;
 pub mod new;
 pub mod order;

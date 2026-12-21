@@ -1,0 +1,37 @@
+{
+  "enemies": [
+    {
+      "enemy": "BP_Commoner",
+      "set": {
+        "MaxHealth": 5000
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "Blade",
+      "kind": "weapon",
+      "name": "Blade",
+      "unlock": false,
+      "weapon": {
+        "model": {
+          "actor": "/Game/Mods/SGProbeWeaponModel/BP_Blade_Actor.BP_Blade_Actor_C",
+          "stance": "weapon:Warhammer"
+        },
+        "attacks": "weapon:Warhammer"
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": 30
+          },
+          {
+            "attribute": "BaseFatigueDamage",
+            "add": 100
+          }
+        ]
+      }
+    }
+  ]
+}

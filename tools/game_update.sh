@@ -60,11 +60,12 @@ trap 'rm -rf "$results"' EXIT
 "$repo/tools/run_unattended.sh" --game "$game" --out "$results" "${runner_args[@]}" SGGameUpdate
 [[ $launch -eq 1 ]] || exit 0
 
-for file in item_catalog.tsv available_blessings.tsv player_bones.tsv report.lua; do
+for file in item_catalog.tsv available_blessings.tsv player_bones.tsv weapon_stances.tsv report.lua; do
     [[ -f "$results/$file" ]] || { echo "error: capture did not write $file" >&2; exit 1; }
 done
 mkdir -p "$destination"
-cp "$results/item_catalog.tsv" "$results/available_blessings.tsv" "$results/player_bones.tsv" "$results/report.lua" \
+cp "$results/item_catalog.tsv" "$results/available_blessings.tsv" "$results/player_bones.tsv" \
+    "$results/weapon_stances.tsv" "$results/report.lua" \
     "$destination/"
 
 dump="$ue4ss/UE4SS_ObjectDump.txt"
@@ -74,6 +75,7 @@ export SG_GAME_DIR
 python3 "$repo/tools/gen_paths.py" --dump "$dump"
 python3 "$repo/tools/gen_deities.py"
 python3 "$repo/tools/gen_bones.py"
+python3 "$repo/tools/gen_blueprint_standins.py" --dump "$dump"
 python3 "$repo/tools/gen_attributes.py"
 python3 "$repo/tools/gen_types.py" --catalog "$destination/item_catalog.tsv"
 

@@ -81,6 +81,21 @@ return {
                 assert(not ok and tostring(err):find(case[2], 1, true), tostring(err))
             end
             assert(Weapon.problems(4)[1] == "weapon must be an object")
+            local own = { actor = "/Game/Mods/MyMod/BP_Blade.BP_Blade_C", stance = "weapon:Warhammer", scale = 2 }
+            assert(#Weapon.problems({ model = own }) == 0 and Weapon.is_own_model(own))
+            assert(not Weapon.is_own_model("weapon:Warhammer") and not Weapon.is_own_model({ object = {} }))
+            local bad = Weapon.problems({ model = { actor = "BP_Blade", rotation = { 1, 2 }, grip = "hand_r" } })
+            local text = table.concat(bad, "\n")
+            for _, expected in ipairs({
+                'weapon model has the unknown field "grip"',
+                "weapon model needs actor, a class path",
+                "weapon model needs stance, a weapon",
+                "weapon model rotation must be three numbers",
+            }) do
+                assert(text:find(expected, 1, true), expected .. "\n" .. text)
+            end
+            local in_lua, lua_err = pcall(Weapon.apply, {}, { model = own })
+            assert(not in_lua and tostring(lua_err):find("goes in content.json", 1, true), tostring(lua_err))
             assert(#Weapon.problems({
                 model = "weapon:Warhammer",
                 upgrades = { "weapon_mastery:Mace.Primary.Finisher" },
