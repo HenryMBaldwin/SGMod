@@ -1,4 +1,4 @@
--- Equips a new seed whose gameplay effect was generated with no editor and records the player's crit chance. Run with SGTestRoom.
+-- Equips a new seed whose gameplay effect was generated with no editor and records the player's attributes. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -47,11 +47,17 @@ local function pawn()
     return sg.player.controller().Pawn
 end
 
-local function crit_chance()
+local WATCHED = { "CritChance", "MaxHealth", "CritMultiplier", "MovementSpeed" }
+
+local function attributes()
     local library = find("/Script/GameplayAbilities.Default__AbilitySystemBlueprintLibrary")
-    local attributes =
+    local set =
         library:GetAbilitySystemComponent(pawn()):GetAttributeSet(find("/Script/NinjaGarden.NG_SharedAttributeSet"))
-    return string.format("base %s current %s", attributes.CritChance.BaseValue, attributes.CritChance.CurrentValue)
+    local parts = {}
+    for index, name in ipairs(WATCHED) do
+        parts[index] = string.format("%s %.2f", name, set[name].CurrentValue)
+    end
+    return table.concat(parts, ", ")
 end
 
 -- The effect's modifiers as "<attribute> op <op> value <value> curve <table>".
@@ -98,19 +104,19 @@ local function probe()
         return tostring(util.valid(object.GameplayEffect) and object.GameplayEffect:GetFullName() or "none")
     end)
     object.GameplayEffect = class
-    step("crit chance before", crit_chance())
+    step("before", attributes())
     ---@type any
     local state = sg.player.state()
     attempt("equip the seed", function()
         state:EquipItem(object, 1, false)
     end)
     sg.timer.after(SETTLE_MS, function()
-        step("crit chance with the seed", crit_chance())
+        step("with the seed", attributes())
         attempt("take the seed off", function()
             state:UnEquipItem(object, 1)
         end)
         sg.timer.after(SETTLE_MS, function()
-            step("crit chance without it", crit_chance())
+            step("without it", attributes())
             attempt("the game's own effect", function()
                 return modifiers(sg.assets.load(GAME_EFFECT):GetCDO())
             end)

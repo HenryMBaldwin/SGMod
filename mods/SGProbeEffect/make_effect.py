@@ -1,13 +1,17 @@
-"""Writes the decoded GE_Seed_BasicCrit under a new package and class name with one literal modifier.
+"""Writes the decoded GE_Seed_BasicCrit under a new package and class name with literal modifiers.
 
-Usage: make_effect.py DECODED.json OUT.json PACKAGE NAME ATTRIBUTE VALUE
+Usage: make_effect.py DECODED.json OUT.json PACKAGE NAME ATTRIBUTE:OPERATION:VALUE...
 
 DECODED.json comes from tools/blueprints/read.sh GE_Seed_BasicCrit. kismet-analyzer's from-json turns
-OUT.json into the asset and retoc to-zen packs it, as tools/blueprints/write.sh does.
+OUT.json into the asset and retoc to-zen packs it, as tools/blueprints/write.sh does. OPERATION is
+Additive, Multiplicitive, MultiplyCompound, Override or AddFinal.
 """
 import json, sys
 
-source, out, package, name, attribute, value = sys.argv[1:7]
+import copy
+
+source, out, package, name = sys.argv[1:5]
+modifiers = [spec.split(":") for spec in sys.argv[5:]]
 text = open(source).read()
 old_package = "/Game/GameplayAbilitySystem/Seeds/BasicCrit/GE_Seed_BasicCrit"
 text = text.replace(old_package, package).replace("GE_Seed_BasicCrit", name)
@@ -43,20 +47,32 @@ def walk(o):
             walk(v)
 walk(d)
 d["NameMap"] = [n for n in d["NameMap"] if "CT_Seed_BasicCrit" not in n and n != "CurveTable"]
-if attribute not in d["NameMap"]:
-    d["NameMap"].append(attribute)
-
-modifier = d["Exports"][1]["Data"][0]["Value"][0]
 def field(struct, key):
     return next(p for p in struct["Value"] if p["Name"] == key)
-attr = field(modifier, "Attribute")
-field(attr, "AttributeName")["Value"] = attribute
-field(attr, "Attribute")["Value"]["Path"] = [attribute]
-scalable = field(field(modifier, "ModifierMagnitude"), "ScalableFloatMagnitude")
-field(scalable, "Value")["Value"] = float(value)
-curve = field(scalable, "Curve")
-for key in ("CurveTable", "RowName"):
-    field(curve, key)["Value"] = 0 if key == "CurveTable" else None
-    field(curve, key)["IsZero"] = True
+
+
+array = d["Exports"][1]["Data"][0]
+template = array["Value"][0]
+array["Value"] = []
+for index, (attribute, operation, value) in enumerate(modifiers):
+    if attribute not in d["NameMap"]:
+        # The loader accepts a name in export data only among the first NamesReferencedFromExportDataCount.
+        d["NameMap"].insert(0, attribute)
+        d["NamesReferencedFromExportDataCount"] += 1
+    modifier = copy.deepcopy(template)
+    modifier["Name"] = str(index)
+    attr = field(modifier, "Attribute")
+    field(attr, "AttributeName")["Value"] = attribute
+    field(attr, "Attribute")["Value"]["Path"] = [attribute]
+    op = field(modifier, "ModifierOp")
+    op["Value"] = operation
+    op["IsZero"] = operation == "Additive"
+    scalable = field(field(modifier, "ModifierMagnitude"), "ScalableFloatMagnitude")
+    field(scalable, "Value")["Value"] = float(value)
+    curve = field(scalable, "Curve")
+    for key in ("CurveTable", "RowName"):
+        field(curve, key)["Value"] = 0 if key == "CurveTable" else None
+        field(curve, key)["IsZero"] = True
+    array["Value"].append(modifier)
 d["Generations"][0]["NameCount"] = len(d["NameMap"])
 json.dump(d, open(out, "w"))
