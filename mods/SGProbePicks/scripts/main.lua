@@ -405,6 +405,7 @@ local function take_from(chest, name, done)
 end
 
 local function open_upgrade_chest()
+    ---@type any
     local chest = attempt("spawn an upgrade chest", function()
         local pawn = sg.player.controller().Pawn
         local at = pawn:K2_GetActorLocation()
