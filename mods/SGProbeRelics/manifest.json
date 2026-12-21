@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeRelics",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Equips two relics in turn, with and without taking the first off, and records the pickups and the cooldown. Run with SGTestRoom.",
+  "dependencies": []
+}
