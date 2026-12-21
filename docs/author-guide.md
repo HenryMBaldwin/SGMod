@@ -1323,6 +1323,7 @@ end)
 | `seed_chest`       | The seeds a chest draws from when it is opened   | The chest          |
 | `prayer_statues`   | The deities a set of prayer statues picks from   | The statue group   |
 | `blessing_choices` | The blessings a statue offers a player who prays | The prayer ability |
+| `shop`             | What a shop sells a player                       | The shop           |
 
 For `seed_chest`, `offer.items` holds items like those from `sg.content.items`,
 and `offer.count` is how many of them the chest shows. The game sets it to 3, or
@@ -1395,12 +1396,32 @@ sg.offers.rule("blessing_choices", function(offer)
 end)
 ```
 
-Chest and statue rules run on the host. A `blessing_choices` rule runs in the
-game of the player who prays. A mod's rules run from the lowest `priority` to
-the highest. Pass it as `{ priority = 10 }` in a third argument. The default
-is 0. When several mods have rules for the same offer, each mod's rules run on
-what the mods before it left, in the order the mods load. `remove()` on the
-returned handle stops a rule.
+For `shop`, each entry of `offer.items` has an `item`, the `level` it is sold at
+and its `cost` in blood. The shop rolls three seeds and three relics, each at a
+random discount. The rule runs when the shop appears and after each reroll:
+
+```lua
+-- Shops sell everything at half price, and a Warcry relic for 50 blood.
+sg.offers.rule("shop", function(offer)
+    for _, entry in ipairs(offer.items) do
+        entry.cost = entry.cost // 2
+    end
+    local warcry = sg.content.items.get("relic", "Warcry")
+    if warcry then
+        offer.items[#offer.items + 1] = { item = warcry, cost = 50 }
+    end
+end)
+```
+
+A new entry without `level` is sold at level 1, and without `cost` at the item's
+price. Each player's game rolls its own stock.
+
+Chest and statue rules run on the host. A `blessing_choices` or `shop` rule runs
+in the game of the player it is for. A mod's rules run from the lowest
+`priority` to the highest. Pass it as `{ priority = 10 }` in a third argument.
+The default is 0. When several mods have rules for the same offer, each mod's
+rules run on what the mods before it left, in the order the mods load.
+`remove()` on the returned handle stops a rule.
 
 ## Hooks
 

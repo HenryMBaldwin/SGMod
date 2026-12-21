@@ -340,4 +340,63 @@ return {
             assert(logged)
         end,
     },
+
+    {
+        "a shop rule changes the stock after the shop's last roll, with each entry's level and cost",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local sg = require("sgmod")
+            local objects = three_seeds(stub)
+            objects[3].Price = 80
+            add_player_and_catalog(stub, objects)
+            local shop = stub.object("BP_Shop_C_0", "BP_Shop_C", {
+                Items = {
+                    { Item = objects[1], Level = 1, Cost = 90 },
+                    { Item = objects[2], Level = 2, Cost = 40 },
+                },
+            })
+            local function roll(family)
+                stub.call_hook(
+                    paths.functions.generate_shop_items,
+                    nil,
+                    stub.param(shop),
+                    stub.param({ TagName = FName(family) })
+                )
+            end
+            local function stock()
+                local lines = {}
+                for index, sold in ipairs(shop.Items) do
+                    lines[index] = string.format("%s %d %d", sold.Item:GetFName():ToString(), sold.Level, sold.Cost)
+                end
+                return table.concat(lines, ", ")
+            end
+            local seen
+            local rule = sg.offers.rule("shop", function(offer)
+                seen = #offer.items .. " " .. offer.items[1].item.id .. " " .. offer.items[2].cost
+                offer.items[1].cost = offer.items[1].cost // 2
+                table.remove(offer.items, 2)
+                offer.items[#offer.items + 1] = sg.content.items.get("seed", "Gamma")
+                offer.items[#offer.items + 1] =
+                    { item = assert(sg.content.items.get("seed", "Beta")), level = 3, cost = 5 }
+            end)
+
+            roll("Item.Seed")
+            assert(seen == nil and stock() == "Seed_Alpha 1 90, Seed_Beta 2 40", stock())
+            roll("Item.Utility")
+            assert(seen == "2 Alpha 40", seen)
+            assert(stock() == "Seed_Alpha 1 45, Seed_Gamma 1 80, Seed_Beta 3 5", stock())
+
+            rule:remove()
+            sg.offers.rule("shop", function(offer)
+                offer.items[1].cost = 1.5
+            end)
+            roll("Item.Utility")
+            assert(stock() == "Seed_Alpha 1 45, Seed_Gamma 1 80, Seed_Beta 3 5", stock())
+            local logged = false
+            for _, line in ipairs(stub.printed) do
+                logged = logged or line:find("entry 1 needs a whole level and cost", 1, true) ~= nil
+            end
+            assert(logged, table.concat(stub.printed, "\n"))
+        end,
+    },
 }

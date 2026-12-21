@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeShop",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Changes a shop's stock with an offer rule, spawns a shop, rerolls it and opens it. Run with SGTestRoom.",
+  "dependencies": []
+}

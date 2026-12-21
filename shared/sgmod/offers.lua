@@ -13,11 +13,17 @@ local Offers = {}
 ---| "seed_chest" The seeds a chest draws from when it is opened, and how many it shows.
 ---| "prayer_statues" The deities a set of prayer statues picks from, and how many statues it has.
 ---| "blessing_choices" The blessings a prayer statue offers the player who prays at it.
+---| "shop" What a shop sells a player, with each entry's level and cost.
+
+---@class SG.ShopEntry
+---@field item SG.Item
+---@field level integer? The level the item is sold at. Default 1.
+---@field cost integer? Its price in blood. Default the item's price.
 
 ---@class SG.Offer
 ---@field kind SG.OfferKind
----@field items (SG.Item|SG.Deity)[] What is offered or picked from. A rule changes this list in place.
----@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every blessing for blessing_choices.
+---@field items (SG.Item|SG.Deity|SG.ShopEntry)[] What is offered or picked from. A rule changes this list in place.
+---@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every entry for blessing_choices and shop.
 ---@field picks integer? For seed_chest, how many of the seeds shown the player may take. More than 1 needs SGMod's own game files.
 ---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
@@ -49,6 +55,8 @@ local PICK_AGAIN = "SGMod.PickAgain"
 local PICKED = "SGMod.Picked"
 local SEED_CHEST_PAK = "SGModSeedChest_P"
 local ROLL_PREFIX = "sgmod.seed_chest_roll."
+-- The item family of the last of a shop's rolls.
+local SHOP_LAST_ROLL = "Item.Utility"
 
 local function tag_names(chest)
     local names = {}
@@ -222,6 +230,60 @@ local KINDS = {
     },
 }
 
+-- Each player's game rolls its own stock for a shop: seeds first, then relics.
+KINDS.shop = {
+    any_player = true,
+    hook = function(run)
+        return require("sgmod.hooks").blueprint(game_paths.functions.generate_shop_items, {
+            after = function(context, item_type)
+                if item_type:get().TagName:ToString() == SHOP_LAST_ROLL then
+                    run(context:get())
+                end
+            end,
+        })
+    end,
+    read = function(shop)
+        local stock = {}
+        for index, sold in ipairs(util.list(shop.Items)) do
+            stock[index] = {
+                item = items.from_object(sold.Item) or items.describe(sold.Item),
+                level = sold.Level,
+                cost = sold.Cost,
+            }
+        end
+        return { items = stock, count = #stock }
+    end,
+    signature = function(offer)
+        local parts = {}
+        for index, entry in ipairs(offer.items) do
+            local item = entry.item or entry
+            parts[index] = string.format(
+                "%s:%s:%s",
+                tostring(util.address(item.object)),
+                tostring(entry.level),
+                tostring(entry.cost)
+            )
+        end
+        return table.concat(parts, ",")
+    end,
+    -- A rule may put a catalog item in the list in place of an entry.
+    write = function(shop, offer)
+        local stock = {}
+        for index, entry in ipairs(offer.items) do
+            local item = entry.item or entry
+            if type(item) ~= "table" or item.object == nil then
+                error("entry " .. index .. " has no item")
+            end
+            local level, cost = entry.level or 1, entry.cost or item.object.Price
+            if math.type(level) ~= "integer" or math.type(cost) ~= "integer" then
+                error(string.format("entry %d needs a whole level and cost, not %s and %s", index, level, cost))
+            end
+            stock[index] = { Item = item.object, Level = level, Cost = cost }
+        end
+        shop.Items = stock
+    end,
+}
+
 -- The prayer ability lists its choices for the player praying, on that player's own game.
 KINDS.blessing_choices = {
     any_player = true,
@@ -335,7 +397,7 @@ end
 ---@field priority number? Rules run from the lowest to the highest. Default 0.
 
 --- Adds a rule that runs each time the game makes an offer of this kind. Chest and statue rules run on the host,
---- blessing_choices rules on the game of the player who prays.
+--- blessing_choices and shop rules on the game of the player they are for.
 --- The rule changes offer.items in place: remove entries, reorder them, or put other items in.
 --- Each mod's rules run in turn on what the mods before it left.
 ---@param kind SG.OfferKind
