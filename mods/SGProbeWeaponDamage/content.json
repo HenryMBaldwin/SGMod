@@ -1,0 +1,5 @@
+{
+  "edits": [
+    { "item": "weapon:Warhammer", "effect": { "BasePhysicalDamage": 48 } }
+  ]
+}

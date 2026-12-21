@@ -20,6 +20,7 @@ local EDIT_FIELDS = {
     icon = true,
     unlock = true,
     set = true,
+    effect = true,
 }
 local ITEM_FIELDS = {
     id = true,
@@ -277,6 +278,20 @@ local function check_edit(entry, label, problems)
             end
         end
     end
+    if entry.effect ~= nil then
+        if type(entry.effect) ~= "table" then
+            problem('effect must be an object of numbers, such as { "BasePhysicalDamage": 14 }')
+        else
+            for attribute, number in pairs(entry.effect) do
+                if type(attribute) ~= "string" or type(number) ~= "number" then
+                    problem("effect.%s must be a number", tostring(attribute))
+                end
+            end
+        end
+        if entry.effect_from ~= nil then
+            problem("give effect or effect_from, not both")
+        end
+    end
     if entry.unlock ~= nil and not require("sgmod.unlocks").is_item_option(entry.unlock) then
         problem("unlock must be an unlock's id or tag, or false for none")
     end
@@ -492,6 +507,12 @@ local function edit_entry(owner, entry, path)
         local _, icon_error = require("sgmod.register.icon").reference(entry.icon)
         if icon_error then
             return false, string.format("%s: edit of %s: icon: %s", path, entry.item, icon_error)
+        end
+    end
+    if entry.effect then
+        local effect_problem = require("sgmod.register.edits").effect_problem(item, entry.effect)
+        if effect_problem then
+            return false, string.format("%s: edit of %s: %s", path, entry.item, effect_problem)
         end
     end
     require("sgmod.register.edits").add(owner, item, fields)

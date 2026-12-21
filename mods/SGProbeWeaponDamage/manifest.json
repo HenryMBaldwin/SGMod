@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeWeaponDamage",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Hits a Commoner with the Warhammer, whose effect content.json gives four times the damage, and records the health lost. Run with SGTestRoom.",
+  "dependencies": []
+}

@@ -652,6 +652,9 @@ in `content.json`:
 | `effect_from` |          | An item, as `<kind>:<id>`, whose effect this item takes.         |
 | `can_drop`    |          | `false` stops the game offering the item.                        |
 | `icon`        |          | A texture's full path, such as `/Game/Mods/MyMod/T_Icon.T_Icon`. |
+| `unlock`      |          | The unlock a player needs, or `false` for none.                  |
+| `set`         |          | Numbers of the item's asset, by property name.                   |
+| `effect`      |          | Numbers of the item's gameplay effect, by attribute name.        |
 
 `set` reaches the numbers that weapons and classes carry. A weapon has its eight
 stats, such as `Strength` and `Swiftness`, numbers such as `MaxFatigue`, and a
@@ -669,6 +672,24 @@ and `UNG_ClassAsset` in `types/game/NinjaGarden.lua` list them.
   ]
 }
 ```
+
+`effect` reaches the numbers of the item's gameplay effect, by the attribute
+each one changes. This is where a weapon's damage is. The Warhammer's effect
+adds 12 to `BasePhysicalDamage`, and its `PhysicalDamage.BaseValue` doesn't
+change what a hit deals:
+
+```json
+{
+  "edits": [
+    { "item": "weapon:Warhammer", "effect": { "BasePhysicalDamage": 16 } }
+  ]
+}
+```
+
+Only an effect's plain numbers can be changed. When an effect has two for one
+attribute, the second is `"<Attribute>#2"`. If a name isn't one of them, SGMod's
+log lists the names and values the effect has. Items that share an effect all
+change, and so do copies of the item. `effect` can't be used with `effect_from`.
 
 In code, `sg.register.edit(item, fields)` takes an item from `sg.content.items`
 and the same fields, with an item in place of the `effect_from` string. It

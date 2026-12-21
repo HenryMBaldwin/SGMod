@@ -174,6 +174,63 @@ return {
     },
 
     {
+        "an edit's effect changes the plain numbers of the item's gameplay effect, and removing it restores them",
+        function(stub)
+            local sg = require("sgmod")
+            local item = seed(stub)
+            local function modifier(attribute_name, value, calculation)
+                return {
+                    Attribute = { AttributeName = FName(attribute_name) },
+                    ModifierMagnitude = {
+                        MagnitudeCalculationType = calculation or 0,
+                        ScalableFloatMagnitude = { Value = value },
+                    },
+                }
+            end
+            local modifiers = {
+                modifier("BasePhysicalDamage", 12),
+                modifier("BasePhysicalDamage", 0, 1),
+                modifier("BasePhysicalDamage", 3),
+                modifier("BaseFatigueDamage", 150),
+            }
+            local effect = stub.object("Default__GE_Seed_C", "GE_Seed_C", { Modifiers = modifiers })
+            item.object.GameplayEffect = {
+                GetCDO = function()
+                    return effect
+                end,
+            }
+            local function numbers()
+                local values = {}
+                for index, each in ipairs(modifiers) do
+                    values[index] = each.ModifierMagnitude.ScalableFloatMagnitude.Value
+                end
+                return table.concat(values, ",")
+            end
+            local first = sg.register.edit(item, { effect = { BasePhysicalDamage = 20, ["BasePhysicalDamage#2"] = 5 } })
+            assert(numbers() == "20,0,5,150", numbers())
+            local second = sg.register.edit(item, { effect = { BasePhysicalDamage = 30, BaseFatigueDamage = 100 } })
+            assert(numbers() == "30,0,5,100", numbers())
+            second:remove()
+            assert(numbers() == "20,0,5,150", numbers())
+            first:remove()
+            assert(numbers() == "12,0,3,150", numbers())
+            for _, case in ipairs({
+                {
+                    { effect = { Reach = 3 } },
+                    "TemporaryHeals's effect has no number named Reach; it has BasePhysicalDamage (12), "
+                        .. "BasePhysicalDamage#2 (3), BaseFatigueDamage (150)",
+                },
+                { { effect = { BasePhysicalDamage = "more" } }, "effect must map attribute names to numbers" },
+                { { effect = { BasePhysicalDamage = 1 }, effect_from = item }, "pass effect or effect_from, not both" },
+            }) do
+                local ok, err = pcall(sg.register.edit, item, case[1])
+                assert(not ok and tostring(err):find(case[2], 1, true), tostring(err))
+            end
+            assert(numbers() == "12,0,3,150", numbers())
+        end,
+    },
+
+    {
         "an edit's set changes numbers of the item's asset, in a struct too, and removing it restores them",
         function(stub)
             local sg = require("sgmod")

@@ -63,6 +63,67 @@ local FIELDS = {
 }
 local FIELD_ORDER = { "name", "description", "rarity", "price", "effect_from", "icon", "can_drop", "unlock" }
 local SET_PREFIX = "set:"
+local EFFECT_PREFIX = "effect:"
+-- EGameplayEffectMagnitudeCalculation::ScalableFloat.
+local SCALABLE_FLOAT = 0
+
+-- The effect's modifiers that are plain numbers, as { name, magnitude } in the effect's order. A second modifier
+-- of an attribute is named "<Attribute>#2".
+local function effect_numbers(object)
+    local numbers, seen = {}, {}
+    local effect = util.safe(function()
+        return object.GameplayEffect:GetCDO()
+    end)
+    if not util.valid(effect) then
+        return numbers
+    end
+    for _, modifier in ipairs(util.list(effect.Modifiers)) do
+        if modifier.ModifierMagnitude.MagnitudeCalculationType == SCALABLE_FLOAT then
+            local attribute = modifier.Attribute.AttributeName:ToString()
+            seen[attribute] = (seen[attribute] or 0) + 1
+            local name = seen[attribute] == 1 and attribute or (attribute .. "#" .. seen[attribute])
+            numbers[#numbers + 1] = { name = name, magnitude = modifier.ModifierMagnitude.ScalableFloatMagnitude }
+        end
+    end
+    return numbers
+end
+
+local function effect_magnitude(object, name)
+    for _, number in ipairs(effect_numbers(object)) do
+        if number.name == name then
+            return number.magnitude
+        end
+    end
+    return nil
+end
+
+--- Why an edit's effect table does not fit the item, or nil when it does.
+---@param item SG.Item
+---@param effect any
+---@return string? problem
+function Edits.effect_problem(item, effect)
+    if type(effect) ~= "table" then
+        return "effect must map attribute names to numbers"
+    end
+    for name, number in pairs(effect) do
+        if type(name) ~= "string" or type(number) ~= "number" then
+            return "effect must map attribute names to numbers"
+        end
+        if not effect_magnitude(item.object, name) then
+            local known = {}
+            for index, each in ipairs(effect_numbers(item.object)) do
+                known[index] = string.format("%s (%s)", each.name, tostring(each.magnitude.Value))
+            end
+            return string.format(
+                "%s's effect has no number named %s; it has %s",
+                tostring(item.id),
+                name,
+                #known > 0 and table.concat(known, ", ") or "none"
+            )
+        end
+    end
+    return nil
+end
 
 --- Reads the number at a property path of one or two names, such as "MaxFatigue" or "PhysicalDamage.BaseValue",
 --- after writing value there if one is given.
@@ -82,10 +143,25 @@ function Edits.number_at(object, path, value)
     return target[key]
 end
 
--- The spec of a field: one of FIELDS, or a number from an edit's set table, stored as "set:<path>".
+-- The spec of a field: one of FIELDS, or a number from an edit's set or effect table, stored as "set:<path>" or
+-- "effect:<name>".
 local function spec_of(field)
     if FIELDS[field] then
         return FIELDS[field]
+    end
+    if field:sub(1, #EFFECT_PREFIX) == EFFECT_PREFIX then
+        local name = field:sub(#EFFECT_PREFIX + 1)
+        return {
+            value = function(number)
+                return number
+            end,
+            read = function(object)
+                return effect_magnitude(object, name).Value
+            end,
+            write = function(object, number)
+                effect_magnitude(object, name).Value = number
+            end,
+        }
     end
     local path = field:sub(#SET_PREFIX + 1)
     return {
@@ -133,6 +209,7 @@ end
 ---@field can_drop boolean? false stops the game offering the item.
 ---@field unlock (string|false)? The unlock a player needs: the mod's unlock id or a full tag. false for none.
 ---@field set table<string, number>? Numbers of the item's asset by property, such as Strength or "PhysicalDamage.BaseValue".
+---@field effect table<string, number>? Numbers of the item's gameplay effect by attribute, such as BasePhysicalDamage. Not with effect_from.
 ---@field icon string? A texture's full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon", usually from the mod's pak.
 
 ---@class SG.EditHandle
@@ -180,8 +257,17 @@ local function check(item, fields, level)
     end
     arguments.check(name, "fields", fields, "table", false, level + 1)
     for key in pairs(fields) do
-        if not FIELDS[key] and key ~= "set" then
+        if not FIELDS[key] and key ~= "set" and key ~= "effect" then
             error(string.format("%s: unknown field %q", name, tostring(key)), level)
+        end
+    end
+    if fields.effect ~= nil then
+        if fields.effect_from ~= nil then
+            error(name .. ": pass effect or effect_from, not both", level)
+        end
+        local problem = Edits.effect_problem(item, fields.effect)
+        if problem then
+            error(name .. ": " .. problem, level)
         end
     end
     arguments.check(name, "fields.set", fields.set, "table", true, level + 1)
@@ -242,12 +328,15 @@ function Edits.add(owner, item, fields)
         entry = { object = item.object, originals = {}, edits = {} }
         by_item[key] = entry
     end
-    if fields.set ~= nil then
+    if fields.set ~= nil or fields.effect ~= nil then
         fields = util.merge(fields, {})
-        for path, number in pairs(fields.set) do
+        for path, number in pairs(fields.set or {}) do
             fields[SET_PREFIX .. path] = number
         end
-        fields.set = nil
+        for attribute, number in pairs(fields.effect or {}) do
+            fields[EFFECT_PREFIX .. attribute] = number
+        end
+        fields.set, fields.effect = nil, nil
     end
     for field in pairs(fields) do
         if not entry.originals[field] then
