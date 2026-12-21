@@ -44,6 +44,8 @@ starting point. You don't need them to play.
   to drop an item when they die. It also has only a `content.json`.
 - `examples/SGFusedRoot` adds a seed with an effect of its own, built in Unreal
   Editor and shipped in the mod's pak.
+- `examples/SGStormDeity` adds a deity with a prayer statue and blessings. It
+  also has only a `content.json`.
 
 Each example is a mod project like the ones the guide shows you how to create.
 To try one, open its folder and run `sgmod dev`.

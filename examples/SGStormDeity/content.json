@@ -1,0 +1,14 @@
+{
+  "deities": [
+    {
+      "id": "Storm",
+      "name": "the Storm",
+      "statue": "heretic",
+      "blessings": ["Gale", "Squall", "blessing:Burning"]
+    }
+  ],
+  "items": [
+    { "id": "Gale", "from": "blessing:CritChanceScaling", "name": "Gale" },
+    { "id": "Squall", "from": "blessing:BaseFireDmg", "name": "Squall" }
+  ]
+}

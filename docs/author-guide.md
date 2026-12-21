@@ -880,6 +880,8 @@ stage, and praying there shows the usual choice screen with your blessings. The
 screen shows four of them. The deity's tag is `Gameplay.Prayer.<your mod>_<id>`,
 and its id in `sg.content.deities` is `<your mod>_<id>`.
 
+`examples/SGStormDeity` is a mod made this way.
+
 In Lua, `sg.register.deity(options)` takes the same fields. It returns a handle
 whose `remove()` takes the deity out again, or nil and a reason.
 
