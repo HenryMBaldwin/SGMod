@@ -9,7 +9,7 @@ local mod = sg.mod({})
 local ROOM_READY_MS = 15000
 local GAME_EFFECT = "/Game/GameplayAbilitySystem/Seeds/BasicCrit/GE_Seed_BasicCrit.GE_Seed_BasicCrit_C"
 local SETTLE_MS = 1500
-local GRANTED_ABILITY = "GA_Seed_ProcSummon_C"
+local GRANTED_ABILITIES = { "GA_Seed_ProcSummon_C", "NG_GameplayAbility_Jump" }
 local GRANTED_TAG = "SGProbeEffect.Marked"
 
 local report = { steps = {}, status = "partial" }
@@ -71,6 +71,7 @@ local CASES = {
     { "relic", "Charm", 1 },
     { "seed", "Summoner", 1 },
     { "seed", "Ghost", 1 },
+    { "seed", "Native", 1 },
     { "weapon", "Maul", 1 },
 }
 
@@ -85,15 +86,17 @@ local function attributes()
             values[name] = set[name].CurrentValue
         end
     end
-    values["abilities of GA_Seed_ProcSummon_C"] = util.safe(function()
-        local count = 0
-        for _, spec in ipairs(util.list(abilities.ActivatableAbilities.Items)) do
-            if util.valid(spec.Ability) and util.name(spec.Ability:GetClass()) == GRANTED_ABILITY then
-                count = count + 1
+    for _, class in ipairs(GRANTED_ABILITIES) do
+        values["abilities of " .. class] = util.safe(function()
+            local count = 0
+            for _, spec in ipairs(util.list(abilities.ActivatableAbilities.Items)) do
+                if util.valid(spec.Ability) and util.name(spec.Ability:GetClass()) == class then
+                    count = count + 1
+                end
             end
-        end
-        return count
-    end) or -1
+            return count
+        end) or -1
+    end
     values["count of the tag " .. GRANTED_TAG] = util.safe(function()
         return abilities:GetGameplayTagCount(require("sgmod.core.tags").struct(GRANTED_TAG))
     end) or -1

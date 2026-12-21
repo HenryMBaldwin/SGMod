@@ -146,6 +146,15 @@
       }
     },
     {
+      "id": "Native",
+      "kind": "seed",
+      "name": "Native",
+      "unlock": false,
+      "effect": {
+        "abilities": ["/Script/NinjaGarden.NG_GameplayAbility_Jump"]
+      }
+    },
+    {
       "id": "Ghost",
       "kind": "seed",
       "name": "Ghost",
