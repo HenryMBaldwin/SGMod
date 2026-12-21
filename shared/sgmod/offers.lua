@@ -25,6 +25,7 @@ local Offers = {}
 ---@field items (SG.Item|SG.Deity|SG.ShopEntry)[] What is offered or picked from. A rule changes this list in place.
 ---@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every entry for blessing_choices and shop.
 ---@field picks integer? For seed_chest, how many of the seeds shown the player may take. More than 1 needs SGMod's own game files.
+---@field upgrades boolean? For seed_chest, whether the chest offers upgrades of seeds the player has.
 ---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
 ---@field refilled boolean? Internal.
@@ -130,6 +131,7 @@ local KINDS = {
                 count = first and math.max(chest.NumberOfItems - taken, 1) or chest.NumberOfItems,
                 picks = first and 1 or again + taken + 1,
                 taken = taken,
+                upgrades = chest.UpgradesOnly == true,
                 filled = first and again + taken > 0,
             }
         end,

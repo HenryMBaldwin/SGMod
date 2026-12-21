@@ -1357,6 +1357,23 @@ sg.offers.rule("seed_chest", function(offer)
 end)
 ```
 
+`offer.upgrades` is true for a chest that offers upgrades of seeds the player
+has. A rule can treat the two kinds of chest apart:
+
+```lua
+-- Upgrade chests give 2 picks. Other chests show 5 seeds.
+sg.offers.rule("seed_chest", function(offer)
+    if offer.upgrades then
+        offer.picks = offer.picks + 1
+    else
+        offer.count = offer.count + 2
+    end
+end)
+```
+
+An upgrade chest opened by a player with no seeds acts as a plain chest, and
+`upgrades` is false for it.
+
 More than one pick needs the edited seed chest in SGMod's own game files. On a
 game without it, SGMod logs a warning and the chest gives one pick.
 
