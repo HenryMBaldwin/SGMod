@@ -130,6 +130,8 @@ end
 ---@field set table<string, number>? Numbers of the item's asset by property, such as Strength. Not with asset.
 ---@field flavor string? The line under a weapon's name. Not with asset.
 ---@field weapon SG.WeaponOptions? For a weapon: its model, attacks and upgrades. Not with asset.
+---@field relic (SG.Item|string)? For a class: the relic it starts with, or "relic:<id>". Not with asset.
+---@field passive string? For a class: the line that describes its passive. Not with asset.
 
 ---@class SG.WeaponOptions
 ---@field model (SG.Item|string)? The weapon whose model and stance it has, or an instance class's path.
@@ -144,8 +146,21 @@ end
 ---@field block (SG.Item|string)?
 ---@field upgrades (SG.Item|string)[]? The weapon masteries a player can find for it.
 
-local COPY_FIELDS =
-    { "name", "description", "flavor", "rarity", "price", "effect_from", "effect", "icon", "deity", "set", "weapon" }
+local COPY_FIELDS = {
+    "name",
+    "description",
+    "flavor",
+    "rarity",
+    "price",
+    "effect_from",
+    "effect",
+    "icon",
+    "deity",
+    "set",
+    "weapon",
+    "relic",
+    "passive",
+}
 
 -- Returns the catalog item that an item or a "<kind>:<id>" string names, or nil, why, and whether the value was malformed.
 local function resolve(value, field)
@@ -207,6 +222,16 @@ function Register.item(options)
         local changes = { id = options.id, unlock = options.unlock, kind = options.kind }
         for _, field in ipairs(COPY_FIELDS) do
             changes[field] = options[field]
+        end
+        if options.relic ~= nil then
+            local relic, relic_err, relic_malformed = resolve(options.relic, "relic")
+            if relic_malformed then
+                error(api .. ": " .. relic_err, 2)
+            end
+            if not relic then
+                return nil, relic_err
+            end
+            changes.relic = relic
         end
         if options.effect_from ~= nil then
             local effect, effect_err, effect_malformed = resolve(options.effect_from, "effect_from")

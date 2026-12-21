@@ -39,6 +39,8 @@ local ITEM_FIELDS = {
     set = true,
     flavor = true,
     weapon = true,
+    relic = true,
+    passive = true,
 }
 local OPERATIONS = { "add", "multiply", "multiply_compound", "override", "add_final" }
 
@@ -173,6 +175,8 @@ local function check_entry(entry, label, problems)
             "set",
             "flavor",
             "weapon",
+            "relic",
+            "passive",
         }) do
             if entry[field] ~= nil then
                 problem("%s belongs in the asset when the item has one", field)
@@ -210,7 +214,10 @@ local function check_entry(entry, label, problems)
             problem("%s", weapon_problem)
         end
     end
-    for _, field in ipairs({ "name", "description", "flavor", "icon", "deity" }) do
+    if entry.relic ~= nil and not item_reference(entry.relic) then
+        problem('relic must be "relic:<id>", such as "relic:Windform"')
+    end
+    for _, field in ipairs({ "name", "description", "flavor", "passive", "icon", "deity" }) do
         if entry[field] ~= nil and type(entry[field]) ~= "string" then
             problem("%s must be a string", field)
         end
@@ -574,6 +581,14 @@ local function register_entry(owner, entry, path)
             return false, string.format("%s: %s: effect_from: %s", path, entry.id, effect_missing)
         end
     end
+    local relic
+    if entry.relic then
+        local relic_missing
+        relic, relic_missing = find_item(entry.relic)
+        if not relic then
+            return false, string.format("%s: %s: relic: %s", path, entry.id, relic_missing)
+        end
+    end
     local effect = entry.effect
     if type(effect) == "table" then
         effect = string.format("/Game/Mods/%s/Generated/%s_Effect.%s_Effect_C", owner, entry.id, entry.id)
@@ -597,6 +612,8 @@ local function register_entry(owner, entry, path)
         kind = entry.kind,
         flavor = entry.flavor,
         weapon = entry.weapon,
+        relic = relic,
+        passive = entry.passive,
     })
     if not clone then
         return false, string.format("%s: %s: %s", path, entry.id, clone_error)

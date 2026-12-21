@@ -3,7 +3,8 @@
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
 
-local mod = sg.mod({ config = { choose_in_hub = false } })
+-- mode: "room" swings the weapon in the test room, "choose" picks the mod's items in the hub, "read" records the hub.
+local mod = sg.mod({ config = { mode = "room" } })
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
@@ -250,35 +251,145 @@ local function probe()
     end)
 end
 
+local NEXT_CLICKED =
+    "BndEvt__W_Class_Card_Carousel_NextClassButton_K2Node_ComponentBoundEvent_1_CommonButtonBaseClicked__DelegateSignature"
+local PREVIOUS_CLICKED =
+    "BndEvt__W_Class_Card_Carousel_PreviousClassButton_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature"
+local CONFIRM_CLICKED =
+    "BndEvt__W_ClassWeaponSelection_Confirm_Button_K2Node_ComponentBoundEvent_3_CommonButtonBaseClicked__DelegateSignature"
+local SCREEN_SETTLE_MS = 3000
+
+local function held(kind)
+    local ids = {}
+    for _, item in ipairs(sg.player.equipped_items()) do
+        if item.kind == kind then
+            ids[#ids + 1] = item.id
+        end
+    end
+    return table.concat(ids, ", ")
+end
+
+local function held_all()
+    return string.format("weapon %s | class %s | calling %s", held("weapon"), held("class"), held("calling"))
+end
+
+local function listed(carousel)
+    local names = {}
+    for index, object in ipairs(util.list(carousel.Items)) do
+        names[index] = util.unwrap(object).ItemName:ToString()
+    end
+    return #names .. ": " .. table.concat(names, ", ")
+end
+
+local function shown(carousel)
+    return carousel.Switcher:GetActiveWidget().Item
+end
+
+-- Clicks the carousel's next button, then its previous button, until it shows the item. Returns the clicks made.
+local function browse_to(carousel, object)
+    local count = #util.list(carousel.Items)
+    local clicks = 0
+    for _, button in ipairs({ { NEXT_CLICKED, "NextClassButton" }, { PREVIOUS_CLICKED, "PreviousClassButton" } }) do
+        for _ = 1, count do
+            if util.address(shown(carousel)) == util.address(object) then
+                return clicks
+            end
+            carousel[button[1]](carousel, carousel[button[2]])
+            clicks = clicks + 1
+        end
+    end
+    if util.address(shown(carousel)) ~= util.address(object) then
+        error("the carousel never showed the item")
+    end
+    return clicks
+end
+
+-- Opens the game's class and weapon screen, browses to the mod's class and weapon and clicks confirm.
+local function choose_on_the_screen(done)
+    local edge = sg.content.items.get("weapon", mod.name .. "_Edge") --[[@as any]]
+    local vanguard = sg.content.items.get("class", mod.name .. "_Vanguard") --[[@as any]]
+    local calling = sg.content.items.get("calling", mod.name .. "_Rootcall") --[[@as any]]
+    step(
+        "the mod's class",
+        vanguard
+                and string.format(
+                    "%s, relic %s, passive %s, Strength %s",
+                    vanguard.tag,
+                    tostring(util.name(vanguard.object.UtilityItem)),
+                    vanguard.object.PassiveText:ToString(),
+                    tostring(vanguard.object.Strength)
+                )
+            or "not in the catalog"
+    )
+    ---@type any
+    local screen = attempt("open the class and weapon screen", function()
+        ---@type any
+        local controller = sg.player.controller()
+        return find("/Script/NinjaGarden.Default__NG_UIBlueprintLibrary"):PushContentToLayer_ForPlayer(
+            controller.Player,
+            require("sgmod.core.tags").struct("UI.Layer.GameMenu"),
+            sg.assets.load("/Game/UI/ClassSelection/W_ClassWeaponSelection.W_ClassWeaponSelection_C")
+        )
+    end)
+    sg.timer.after(SCREEN_SETTLE_MS, function()
+        attempt("classes listed", function()
+            return listed(screen.ClassCarousel)
+        end)
+        attempt("weapons listed", function()
+            return listed(screen.WeaponCarousel)
+        end)
+        attempt("browse to the mod's class", function()
+            return browse_to(screen.ClassCarousel, vanguard.object) .. " clicks"
+        end)
+        attempt("browse to the mod's weapon", function()
+            return browse_to(screen.WeaponCarousel, edge.object) .. " clicks"
+        end)
+        sg.timer.after(1000, function()
+            attempt("the screen shows", function()
+                local controller = sg.player.controller()
+                find("/Script/Engine.Default__KismetSystemLibrary"):ExecuteConsoleCommand(
+                    controller,
+                    "Shot showui",
+                    controller
+                )
+                return shown(screen.ClassCarousel).ItemName:ToString()
+                    .. " and "
+                    .. shown(screen.WeaponCarousel).ItemName:ToString()
+            end)
+            sg.timer.after(1500, function()
+                attempt("click confirm", function()
+                    screen[CONFIRM_CLICKED](screen, screen.Confirm_Button)
+                end)
+                sg.timer.after(2000, function()
+                    attempt("choose the mod's calling", function()
+                        local library = find("/Script/Engine.Default__KismetSystemLibrary")
+                        ---@type any
+                        local state, controller = sg.player.state(), sg.player.controller()
+                        state:EquipItem(calling.object, 1, false)
+                        controller:SetDefaultMushroom(library:GetPrimaryAssetIdFromObject(calling.object))
+                    end)
+                    sg.timer.after(1000, function()
+                        step("held after choosing", held_all())
+                        step("the player after choosing", (facts()))
+                        done()
+                    end)
+                end)
+            end)
+        end)
+    end)
+end
+
 local loads = 0
 sg.events.on("map_loaded", function()
     loads = loads + 1
     if loads == 1 then
         sg.timer.after(500, function()
-            local function held(kind)
-                local ids = {}
-                for _, item in ipairs(sg.player.equipped_items()) do
-                    if item.kind == kind then
-                        ids[#ids + 1] = item.id
-                    end
-                end
-                return table.concat(ids, ", ")
-            end
-            step("weapon in the hub", held("weapon"))
-            step("calling in the hub", held("calling"))
-            if mod.config.choose_in_hub then
-                attempt("choose the mod's weapon and calling the way the game's screens do", function()
-                    local edge = sg.content.items.get("weapon", mod.name .. "_Edge") --[[@as any]]
-                    local calling = sg.content.items.get("calling", mod.name .. "_Rootcall") --[[@as any]]
-                    local library = find("/Script/Engine.Default__KismetSystemLibrary")
-                    ---@type any
-                    local state, controller = sg.player.state(), sg.player.controller()
-                    state:EquipItem(edge.object, 1, false)
-                    controller:SetDefaultWeapon(library:GetPrimaryAssetIdFromObject(edge.object))
-                    state:EquipItem(calling.object, 1, false)
-                    controller:SetDefaultMushroom(library:GetPrimaryAssetIdFromObject(calling.object))
-                    return held("weapon") .. " | " .. held("calling")
-                end)
+            step("held in the hub", held_all())
+            if mod.config.mode == "choose" then
+                choose_on_the_screen(finish)
+            elseif mod.config.mode == "read" then
+                step("the player in the hub", (facts()))
+                finish()
             end
         end)
     end

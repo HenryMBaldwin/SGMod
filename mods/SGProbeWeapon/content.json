@@ -44,7 +44,8 @@
             "add": 100
           }
         ]
-      }
+      },
+      "icon": "/Game/Textures/UI/Weapons/WeaponCards_Batoush_02.WeaponCards_Batoush_02"
     },
     {
       "id": "Rootcall",
@@ -59,6 +60,32 @@
           }
         ]
       }
+    },
+    {
+      "id": "Vanguard",
+      "kind": "class",
+      "name": "Vanguard",
+      "flavor": "First through the gate.",
+      "unlock": false,
+      "relic": "relic:Windform",
+      "passive": "Gain 20 maximum health.",
+      "set": {
+        "Strength": 13,
+        "Faith": 9,
+        "Intelligence": 9,
+        "Resilience": 12,
+        "Stamina": 12,
+        "Swiftness": 10
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "MaxHealth",
+            "add": 20
+          }
+        ]
+      },
+      "icon": "/Game/Textures/UI/ChraracterSheet/UI_CharacterSheet_Class_Serpent_02.UI_CharacterSheet_Class_Serpent_02"
     }
   ]
 }

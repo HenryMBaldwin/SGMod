@@ -590,6 +590,8 @@ Each item has these fields:
 | `set`         |          | Numbers of the item to change, by property name, such as `{ "Strength": 12 }`.   |
 | `flavor`      |          | For a weapon, the line under its name.                                           |
 | `weapon`      |          | For a weapon, its model, attacks and upgrades. See "A new weapon" below.         |
+| `relic`       |          | For a class, the relic it starts with, as `relic:<id>`.                          |
+| `passive`     |          | For a class, the line on its card.                                               |
 | `deity`       |          | The deity a seed or blessing belongs to: a deity's id, or your own deity's `id`. |
 
 An icon is one of the game's textures or one from your mod's pak. For your own,
@@ -749,10 +751,49 @@ the damage numbers on the weapon's card from the effect.
 screen lists: `Strength`, `Faith`, `Intelligence`, `Resilience`, `Stamina`,
 `Swiftness`, `Finesse` and `Luck`.
 
+`icon` is the art on the weapon's card.
+
 The game's weapon screen lists the new weapon with its own. A weapon with no
 `unlock` is there from the start. The game saves a player's choice only for its
 own weapons, classes and callings, so SGMod remembers a choice of a mod's and
 equips it again each time the hub loads.
+
+## A new class
+
+A class is an item of kind `class`. It gives the player's starting attributes
+and relic:
+
+```json
+{
+  "items": [
+    {
+      "id": "Vanguard",
+      "kind": "class",
+      "name": "Vanguard",
+      "flavor": "First through the gate.",
+      "passive": "Gain 20 maximum health.",
+      "relic": "relic:Windform",
+      "icon": "/Game/Mods/MyMod/T_Vanguard.T_Vanguard",
+      "set": {
+        "Strength": 13,
+        "Swiftness": 10,
+        "Faith": 9,
+        "Intelligence": 9,
+        "Resilience": 12,
+        "Stamina": 12
+      },
+      "effect": { "modifiers": [{ "attribute": "MaxHealth", "add": 20 }] }
+    }
+  ]
+}
+```
+
+`set` holds the six attributes the class starts with. The game shows `Swiftness`
+as Dexterity and `Resilience` as Toughness. `passive` is the line on the class's
+card, and the effect is what does it. `icon` is the card's art.
+
+The game's class screen lists the class with its own, and SGMod remembers the
+player's choice of it as it does for a weapon.
 
 ## A new kind of item
 

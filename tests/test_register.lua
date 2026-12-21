@@ -67,6 +67,8 @@ return {
                 { 4, { id = "A" }, "source must be an item" },
                 { nil, { id = "A" }, "an item with no source needs options.kind" },
                 { source, { id = "A", flavor = 3 }, "options.flavor must be a string" },
+                { source, { id = "A", passive = 3 }, "options.passive must be a string" },
+                { source, { id = "A", relic = "relic:Windform" }, "options.relic must be an item" },
                 {
                     source,
                     { id = "A", weapon = { handle = "weapon:Warhammer" } },
@@ -111,6 +113,24 @@ return {
                 parents[index] = tag.TagName:ToString()
             end
             assert(table.concat(parents, ",") == "Item.Seed,Item", table.concat(parents, ","))
+        end,
+    },
+
+    {
+        "a class takes its relic, passive and flavor",
+        function(stub)
+            allow_construction(stub)
+            require("sgmod")
+            local relic = attribute(stub)
+            local item = assert(require("sgmod.register.clone").item(seed(stub), {
+                id = "Vanguard",
+                relic = relic,
+                passive = "Gain 20 maximum health.",
+                flavor = "First through the gate.",
+            }))
+            assert(item.object.UtilityItem == relic.object)
+            assert(item.object.PassiveText:ToString() == "Gain 20 maximum health.")
+            assert(item.object.ItemFlavor:ToString() == "First through the gate.")
         end,
     },
 

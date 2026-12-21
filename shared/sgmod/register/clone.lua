@@ -23,6 +23,8 @@ local Clone = {}
 ---@field deity string? The deity a seed or blessing belongs to: an id from sg.content.deities, or the id of the mod's own deity.
 ---@field flavor string? The line under a weapon's name.
 ---@field weapon table? For a weapon: model, attacks, a slot such as primary, and upgrades. See sg.register.item.
+---@field relic SG.Item? For a class: the relic it starts with.
+---@field passive string? For a class: the line that describes its passive.
 
 ---@class SG.ClonedItem : SG.Item
 ---@field kind_given boolean? Whether the kind was passed, not taken from the source.
@@ -85,6 +87,12 @@ local function apply(object, options, owner)
     if options.weapon then
         require("sgmod.register.weapon").apply(object, options.weapon)
     end
+    if options.relic then
+        object.UtilityItem = options.relic.object
+    end
+    if options.passive then
+        object.PassiveText = FText(options.passive)
+    end
     if options.rarity then
         object.ItemRarity = RARITY_VALUES[options.rarity]
     end
@@ -126,6 +134,10 @@ local function check_options(source, options)
         error(name .. ": an item with no source needs options.kind", 4)
     end
     arguments.check(name, "options.flavor", options.flavor, "string", true)
+    arguments.check(name, "options.passive", options.passive, "string", true)
+    if options.relic ~= nil and (type(options.relic) ~= "table" or options.relic.object == nil) then
+        error(name .. ": options.relic must be an item from sg.content.items", 4)
+    end
     if options.weapon ~= nil then
         local problem = require("sgmod.register.weapon").problems(options.weapon)[1]
         if problem then

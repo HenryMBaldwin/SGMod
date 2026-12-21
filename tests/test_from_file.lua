@@ -252,6 +252,7 @@ return {
   { "id": "NoLevels", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": [] } ] } },
   { "id": "Odd", "kind": "seed", "effect": { "abilities": [4], "grants": [] } },
   { "id": "Share", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": { "of": "Luck" } } ] } },
+  { "id": "Hand", "kind": "seed", "weapon": { "model": "weapon:Warhammer" }, "relic": 4 },
   { "id": "Both", "from": "seed:HealStatBuff", "effect": "/Game/A.A_C", "effect_from": "attribute:Swiftness" },
   { "id": "Asset", "kind": "seed", "asset": "/Game/A.A", "effect": "/Game/A.A_C" }
 ] }]])
@@ -264,8 +265,10 @@ return {
                 "items[5] (Odd): effect abilities must be a list of strings",
                 'items[5] (Odd): effect has the unknown field "grants"',
                 "items[6] (Share): effect modifier 1 needs one of add",
-                "items[7] (Both): give effect or effect_from, not both",
-                "items[8] (Asset): effect belongs in the asset when the item has one",
+                "items[7] (Hand): weapon is for an item of kind weapon",
+                'items[7] (Hand): relic must be "relic:<id>"',
+                "items[8] (Both): give effect or effect_from, not both",
+                "items[9] (Asset): effect belongs in the asset when the item has one",
             }) do
                 assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
             end
