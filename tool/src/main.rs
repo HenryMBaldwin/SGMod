@@ -266,7 +266,10 @@ fn main() -> Result<()> {
             let generated = effect::generate(&project)?;
             match generated.effects {
                 0 => println!("no item in content.json declares an effect"),
-                count => println!("{}: {count} gameplay effects", generated.container.display()),
+                count => println!(
+                    "{}: {count} gameplay effects",
+                    generated.container.display()
+                ),
             }
         }
         Command::Setup { source, yes, game } => {
