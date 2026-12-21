@@ -10,15 +10,35 @@
   "items": [
     {
       "id": "Gale",
-      "from": "blessing:CritChanceScaling",
+      "kind": "blessing",
       "name": "Gale",
-      "deity": "Storm"
+      "description": "+5% Crit Chance.",
+      "deity": "Storm",
+      "icon": "/Game/Textures/UI/Blessings/UI_Blessings_Icon_Heretic_02.UI_Blessings_Icon_Heretic_02",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "CritChance",
+            "add": 5
+          }
+        ]
+      }
     },
     {
       "id": "Squall",
-      "from": "blessing:BaseFireDmg",
+      "kind": "blessing",
       "name": "Squall",
-      "deity": "Storm"
+      "description": "+10 Lightning damage.",
+      "deity": "Storm",
+      "icon": "/Game/Textures/UI/Blessings/UI_Blessings_Icon_Heretic_02.UI_Blessings_Icon_Heretic_02",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseLightningDamage",
+            "add": 10
+          }
+        ]
+      }
     }
   ]
 }

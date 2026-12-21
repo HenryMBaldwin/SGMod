@@ -239,11 +239,18 @@ local function pray()
             end)
             -- The screenshot lands a few frames after it is asked for.
             sg.timer.after(1500, function()
+                local function faith()
+                    ---@type any
+                    local state = sg.player.state()
+                    return state.PlayerAttributeSet.Faith.CurrentValue
+                end
+                local faith_before = faith()
                 attempt("take the last choice", function()
                     ability:OnSelected(#choices - 1, sg.player.controller())
                 end)
                 sg.timer.after(3000, function()
                     step("equipped by praying", table.concat(report.equipped or {}, ", "))
+                    step("Faith", string.format("%s to %s", faith_before, faith()))
                     finish()
                 end)
             end)

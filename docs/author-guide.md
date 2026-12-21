@@ -682,10 +682,10 @@ A mod can add a kind of item the game doesn't have, such as a hat. List it in
     {
       "id": "Crown",
       "kind": "hat",
-      "from": "attribute:Strength",
       "name": "Crown",
       "description": "A hat that makes its wearer stronger.",
-      "unlock": "Crown"
+      "unlock": "Crown",
+      "effect": { "modifiers": [{ "attribute": "Strength", "add": 1 }] }
     }
   ]
 }
@@ -699,7 +699,7 @@ equipping one applies its effect.
 Another mod names your kind by its full name, with your mod in its dependencies:
 
 ```json
-{ "items": [{ "id": "Veil", "kind": "MyMod.hat", "from": "seed:Wildfire" }] }
+{ "items": [{ "id": "Veil", "kind": "MyMod.hat", "name": "Veil" }] }
 ```
 
 In Lua:
@@ -924,9 +924,10 @@ item it unlocks. An unlock of yours appears there when you give it a `card`:
   "items": [
     {
       "id": "Thorn",
-      "from": "seed:Wildfire",
+      "kind": "seed",
       "name": "Thorn Seed",
-      "unlock": "Thorn"
+      "unlock": "Thorn",
+      "effect": { "modifiers": [{ "attribute": "Luck", "add": 2 }] }
     }
   ]
 }
@@ -985,9 +986,10 @@ A deity is a statue to pray at and the blessings it offers. List yours in
   "items": [
     {
       "id": "Gale",
-      "from": "blessing:Burning",
+      "kind": "blessing",
       "name": "Gale",
-      "deity": "Storm"
+      "deity": "Storm",
+      "effect": { "modifiers": [{ "attribute": "CritChance", "add": 5 }] }
     }
   ]
 }
