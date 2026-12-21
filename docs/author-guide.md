@@ -1324,7 +1324,9 @@ list, holding `count`. The seed menu has room for six cards.
 
 `offer.picks` is how many of those seeds the player may take, 1 in the game.
 With more, the menu stays open after a pick and shows the seeds that are left.
-The chest is used up after the last pick or when one seed is left to take:
+The chest is used up after the last pick or when its last seed is taken. A
+reroll after a pick deals as many new seeds as were left, and your rule sees
+that number as `offer.count`:
 
 ```lua
 -- Seed chests give one more pick.

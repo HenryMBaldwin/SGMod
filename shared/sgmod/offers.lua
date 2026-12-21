@@ -116,12 +116,13 @@ local KINDS = {
             local names = tag_names(chest)
             local again, taken = count_of(names, PICK_AGAIN), count_of(names, PICKED)
             local first = begins_roll(chest)
+            -- A reroll after a pick deals as many seeds as were left.
             return {
                 items = offered,
-                count = chest.NumberOfItems,
+                count = first and math.max(chest.NumberOfItems - taken, 1) or chest.NumberOfItems,
                 picks = first and 1 or again + taken + 1,
                 taken = taken,
-                filled = first and again > 0,
+                filled = first and again + taken > 0,
             }
         end,
         signature = function(offer)

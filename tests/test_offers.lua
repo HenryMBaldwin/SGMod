@@ -171,9 +171,9 @@ return {
                 return table.concat(list, ",")
             end
             chest.Tags = { FName("Lit") }
-            local seen
+            local seen, seen_count
             sg.offers.rule("seed_chest", function(offer)
-                seen = offer.picks
+                seen, seen_count = offer.picks, offer.count
                 offer.picks = offer.picks + 2
                 offer.count = offer.count - 1
             end)
@@ -200,6 +200,7 @@ return {
             stub.advance_frames(1)
             open()
             assert(seen == 1 and tags() == "Lit,SGMod.Picked,SGMod.PickAgain", tags())
+            assert(seen_count == 2 and chest.NumberOfItems == 1)
         end,
     },
 

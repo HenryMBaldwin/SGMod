@@ -9,6 +9,10 @@ local mod = sg.mod({
         picks = 2,
         -- How many times confirm is pressed after the first.
         confirms = 2,
+        -- The confirm after which the chest rerolls. 0 for no reroll.
+        reroll_after = 1,
+        -- Whether an upgrade chest is spawned and opened after the first chest.
+        upgrade_chest = true,
     },
 })
 
@@ -26,6 +30,7 @@ local ACTIONS = {
     select = "/Game/Input/Actions/UI/IA_UI_Select.IA_UI_Select",
 }
 local START_PORTAL = "/Game/Blueprints/Portal/BP_Portal_StartGame.BP_Portal_StartGame_C"
+local UPGRADE_CHEST = "/Game/Blueprints/Chests/BP_SeedChoice_UpgradeSeed.BP_SeedChoice_UpgradeSeed_C"
 local SEED_CHOICE = "/Game/Blueprints/Chests/BP_SeedChoice_Base.BP_SeedChoice_Base_C"
 local report = { steps = {}, status = "partial", rolls = {} }
 local loads = 0
@@ -353,7 +358,7 @@ local function menu_screen()
 end
 
 -- Presses confirm once for each pick the chest could give and once more, with a screenshot after each.
-local function pick(chest, number)
+local function pick(chest, number, done)
     press("confirm", function()
         sg.timer.after(2000, function()
             step("after confirm " .. number, chest_state(chest))
@@ -364,28 +369,65 @@ local function pick(chest, number)
                 ---@diagnostic disable-next-line: undefined-field
                 system_library():ExecuteConsoleCommand(controller, "Shot showui", controller)
             end)
-            sg.timer.after(1000, function()
+            local wait = 1000
+            if number == mod.config.reroll_after then
+                wait = 3000
+                attempt("reroll", function()
+                    chest:MulticastRerollItems(sg.player.controller().Pawn.PlayerState)
+                end)
+                sg.timer.after(2000, function()
+                    step("after the reroll", chest_state(chest))
+                    step("offers after the reroll", table.concat(offers(chest), ", "))
+                    step("rule runs", #rule_runs .. ": " .. table.concat(rule_runs, " | "))
+                end)
+            end
+            sg.timer.after(wait, function()
                 if number > mod.config.confirms then
-                    return finish()
+                    return done()
                 end
-                pick(chest, number + 1)
+                pick(chest, number + 1, done)
             end)
         end)
     end)
 end
 
-local function take_seeds(chests)
-    open(chests[1], function(offered)
+local function take_from(chest, name, done)
+    open(chest, function(offered)
         if #offered == 0 then
-            return finish()
+            return done()
         end
         step("rule runs", #rule_runs .. ": " .. table.concat(rule_runs, " | "))
-        attempt("hook selection", hook_selection)
-        attempt("chest when opened", function()
-            return chest_state(chests[1])
+        attempt(name .. " when opened", function()
+            return chest_state(chest)
         end)
-        pick(chests[1], 1)
+        pick(chest, 1, done)
     end)
+end
+
+local function open_upgrade_chest()
+    local chest = attempt("spawn an upgrade chest", function()
+        local pawn = sg.player.controller().Pawn
+        local at = pawn:K2_GetActorLocation()
+        return pawn:GetWorld():SpawnActor(
+            sg.assets.load(UPGRADE_CHEST),
+            { X = at.X + 300, Y = at.Y, Z = at.Z },
+            { Pitch = 0, Yaw = 0, Roll = 0 }
+        )
+    end)
+    if not util.valid(chest) then
+        return finish()
+    end
+    sg.timer.after(3000, function()
+        attempt("upgrade chest", function()
+            return string.format("upgrades only %s, count %d", tostring(chest.UpgradesOnly), chest.NumberOfItems)
+        end)
+        take_from(chest, "upgrade chest", finish)
+    end)
+end
+
+local function take_seeds(chests)
+    attempt("hook selection", hook_selection)
+    take_from(chests[1], "chest", mod.config.upgrade_chest and open_upgrade_chest or finish)
 end
 
 local function open_chest()
