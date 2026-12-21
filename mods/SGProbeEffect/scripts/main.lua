@@ -1,4 +1,4 @@
--- Equips the seed in content.json, whose effect sgmod generated from its modifiers, and records the player's attributes. Run with SGTestRoom.
+-- Equips each item in content.json, whose effects sgmod generated from their modifiers, and records what changes on the player. Run with SGTestRoom.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
@@ -9,6 +9,8 @@ local mod = sg.mod({})
 local ROOM_READY_MS = 15000
 local GAME_EFFECT = "/Game/GameplayAbilitySystem/Seeds/BasicCrit/GE_Seed_BasicCrit.GE_Seed_BasicCrit_C"
 local SETTLE_MS = 1500
+local GRANTED_ABILITY = "GA_Seed_ProcSummon_C"
+local GRANTED_TAG = "SGProbeEffect.Marked"
 
 local report = { steps = {}, status = "partial" }
 
@@ -46,21 +48,56 @@ local function pawn()
     return sg.player.controller().Pawn
 end
 
-local SHARED = { "CritChance", "MaxHealth", "CritMultiplier", "MovementSpeed" }
-local PLAYER = { "Strength" }
+local SHARED = {
+    "CritChance",
+    "MaxHealth",
+    "CritMultiplier",
+    "MovementSpeed",
+    "MaxEnergy",
+    "MaxFatigue",
+    "BasePhysicalDamage",
+}
+local PLAYER = { "Strength", "Luck", "Faith", "Intelligence", "Stamina" }
+-- Each item to equip, as its kind, its id in content.json and the level to equip it at.
+local CASES = {
+    { "seed", "Gale", 1 },
+    { "seed", "Stack", 1 },
+    { "seed", "Levels", 1 },
+    { "seed", "Levels", 2 },
+    { "seed", "Levels", 3 },
+    { "seed", "Levels", 5 },
+    { "blessing", "Boon", 1 },
+    { "calling", "Path", 1 },
+    { "relic", "Charm", 1 },
+    { "seed", "Summoner", 1 },
+    { "seed", "Ghost", 1 },
+    { "weapon", "Maul", 1 },
+}
 
+---@return table<string, number>
 local function attributes()
     local library = find("/Script/GameplayAbilities.Default__AbilitySystemBlueprintLibrary")
     local abilities = library:GetAbilitySystemComponent(pawn())
-    local parts = {}
+    local values = {}
     for class, names in pairs({ NG_SharedAttributeSet = SHARED, NG_PlayerAttributeSet = PLAYER }) do
         local set = abilities:GetAttributeSet(find("/Script/NinjaGarden." .. class))
         for _, name in ipairs(names) do
-            parts[#parts + 1] = string.format("%s %.2f", name, set[name].CurrentValue)
+            values[name] = set[name].CurrentValue
         end
     end
-    table.sort(parts)
-    return table.concat(parts, ", ")
+    values["abilities of GA_Seed_ProcSummon_C"] = util.safe(function()
+        local count = 0
+        for _, spec in ipairs(util.list(abilities.ActivatableAbilities.Items)) do
+            if util.valid(spec.Ability) and util.name(spec.Ability:GetClass()) == GRANTED_ABILITY then
+                count = count + 1
+            end
+        end
+        return count
+    end) or -1
+    values["count of the tag " .. GRANTED_TAG] = util.safe(function()
+        return abilities:GetGameplayTagCount(require("sgmod.core.tags").struct(GRANTED_TAG))
+    end) or -1
+    return values
 end
 
 -- The effect's modifiers as "<attribute> op <op> value <value> curve <table>".
@@ -79,36 +116,69 @@ local function modifiers(effect)
     return table.concat(lines, "; ")
 end
 
-local function probe()
-    local seed = sg.content.items.get("seed", mod.name .. "_Gale")
-    if not seed then
-        step("the seed", "not in the catalog")
+-- The attributes that differ between two snapshots, as "<name> <before> to <after>".
+local function changes(before, after)
+    local parts = {}
+    for name, value in pairs(after) do
+        if math.abs(value - before[name]) > 0.001 then
+            parts[#parts + 1] = string.format("%s %.2f to %.2f", name, before[name], value)
+        end
+    end
+    table.sort(parts)
+    return #parts > 0 and table.concat(parts, ", ") or "nothing"
+end
+
+local function run_case(index)
+    local case = CASES[index]
+    if not case then
+        attempt("the game's own effects", function()
+            local warhammer = sg.content.items.get("weapon", "Warhammer") --[[@as any]]
+            return modifiers(sg.assets.load(GAME_EFFECT):GetCDO())
+                .. " | Warhammer: "
+                .. modifiers(warhammer.object.GameplayEffect:GetCDO())
+        end)
         return finish()
     end
+    local kind, id, level = case[1], case[2], case[3]
+    local label = string.format("%s at level %d", id, level)
+    local item = sg.content.items.get(kind, mod.name .. "_" .. id)
+    if not item then
+        step(label, "not in the catalog")
+        return run_case(index + 1)
+    end
     ---@type any
-    local object = seed.object
-    attempt("the seed's effect", function()
-        return object.GameplayEffect:GetFullName() .. ": " .. modifiers(object.GameplayEffect:GetCDO())
-    end)
-    step("before", attributes())
+    local object = item.object
     ---@type any
     local state = sg.player.state()
-    attempt("equip the seed", function()
-        state:EquipItem(object, 1, false)
+    local before = attributes()
+    attempt(label .. ": equip", function()
+        state:EquipItem(object, level, false)
     end)
     sg.timer.after(SETTLE_MS, function()
-        step("with the seed", attributes())
-        attempt("take the seed off", function()
-            state:UnEquipItem(object, 1)
+        local with = attributes()
+        step(label .. ": equipped", changes(before, with))
+        attempt(label .. ": take off", function()
+            state:UnEquipItem(object, level)
         end)
         sg.timer.after(SETTLE_MS, function()
-            step("without it", attributes())
-            attempt("the game's own effect", function()
-                return modifiers(sg.assets.load(GAME_EFFECT):GetCDO())
-            end)
-            finish()
+            step(label .. ": taken off", changes(before, attributes()))
+            run_case(index + 1)
         end)
     end)
+end
+
+local function probe()
+    for _, case in ipairs(CASES) do
+        local item = sg.content.items.get(case[1], mod.name .. "_" .. case[2]) --[[@as any]]
+        if item and case[3] == 1 then
+            attempt(case[2] .. "'s effect", function()
+                return item.object.GameplayEffect:GetFullName()
+                    .. ": "
+                    .. modifiers(item.object.GameplayEffect:GetCDO())
+            end)
+        end
+    end
+    run_case(1)
 end
 
 local loads = 0

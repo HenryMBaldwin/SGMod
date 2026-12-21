@@ -40,16 +40,53 @@ local ITEM_FIELDS = {
 }
 local OPERATIONS = { "add", "multiply", "multiply_compound", "override", "add_final" }
 
--- The problems with an item's effect: a class path, or { modifiers = { { attribute = ..., <operation> = number } } }.
+-- Whether value is a modifier's number, or a list with a number for each level.
+local function magnitude(value)
+    if type(value) == "number" then
+        return true
+    end
+    if type(value) ~= "table" or #value == 0 then
+        return false
+    end
+    for _, number in ipairs(value) do
+        if type(number) ~= "number" then
+            return false
+        end
+    end
+    return true
+end
+
+local EFFECT_FIELDS = { modifiers = true, abilities = true, tags = true }
+
+-- The problems with an item's effect: a class path, or modifiers, abilities and tags to generate one from.
 local function effect_problems(effect)
     if type(effect) == "string" then
         return {}
     end
-    local modifiers = type(effect) == "table" and effect.modifiers
-    if type(modifiers) ~= "table" or #modifiers == 0 or next(effect, next(effect)) ~= nil then
-        return { "effect must be a gameplay effect class's path or an object with a list of modifiers" }
+    if type(effect) ~= "table" then
+        return { "effect must be a gameplay effect class's path or an object" }
     end
     local problems = {}
+    local parts = 0
+    for key, list in pairs(effect) do
+        if not EFFECT_FIELDS[key] then
+            problems[#problems + 1] = string.format("effect has the unknown field %q", tostring(key))
+        elseif type(list) ~= "table" then
+            problems[#problems + 1] = string.format("effect %s must be a list", key)
+        else
+            parts = parts + #list
+            for _, entry in ipairs(list) do
+                if key ~= "modifiers" and type(entry) ~= "string" then
+                    problems[#problems + 1] = string.format("effect %s must be a list of strings", key)
+                    break
+                end
+            end
+        end
+    end
+    if parts == 0 then
+        problems[#problems + 1] = "effect needs modifiers, abilities or tags"
+    end
+    local modifiers = type(effect.modifiers) == "table" and effect.modifiers or {}
     for index, modifier in ipairs(modifiers) do
         local label = string.format("effect modifier %d", index)
         if type(modifier) ~= "table" or type(modifier.attribute) ~= "string" then
@@ -60,7 +97,7 @@ local function effect_problems(effect)
                 fields = fields + 1
             end
             for _, operation in ipairs(OPERATIONS) do
-                if type(modifier[operation]) == "number" then
+                if magnitude(modifier[operation]) then
                     operations = operations + 1
                 end
             end
@@ -68,7 +105,7 @@ local function effect_problems(effect)
                 problems[#problems + 1] = label
                     .. " needs one of "
                     .. table.concat(OPERATIONS, ", ")
-                    .. " with a number"
+                    .. " with a number, or a list of numbers by level"
             end
         end
     end

@@ -235,25 +235,34 @@ return {
             local content, err = read([[
 { "items": [
   { "id": "Gale", "kind": "seed", "effect": { "modifiers": [
-    { "attribute": "CritChance", "add": 5 }, { "attribute": "MaxHealth", "multiply": 1.5 } ] } },
-  { "id": "Own", "kind": "seed", "effect": "/Game/Mods/SomeMod/GE_Own.GE_Own_C" }
+    { "attribute": "CritChance", "add": 5 }, { "attribute": "MaxHealth", "multiply": 1.5 },
+    { "attribute": "MaxEnergy", "add": [10, 25, 40] } ] } },
+  { "id": "Own", "kind": "seed", "effect": "/Game/Mods/SomeMod/GE_Own.GE_Own_C" },
+  { "id": "Grant", "kind": "seed", "effect": { "abilities": ["/Game/A/GA_Dash.GA_Dash_C"], "tags": ["Gameplay.Untargetable"] } }
 ] }]])
             assert(content, err)
             assert(content.items[1].effect.modifiers[2].multiply == 1.5)
+            assert(content.items[1].effect.modifiers[3].add[2] == 25)
             local _, problems = read([[
 { "items": [
   { "id": "Empty", "kind": "seed", "effect": { "modifiers": [] } },
   { "id": "Two", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": 5, "multiply": 2 } ] } },
   { "id": "Nameless", "kind": "seed", "effect": { "modifiers": [ { "add": 5 } ] } },
+  { "id": "NoLevels", "kind": "seed", "effect": { "modifiers": [ { "attribute": "CritChance", "add": [] } ] } },
+  { "id": "Odd", "kind": "seed", "effect": { "abilities": [4], "grants": [] } },
   { "id": "Both", "from": "seed:HealStatBuff", "effect": "/Game/A.A_C", "effect_from": "attribute:Swiftness" },
   { "id": "Asset", "kind": "seed", "asset": "/Game/A.A", "effect": "/Game/A.A_C" }
 ] }]])
             for _, expected in ipairs({
-                "items[1] (Empty): effect must be a gameplay effect class's path or an object with a list of modifiers",
+                "items[1] (Empty): effect needs modifiers, abilities or tags",
                 "items[2] (Two): effect modifier 1 needs one of add, multiply, multiply_compound, override, add_final",
                 'items[3] (Nameless): effect modifier 1 needs an attribute, such as "CritChance"',
-                "items[4] (Both): give effect or effect_from, not both",
-                "items[5] (Asset): effect belongs in the asset when the item has one",
+                "items[4] (NoLevels): effect modifier 1 needs one of add",
+                "with a number, or a list of numbers by level",
+                "items[5] (Odd): effect abilities must be a list of strings",
+                'items[5] (Odd): effect has the unknown field "grants"',
+                "items[6] (Both): give effect or effect_from, not both",
+                "items[7] (Asset): effect belongs in the asset when the item has one",
             }) do
                 assert(problems:find(expected, 1, true), expected .. "\n" .. problems)
             end

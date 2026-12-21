@@ -518,11 +518,43 @@ The attributes are the fields of `UNG_SharedAttributeSet` and
 `UNG_PlayerAttributeSet` in `types/game/NinjaGarden.lua`, such as `MaxHealth`,
 `CritChance` and `Strength`. The game shows `Swiftness` as Dexterity.
 
-`sgmod dev` and `sgmod build` turn the modifiers into a gameplay effect and
+A number can be a list, with one number for each level of the item:
+
+```json
+{ "attribute": "MaxEnergy", "add": [10, 25, 40] }
+```
+
+The item adds 10 at level 1, 25 at level 2 and 40 at level 3. Past the last
+number the game keeps going by the last step, so level 5 adds 70.
+
+An effect can also grant abilities and gameplay tags for as long as the player
+has the item:
+
+```json
+{
+  "id": "Summoner",
+  "kind": "seed",
+  "name": "Summoner",
+  "effect": {
+    "modifiers": [{ "attribute": "Luck", "add": 2 }],
+    "abilities": [
+      "/Game/GameplayAbilitySystem/Seeds/ProcSummon/GA_Seed_ProcSummon.GA_Seed_ProcSummon_C"
+    ],
+    "tags": ["MyMod.Summoning"]
+  }
+}
+```
+
+An ability is the full path of a gameplay ability class, the game's or one from
+your pak. In Lua, `GetFullName()` on a class gives its path. A tag can be one of
+the game's or a new one. `sgmod dev` declares new tags to the game along with
+your items' tags.
+
+`sgmod dev` and `sgmod build` turn the effect into a gameplay effect class and
 write it to `paks/<YourMod>_Generated_P`. You don't need Unreal Editor. They
 stop with an error if the game has no attribute of a name you gave. The game
 loads paks when it starts, so restart it after you change an effect.
-`sgmod effects` writes the pak without doing anything else.
+`sgmod effects` writes the pak and does nothing else.
 
 `effect` can also be the path of a gameplay effect class in your pak, such as
 `"/Game/Mods/MyMod/GE_Gale.GE_Gale_C"`. See "Items, effects and Blueprints of
@@ -534,7 +566,7 @@ Each item has these fields:
 | ------------- | -------- | -------------------------------------------------------------------------------- |
 | `id`          | yes      | Letters, digits and underscores, unique within your mod.                         |
 | `kind`        | yes      | The item's kind, such as `seed`. A copy takes its source's.                      |
-| `effect`      |          | Modifiers, or the path of a gameplay effect class.                               |
+| `effect`      |          | Modifiers, abilities and tags, or the path of a gameplay effect class.           |
 | `from`        |          | A game item to copy, as `<kind>:<id>`.                                           |
 | `name`        |          | The name the game shows.                                                         |
 | `description` |          | Supports the game's markup, such as `<Math>1</>`.                                |
@@ -594,8 +626,8 @@ New items have some limits:
   in code, or a mod copied in by hand, SGMod writes the file itself and logs a
   warning. Until the next launch, the game keeps offering the item after the
   player has it.
-- Modifiers change attributes. For an effect that does anything else, such as
-  granting an ability, build it in Unreal Editor. See "Items, effects and
+- A declared effect changes attributes and grants abilities and tags. A new
+  ability is a Blueprint you build in Unreal Editor. See "Items, effects and
   Blueprints of your own" below.
 - New items exist only while the game runs. SGMod adds them again each time the
   game starts.

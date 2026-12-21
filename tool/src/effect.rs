@@ -7,10 +7,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use retoc::iostore_writer::IoStoreWriter;
 use retoc::legacy_asset::{
-    FLegacyPackageHeader, FMinimalName, FPackageNameMap, FSerializedAssetBundle,
+    FLegacyPackageHeader, FMinimalName, FObjectImport, FPackageNameMap, FSerializedAssetBundle,
 };
 use retoc::logging::Log;
 use retoc::version::EngineVersion;
+use retoc::zen::FPackageIndex;
 use retoc::{UEPath, build_verse_cell_store, zen_asset_conversion};
 use serde::Deserialize;
 
@@ -25,13 +26,17 @@ const CONTAINER_EXTENSIONS: [&str; 3] = ["utoc", "ucas", "pak"];
 
 const TEMPLATE_HEADER: &[u8] = include_bytes!("../assets/effect.uasset");
 const TEMPLATE_EXPORTS: &[u8] = include_bytes!("../assets/effect.uexp");
+const CURVES_HEADER: &[u8] = include_bytes!("../assets/curves.uasset");
+const PACKAGE_TAG: [u8; 4] = [0xc1, 0x83, 0x2a, 0x9e];
 
 const CLASS_EXPORT_END: usize = 0x68;
-const MODIFIERS_START: usize = 0x6e;
 const MAGNITUDE_START: usize = 0x96;
 const VALUE_START: usize = 0x9b;
 const VALUE_END: usize = 0x9f;
+/// The end of the magnitude's empty curve reference, which follows its value.
+const CURVE_END: usize = 0xa2;
 const MODIFIER_END: usize = 0x14b;
+const SUPER_IMPORT: usize = 3;
 const SHARED_SET_IMPORT: usize = 4;
 
 const ATTRIBUTE_NAME: usize = 1;
@@ -71,7 +76,21 @@ impl Operation {
 pub struct Modifier {
     pub attribute: String,
     pub operation: Operation,
-    pub value: f32,
+    pub value: Magnitude,
+}
+
+/// A modifier's number: one for every level of the item, or one per level from level 1.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum Magnitude {
+    Fixed(f32),
+    PerLevel(Vec<f32>),
+}
+
+impl From<f32> for Magnitude {
+    fn from(value: f32) -> Self {
+        Magnitude::Fixed(value)
+    }
 }
 
 /// A cooked asset as its header file and exports file.
@@ -91,14 +110,61 @@ fn package_path(mod_name: &str, item: &str) -> String {
     format!("/Game/Mods/{mod_name}/Generated/{item}_Effect")
 }
 
-/// Builds the effect class `<item>_Effect_C` in its own package.
+/// What an item's generated effect does to whoever has the item.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Effect {
+    pub modifiers: Vec<Modifier>,
+    /// Full paths of gameplay ability classes the effect grants, such as "/Game/A/GA_Dash.GA_Dash_C".
+    pub abilities: Vec<String>,
+    /// Gameplay tags the effect grants.
+    pub tags: Vec<String>,
+}
+
+const ABILITIES_COMPONENT: &str = "AbilitiesGameplayEffectComponent";
+const TAGS_COMPONENT: &str = "TargetTagsGameplayEffectComponent";
+const ABILITIES_PACKAGE: &str = "/Script/GameplayAbilities";
+const CLASS_IMPORT: usize = 2;
+const DEFAULTS_TEMPLATE_IMPORT: usize = 5;
+const CORE_PACKAGE_IMPORT: usize = 6;
+/// RF_Public, RF_Transactional and RF_ArchetypeObject.
+const COMPONENT_FLAGS: u32 = 0x29;
+const CLASS_EXPORT: i32 = 1;
+const DEFAULTS_EXPORT: i32 = 2;
+
+/// A name as the engine stores it: without a trailing `_<number>`, and that number plus one, or zero.
+fn split_number(name: &str) -> (&str, i32) {
+    if let Some((base, digits)) = name.rsplit_once('_')
+        && !digits.is_empty()
+        && digits.bytes().all(|byte| byte.is_ascii_digit())
+        && (digits == "0" || !digits.starts_with('0'))
+        && let Ok(number) = digits.parse::<i32>()
+    {
+        return (base, number + 1);
+    }
+    (name, 0)
+}
+
+/// Builds the effect class `<item>_Effect_C` in its own package, and a curve table beside it when a modifier has a
+/// number per level; each comes with its package path.
 ///
 /// # Errors
 ///
-/// Fails when there are no modifiers or the game has no attribute of a modifier's name.
-pub fn asset(mod_name: &str, item: &str, modifiers: &[Modifier]) -> Result<Asset> {
-    if modifiers.is_empty() {
-        bail!("the effect of {item} has no modifiers");
+/// Fails when the effect does nothing, the game has no attribute of a modifier's name, a list of numbers is empty,
+/// or an ability is not a class path.
+pub fn assets(mod_name: &str, item: &str, effect: &Effect) -> Result<Vec<(String, Asset)>> {
+    let modifiers = &effect.modifiers;
+    if modifiers.is_empty() && effect.abilities.is_empty() && effect.tags.is_empty() {
+        bail!("the effect of {item} has no modifiers, abilities or tags");
+    }
+    let curves: Vec<&[f32]> = modifiers
+        .iter()
+        .filter_map(|modifier| match &modifier.value {
+            Magnitude::PerLevel(values) => Some(values.as_slice()),
+            Magnitude::Fixed(_) => None,
+        })
+        .collect();
+    if curves.iter().any(|values| values.is_empty()) {
+        bail!("the effect of {item} has a modifier with an empty list of numbers");
     }
     let mut attributes: Vec<&str> = Vec::new();
     let mut sets = Vec::new();
@@ -112,21 +178,72 @@ pub fn asset(mod_name: &str, item: &str, modifiers: &[Modifier]) -> Result<Asset
             attributes.push(name);
         }
     }
+    let mut abilities = Vec::new();
+    for path in &effect.abilities {
+        let split = path
+            .rsplit_once('.')
+            .filter(|(package, class)| package.starts_with('/') && !class.is_empty());
+        let Some((package, class)) = split else {
+            bail!(
+                "the effect of {item} grants {path:?}, which is not a class path such as \"/Game/A/GA_Dash.GA_Dash_C\""
+            );
+        };
+        abilities.push((package, class));
+    }
+    let mut tag_names: Vec<&str> = Vec::new();
+    for tag in &effect.tags {
+        let base = split_number(tag).0;
+        if tag.is_empty() {
+            bail!("the effect of {item} grants an empty tag");
+        }
+        if !tag_names.contains(&base) {
+            tag_names.push(base);
+        }
+    }
+
     let mut header = FLegacyPackageHeader::deserialize(
         &mut Cursor::new(TEMPLATE_HEADER),
         Some(ENGINE.package_file_version()),
     )
     .context("reading the effect template")?;
-    let player_set_import = header.imports.len();
-    let set_import = |set: &str| {
-        let import = if set == PLAYER_SET {
-            player_set_import
-        } else {
-            SHARED_SET_IMPORT
-        };
-        -(import as i32) - 1
-    };
-    let name_index = |attribute: &str| {
+
+    // Names that export data uses come first: the template's, then the other attributes, the curve rows and the tags.
+    let other_attributes = attributes.len().saturating_sub(1);
+    let first_row_name = FIRST_IMPORT_NAME + other_attributes;
+    let first_tag_name = first_row_name + curves.len();
+    let added = other_attributes + curves.len() + tag_names.len();
+    let package = package_path(mod_name, item);
+    let mut names = header.name_map.copy_raw_names();
+    if let Some(first) = attributes.first() {
+        names[ATTRIBUTE_NAME] = first.to_string();
+    }
+    names[CLASS_NAME] = format!("{item}_Effect_C");
+    names[DEFAULTS_NAME] = format!("Default__{item}_Effect_C");
+    names[PACKAGE_NAME] = package.clone();
+    let front = attributes
+        .iter()
+        .skip(1)
+        .map(|attribute| attribute.to_string())
+        .chain((0..curves.len()).map(row_name))
+        .chain(tag_names.iter().map(|tag| tag.to_string()));
+    for (offset, name) in front.enumerate() {
+        names.insert(FIRST_IMPORT_NAME + offset, name);
+    }
+    header.name_map = FPackageNameMap::create_from_names(names);
+    for import in &mut header.imports {
+        for name in [
+            &mut import.class_package,
+            &mut import.class_name,
+            &mut import.object_name,
+        ] {
+            if name.index as usize >= FIRST_IMPORT_NAME {
+                name.index += added as i32;
+            }
+        }
+    }
+    header.summary.package_name = package.clone();
+    header.summary.names_referenced_from_export_data_count += added as i32;
+    let attribute_name = |attribute: &str| {
         let position = attributes
             .iter()
             .position(|name| *name == attribute)
@@ -138,10 +255,100 @@ pub fn asset(mod_name: &str, item: &str, modifiers: &[Modifier]) -> Result<Asset
         }
     };
 
-    let mut exports = TEMPLATE_EXPORTS[..MODIFIERS_START - 4].to_vec();
-    exports.extend((modifiers.len() as i32).to_le_bytes());
+    // Each import is added once and named by its index as export data writes it.
+    let core = header.imports[CORE_PACKAGE_IMPORT].class_package;
+    let package_class = header.imports[CORE_PACKAGE_IMPORT].class_name;
+    let class_class = header.imports[CLASS_IMPORT].class_name;
+    let import = |header: &mut FLegacyPackageHeader,
+                  class_package: FMinimalName,
+                  class_name: FMinimalName,
+                  outer: i32,
+                  name: &str| {
+        let object_name = header.name_map.store(name);
+        header.imports.push(FObjectImport {
+            class_package,
+            class_name,
+            outer_index: FPackageIndex { index: outer },
+            object_name,
+            is_optional: false,
+        });
+        -(header.imports.len() as i32)
+    };
+    let shared_set = -(SHARED_SET_IMPORT as i32) - 1;
+    let player_set = if sets.contains(&PLAYER_SET) {
+        let outer = header.imports[SHARED_SET_IMPORT].outer_index.index;
+        import(&mut header, core, class_class, outer, PLAYER_SET)
+    } else {
+        0
+    };
+    let curves_package = format!("/Game/Mods/{mod_name}/Generated/{item}_Curves");
+    let curves_import = if curves.is_empty() {
+        0
+    } else {
+        let outer = import(&mut header, core, package_class, 0, &curves_package);
+        let engine = header.name_map.store("/Script/Engine");
+        let class = header.name_map.store("CurveTable");
+        import(&mut header, engine, class, outer, &format!("{item}_Curves"))
+    };
+    let mut component_imports = Vec::new();
+    let mut ability_imports = Vec::new();
+    if !abilities.is_empty() || !tag_names.is_empty() {
+        let library = import(&mut header, core, package_class, 0, ABILITIES_PACKAGE);
+        let library_name = header.name_map.store(ABILITIES_PACKAGE);
+        let component = |header: &mut FLegacyPackageHeader, name: &str| {
+            let class = import(header, core, class_class, library, name);
+            let class_name = header.name_map.store(name);
+            let defaults = import(
+                header,
+                library_name,
+                class_name,
+                library,
+                &format!("Default__{name}"),
+            );
+            (class, defaults)
+        };
+        if !abilities.is_empty() {
+            component_imports.push((
+                ABILITIES_COMPONENT,
+                component(&mut header, ABILITIES_COMPONENT),
+            ));
+        }
+        if !tag_names.is_empty() {
+            component_imports.push((TAGS_COMPONENT, component(&mut header, TAGS_COMPONENT)));
+        }
+        for (ability_package, class) in &abilities {
+            let script = ability_package.starts_with("/Script/");
+            let outer = import(&mut header, core, package_class, 0, ability_package);
+            let (class_package, class_name) = if script {
+                (core, class_class)
+            } else {
+                (
+                    header.name_map.store("/Script/Engine"),
+                    header.name_map.store("BlueprintGeneratedClass"),
+                )
+            };
+            ability_imports.push(import(&mut header, class_package, class_name, outer, class));
+        }
+    }
+
+    let mut exports = TEMPLATE_EXPORTS[..CLASS_EXPORT_END].to_vec();
+    let has_components = !component_imports.is_empty();
+    exports.extend(match (modifiers.is_empty(), has_components) {
+        (false, false) => &[0x06, 0x03][..],
+        (false, true) => &[0x06, 0x02, 0x1e, 0x03][..],
+        (true, _) => &[0x25, 0x03][..],
+    });
+    if !modifiers.is_empty() {
+        exports.extend((modifiers.len() as i32).to_le_bytes());
+    }
+    let mut row = 0;
     for (modifier, set) in modifiers.iter().zip(&sets) {
         let additive = modifier.operation == Operation::Add;
+        let set_import = if *set == PLAYER_SET {
+            player_set
+        } else {
+            shared_set
+        };
         exports.extend(if additive {
             &[0x80, 0x0d, 0x02][..]
         } else {
@@ -152,57 +359,222 @@ pub fn asset(mod_name: &str, item: &str, modifiers: &[Modifier]) -> Result<Asset
         exports.extend(modifier.attribute.bytes());
         exports.push(0);
         exports.extend(1i32.to_le_bytes());
-        exports.extend((name_index(&modifier.attribute) as i32).to_le_bytes());
+        exports.extend((attribute_name(&modifier.attribute) as i32).to_le_bytes());
         exports.extend(0i32.to_le_bytes());
-        exports.extend(set_import(set).to_le_bytes());
-        exports.extend(set_import(set).to_le_bytes());
+        exports.extend(set_import.to_le_bytes());
+        exports.extend(set_import.to_le_bytes());
         if !additive {
             exports.push(modifier.operation.byte());
         }
         exports.extend(&TEMPLATE_EXPORTS[MAGNITUDE_START..VALUE_START]);
-        exports.extend(modifier.value.to_le_bytes());
-        exports.extend(&TEMPLATE_EXPORTS[VALUE_END..MODIFIER_END]);
-    }
-    let defaults_end = exports.len() + 4;
-    exports.extend(&TEMPLATE_EXPORTS[MODIFIER_END..]);
-
-    let package = package_path(mod_name, item);
-    let added = attributes.len() - 1;
-    let mut names = header.name_map.copy_raw_names();
-    names[ATTRIBUTE_NAME] = attributes[0].to_string();
-    names[CLASS_NAME] = format!("{item}_Effect_C");
-    names[DEFAULTS_NAME] = format!("Default__{item}_Effect_C");
-    names[PACKAGE_NAME] = package.clone();
-    for (offset, attribute) in attributes[1..].iter().enumerate() {
-        names.insert(FIRST_IMPORT_NAME + offset, attribute.to_string());
-    }
-    header.name_map = FPackageNameMap::create_from_names(names);
-    let moved = |name: &mut FMinimalName| {
-        if name.index as usize >= FIRST_IMPORT_NAME {
-            name.index += added as i32;
+        match &modifier.value {
+            Magnitude::Fixed(value) => {
+                exports.extend(value.to_le_bytes());
+                exports.extend(&TEMPLATE_EXPORTS[VALUE_END..CURVE_END]);
+            }
+            Magnitude::PerLevel(_) => {
+                exports.extend(1f32.to_le_bytes());
+                exports.extend([0x00, 0x05]);
+                exports.extend(curves_import.to_le_bytes());
+                exports.extend(((first_row_name + row) as i32).to_le_bytes());
+                exports.extend(0i32.to_le_bytes());
+                row += 1;
+            }
         }
-    };
-    for import in &mut header.imports {
-        moved(&mut import.class_package);
-        moved(&mut import.class_name);
-        moved(&mut import.object_name);
+        exports.extend(&TEMPLATE_EXPORTS[CURVE_END..MODIFIER_END]);
     }
-    if sets.contains(&PLAYER_SET) {
-        let mut import = header.imports[SHARED_SET_IMPORT].clone();
-        import.object_name = header.name_map.store(PLAYER_SET);
-        header.imports.push(import);
+    if has_components {
+        exports.extend((component_imports.len() as i32).to_le_bytes());
+        for index in 0..component_imports.len() {
+            exports.extend((DEFAULTS_EXPORT + 1 + index as i32).to_le_bytes());
+        }
     }
-    header.summary.package_name = package;
-    header.summary.names_referenced_from_export_data_count += added as i32;
+    exports.extend([0; 4]);
+    let defaults_end = exports.len();
 
+    let mut component_ends = Vec::new();
+    for (name, _) in &component_imports {
+        if *name == ABILITIES_COMPONENT {
+            exports.extend([0x00, 0x03]);
+            exports.extend((ability_imports.len() as i32).to_le_bytes());
+            for ability in &ability_imports {
+                exports.extend([0x80, 0x09, 0x08]);
+                exports.extend(ability.to_le_bytes());
+                exports.extend([0x00, 0x07]);
+                exports.extend(1f32.to_le_bytes());
+                exports.extend([0x80, 0x05, 0x03, 0x80, 0x03, 0x01]);
+                exports.extend((-1i32).to_le_bytes());
+            }
+        } else {
+            exports.extend([0x00, 0x03, 0x00, 0x05]);
+            for _ in 0..2 {
+                exports.extend((effect.tags.len() as i32).to_le_bytes());
+                for tag in &effect.tags {
+                    let (base, number) = split_number(tag);
+                    let position = tag_names.iter().position(|name| *name == base).unwrap_or(0);
+                    exports.extend(((first_tag_name + position) as i32).to_le_bytes());
+                    exports.extend(number.to_le_bytes());
+                }
+            }
+        }
+        exports.extend([0; 4]);
+        component_ends.push(exports.len());
+    }
+    exports.extend(PACKAGE_TAG);
+
+    // Per export: what must be serialized and created before it is serialized, then before it is created.
+    let template_defaults = header.exports[1].clone();
+    let mut dependencies: Vec<[Vec<i32>; 4]> = vec![
+        [
+            vec![-(SUPER_IMPORT as i32) - 1],
+            vec![],
+            vec![-(CLASS_IMPORT as i32) - 1, -1],
+            vec![],
+        ],
+        [
+            vec![],
+            vec![],
+            vec![CLASS_EXPORT, -(DEFAULTS_TEMPLATE_IMPORT as i32) - 1],
+            vec![],
+        ],
+    ];
+    if curves_import != 0 {
+        dependencies[1][1].push(curves_import);
+    }
     header.exports[0].serial_offset = 0;
     header.exports[0].serial_size = CLASS_EXPORT_END as i64;
     header.exports[1].serial_offset = CLASS_EXPORT_END as i64;
     header.exports[1].serial_size = (defaults_end - CLASS_EXPORT_END) as i64;
+    let mut start = defaults_end;
+    for (index, ((name, (class, defaults)), end)) in
+        component_imports.iter().zip(&component_ends).enumerate()
+    {
+        dependencies[1][1].push(DEFAULTS_EXPORT + 1 + index as i32);
+        let created_first = if *name == ABILITIES_COMPONENT {
+            ability_imports.clone()
+        } else {
+            vec![]
+        };
+        dependencies.push([
+            vec![DEFAULTS_EXPORT],
+            created_first,
+            vec![*class, *defaults],
+            vec![DEFAULTS_EXPORT],
+        ]);
+        let mut export = template_defaults.clone();
+        export.class_index = FPackageIndex { index: *class };
+        export.super_index = FPackageIndex::create_null();
+        export.template_index = FPackageIndex { index: *defaults };
+        export.outer_index = FPackageIndex {
+            index: DEFAULTS_EXPORT,
+        };
+        export.object_name = header.name_map.store(&format!("{name}_0"));
+        export.object_flags = COMPONENT_FLAGS;
+        export.serial_offset = start as i64;
+        export.serial_size = (*end - start) as i64;
+        header.exports.push(export);
+        start = *end;
+    }
+    header.preload_dependencies.clear();
+    for (export, lists) in header.exports.iter_mut().zip(&dependencies) {
+        export.first_export_dependency_index = header.preload_dependencies.len() as i32;
+        export.serialize_before_serialize_dependencies = lists[0].len() as i32;
+        export.create_before_serialize_dependencies = lists[1].len() as i32;
+        export.serialize_before_create_dependencies = lists[2].len() as i32;
+        export.create_before_create_dependencies = lists[3].len() as i32;
+        for index in lists.iter().flatten() {
+            header
+                .preload_dependencies
+                .push(FPackageIndex { index: *index });
+        }
+    }
+
     let mut written = Cursor::new(Vec::new());
     header
         .serialize(&mut written, None, &Log::no_log())
         .context("writing the effect's header")?;
+    let built_effect = Asset {
+        header: written.into_inner(),
+        exports,
+    };
+    let mut built = vec![(package, built_effect)];
+    if !curves.is_empty() {
+        let table = curve_table(&curves_package, item, &curves)?;
+        built.push((curves_package, table));
+    }
+    Ok(built)
+}
+
+fn row_name(row: usize) -> String {
+    format!("Row{row}")
+}
+
+/// A curve table with one row per list in `curves`, each a line through its numbers at levels 1, 2 and so on.
+fn curve_table(package: &str, item: &str, curves: &[&[f32]]) -> Result<Asset> {
+    const ROW_NAME: usize = 0;
+    const TABLE_NAME: usize = 1;
+    const TABLE_PACKAGE_NAME: usize = 2;
+    const FIRST_TABLE_IMPORT_NAME: usize = 3;
+    const RICH_CURVES: u8 = 2;
+
+    let mut exports = vec![0x00, 0x01, 0, 0, 0, 0];
+    exports.extend((curves.len() as i32).to_le_bytes());
+    exports.push(RICH_CURVES);
+    for (row, values) in curves.iter().enumerate() {
+        let name = if row == 0 {
+            ROW_NAME
+        } else {
+            FIRST_TABLE_IMPORT_NAME + row - 1
+        };
+        exports.extend((name as i32).to_le_bytes());
+        exports.extend(0i32.to_le_bytes());
+        exports.extend([0x00, 0x09]);
+        exports.extend((values.len() as i32).to_le_bytes());
+        for (index, value) in values.iter().enumerate() {
+            exports.extend([0, 0, 0]);
+            exports.extend((index as f32 + 1.0).to_le_bytes());
+            exports.extend(value.to_le_bytes());
+            exports.extend([0; 16]);
+        }
+        exports.extend(f32::MAX.to_le_bytes());
+        exports.extend([0x04, 0x03]);
+    }
+    let table_end = exports.len();
+    exports.extend(PACKAGE_TAG);
+
+    let mut header = FLegacyPackageHeader::deserialize(
+        &mut Cursor::new(CURVES_HEADER),
+        Some(ENGINE.package_file_version()),
+    )
+    .context("reading the curve table template")?;
+    let added = curves.len() - 1;
+    let mut names = header.name_map.copy_raw_names();
+    names[ROW_NAME] = row_name(0);
+    names[TABLE_NAME] = format!("{item}_Curves");
+    names[TABLE_PACKAGE_NAME] = package.to_string();
+    for row in 1..curves.len() {
+        names.insert(FIRST_TABLE_IMPORT_NAME + row - 1, row_name(row));
+    }
+    header.name_map = FPackageNameMap::create_from_names(names);
+    for import in &mut header.imports {
+        for name in [
+            &mut import.class_package,
+            &mut import.class_name,
+            &mut import.object_name,
+        ] {
+            if name.index as usize >= FIRST_TABLE_IMPORT_NAME {
+                name.index += added as i32;
+            }
+        }
+    }
+    header.summary.package_name = package.to_string();
+    header.summary.names_referenced_from_export_data_count += added as i32;
+    header.exports[0].serial_offset = 0;
+    header.exports[0].serial_size = table_end as i64;
+    let mut written = Cursor::new(Vec::new());
+    header
+        .serialize(&mut written, None, &Log::no_log())
+        .context("writing the curve table's header")?;
     Ok(Asset {
         header: written.into_inner(),
         exports,
@@ -238,35 +610,44 @@ struct ContentItem {
 enum ContentEffect {
     #[allow(dead_code)]
     Class(String),
-    Declared {
-        modifiers: Vec<ContentModifier>,
-    },
+    Declared(ContentDeclared),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentDeclared {
+    #[serde(default)]
+    modifiers: Vec<ContentModifier>,
+    #[serde(default)]
+    abilities: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContentModifier {
     attribute: String,
-    add: Option<f32>,
-    multiply: Option<f32>,
-    multiply_compound: Option<f32>,
+    add: Option<Magnitude>,
+    multiply: Option<Magnitude>,
+    multiply_compound: Option<Magnitude>,
     #[serde(rename = "override")]
-    replace: Option<f32>,
-    add_final: Option<f32>,
+    replace: Option<Magnitude>,
+    add_final: Option<Magnitude>,
 }
 
 impl ContentModifier {
     fn modifier(&self, item: &str) -> Result<Modifier> {
         let given = [
-            (Operation::Add, self.add),
-            (Operation::Multiply, self.multiply),
-            (Operation::MultiplyCompound, self.multiply_compound),
-            (Operation::Override, self.replace),
-            (Operation::AddFinal, self.add_final),
+            (Operation::Add, &self.add),
+            (Operation::Multiply, &self.multiply),
+            (Operation::MultiplyCompound, &self.multiply_compound),
+            (Operation::Override, &self.replace),
+            (Operation::AddFinal, &self.add_final),
         ];
-        let mut values = given
-            .iter()
-            .filter_map(|(operation, value)| value.map(|value| (*operation, value)));
+        let mut values = given.iter().filter_map(|(operation, value)| {
+            value.as_ref().map(|value| (*operation, value.clone()))
+        });
         match (values.next(), values.next()) {
             (Some((operation, value)), None) => Ok(Modifier {
                 attribute: self.attribute.clone(),
@@ -308,28 +689,35 @@ pub fn generate(project: &Project) -> Result<Generated> {
         .join(container_name(name))
         .with_extension("utoc");
     let content_path = project.root.join(CONTENT_FILE);
-    let mut assets = Vec::new();
+    let mut containers = Vec::new();
+    let mut effects = 0;
     if content_path.is_file() {
         let text = std::fs::read_to_string(&content_path)
             .with_context(|| format!("could not read {}", content_path.display()))?;
         let content: Content = serde_json::from_str(&text)
             .with_context(|| format!("{} is not valid content", content_path.display()))?;
         for item in &content.items {
-            if let Some(ContentEffect::Declared { modifiers }) = &item.effect {
-                let modifiers = modifiers
+            if let Some(ContentEffect::Declared(declared)) = &item.effect {
+                let modifiers = declared
+                    .modifiers
                     .iter()
                     .map(|modifier| modifier.modifier(&item.id))
                     .collect::<Result<Vec<_>>>()
                     .with_context(|| content_path.display().to_string())?;
-                let built = asset(name, &item.id, &modifiers)
+                let effect = Effect {
+                    modifiers,
+                    abilities: declared.abilities.clone(),
+                    tags: declared.tags.clone(),
+                };
+                let built = assets(name, &item.id, &effect)
                     .with_context(|| content_path.display().to_string())?;
-                assets.push((package_path(name, &item.id), built));
+                effects += 1;
+                containers.extend(built);
             }
         }
     }
-    let effects = assets.len();
     let mut changed = false;
-    if assets.is_empty() {
+    if containers.is_empty() {
         for extension in CONTAINER_EXTENSIONS {
             let file = container.with_extension(extension);
             if file.is_file() {
@@ -348,7 +736,7 @@ pub fn generate(project: &Project) -> Result<Generated> {
     std::fs::create_dir_all(&staging)
         .with_context(|| format!("could not create {}", staging.display()))?;
     let staged = staging.join(container.file_name().unwrap_or_default());
-    let copied = write_container(&staged, &assets).and_then(|()| {
+    let copied = write_container(&staged, &containers).and_then(|()| {
         std::fs::create_dir_all(project.paks_dir())?;
         for extension in CONTAINER_EXTENSIONS {
             let bytes = std::fs::read(staged.with_extension(extension))?;
@@ -429,11 +817,22 @@ pub fn write_container(utoc: &Path, assets: &[(String, Asset)]) -> Result<()> {
 mod tests {
     use super::*;
 
+    fn only(modifiers: &[Modifier]) -> Effect {
+        Effect {
+            modifiers: modifiers.to_vec(),
+            ..Effect::default()
+        }
+    }
+
+    fn asset(mod_name: &str, item: &str, modifiers: &[Modifier]) -> Result<Asset> {
+        Ok(assets(mod_name, item, &only(modifiers))?.remove(0).1)
+    }
+
     fn crit(operation: Operation) -> Modifier {
         Modifier {
             attribute: "CritChance".to_string(),
             operation,
-            value: 7.0,
+            value: Magnitude::Fixed(7.0),
         }
     }
 
@@ -468,7 +867,7 @@ mod tests {
             Modifier {
                 attribute: "MaxHealth".to_string(),
                 operation: Operation::Multiply,
-                value: 1.5,
+                value: Magnitude::Fixed(1.5),
             },
             crit(Operation::Override),
         ];
@@ -511,7 +910,7 @@ mod tests {
         let unknown = Modifier {
             attribute: "Charm".to_string(),
             operation: Operation::Add,
-            value: 1.0,
+            value: Magnitude::Fixed(1.0),
         };
         let error = asset("MyMod", "Gale", &[unknown]).unwrap_err().to_string();
         assert!(
@@ -525,7 +924,7 @@ mod tests {
         let strength = Modifier {
             attribute: "Strength".to_string(),
             operation: Operation::Add,
-            value: 2.0,
+            value: Magnitude::Fixed(2.0),
         };
         let built = asset("MyMod", "Might", &[crit(Operation::Add), strength]).unwrap();
         let header = FLegacyPackageHeader::deserialize(
@@ -594,15 +993,192 @@ mod tests {
     }
 
     #[test]
+    fn a_number_per_level_becomes_a_curve_table_the_effect_reads() {
+        let levels = |attribute: &str, values: &[f32]| Modifier {
+            attribute: attribute.to_string(),
+            operation: Operation::Add,
+            value: Magnitude::PerLevel(values.to_vec()),
+        };
+        let one = assets(
+            "MyMod",
+            "Gale",
+            &only(&[levels("CritChance", &[0.04, 0.048])]),
+        )
+        .unwrap();
+        assert_eq!(one[1].0, "/Game/Mods/MyMod/Generated/Gale_Curves");
+        assert_eq!(
+            one[1].1.exports,
+            include_bytes!("../tests/fixtures/curves_one.uexp")
+        );
+
+        let modifiers = [
+            levels("AttackSpeedMultiplier", &[0.04, 0.044]),
+            crit(Operation::Add),
+            levels("EnergyCostMultiplier", &[0.96, 0.956]),
+        ];
+        let two = assets("MyMod", "Gale", &only(&modifiers)).unwrap();
+        let mut expected = include_bytes!("../tests/fixtures/curves_two.uexp").to_vec();
+        expected[0x55] = 3;
+        assert_eq!(two[1].1.exports, expected);
+
+        let version = Some(ENGINE.package_file_version());
+        let effect =
+            FLegacyPackageHeader::deserialize(&mut Cursor::new(&two[0].1.header), version).unwrap();
+        let names = effect.name_map.copy_raw_names();
+        assert_eq!(
+            &names[FIRST_IMPORT_NAME..FIRST_IMPORT_NAME + 4],
+            ["CritChance", "EnergyCostMultiplier", "Row0", "Row1"]
+        );
+        assert_eq!(effect.summary.names_referenced_from_export_data_count, 11);
+        let table = effect.imports.last().unwrap();
+        assert_eq!(
+            effect.name_map.get(table.object_name).unwrap(),
+            "Gale_Curves"
+        );
+        assert_eq!(effect.name_map.get(table.class_name).unwrap(), "CurveTable");
+        let package = &effect.imports[(-table.outer_index.index - 1) as usize];
+        assert_eq!(
+            effect.name_map.get(package.object_name).unwrap(),
+            "/Game/Mods/MyMod/Generated/Gale_Curves"
+        );
+        let table_index = -(effect.imports.len() as i32);
+        assert!(
+            effect
+                .preload_dependencies
+                .contains(&FPackageIndex { index: table_index })
+        );
+        assert_eq!(effect.exports[1].create_before_serialize_dependencies, 1);
+        let reference = [&[0x00, 0x05][..], &table_index.to_le_bytes()].concat();
+        let found = two[0]
+            .1
+            .exports
+            .windows(6)
+            .filter(|window| *window == reference.as_slice())
+            .count();
+        assert_eq!(found, 2);
+
+        let curves =
+            FLegacyPackageHeader::deserialize(&mut Cursor::new(&two[1].1.header), version).unwrap();
+        assert_eq!(
+            curves.name_map.copy_raw_names()[..4],
+            [
+                "Row0",
+                "Gale_Curves",
+                "/Game/Mods/MyMod/Generated/Gale_Curves",
+                "Row1"
+            ]
+        );
+
+        assert!(assets("MyMod", "Gale", &only(&[levels("CritChance", &[])])).is_err());
+    }
+
+    #[test]
+    fn abilities_and_tags_become_components_of_the_effect() {
+        let version = Some(ENGINE.package_file_version());
+        let ability =
+            "/Game/GameplayAbilitySystem/Seeds/ProcSummon/GA_Seed_ProcSummon.GA_Seed_ProcSummon_C";
+        let grants = Effect {
+            abilities: vec![ability.to_string()],
+            ..Effect::default()
+        };
+        let built = assets("MyMod", "Summoner", &grants).unwrap().remove(0).1;
+        let header =
+            FLegacyPackageHeader::deserialize(&mut Cursor::new(&built.header), version).unwrap();
+        let ability_import = -(header.imports.len() as i32);
+        let class = header.imports.last().unwrap();
+        assert_eq!(
+            header.name_map.get(class.object_name).unwrap(),
+            "GA_Seed_ProcSummon_C"
+        );
+        assert_eq!(
+            header.name_map.get(class.class_name).unwrap(),
+            "BlueprintGeneratedClass"
+        );
+        let game = include_bytes!("../tests/fixtures/effect_ability.uexp");
+        let mut component = game[..33].to_vec();
+        component[9..13].copy_from_slice(&ability_import.to_le_bytes());
+        let defaults = [0x25, 0x03, 1, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(
+            built.exports[CLASS_EXPORT_END..],
+            [&defaults[..], &component[..], &PACKAGE_TAG[..]].concat()
+        );
+        assert_eq!(header.exports.len(), 3);
+        let export = &header.exports[2];
+        assert_eq!(
+            header.name_map.get(export.object_name).unwrap(),
+            "AbilitiesGameplayEffectComponent_0"
+        );
+        assert_eq!(
+            (export.outer_index.index, export.serial_size),
+            (DEFAULTS_EXPORT, 33)
+        );
+        let first = export.first_export_dependency_index as usize;
+        let lists: Vec<i32> = header.preload_dependencies[first..]
+            .iter()
+            .map(|index| index.index)
+            .collect();
+        let component_class = export.class_index.index;
+        assert_eq!(
+            lists,
+            [
+                DEFAULTS_EXPORT,
+                ability_import,
+                component_class,
+                export.template_index.index,
+                DEFAULTS_EXPORT
+            ]
+        );
+        assert_eq!(header.exports[1].create_before_serialize_dependencies, 1);
+
+        let tagged = Effect {
+            modifiers: vec![crit(Operation::Add)],
+            tags: vec!["Gameplay.Untargetable".to_string()],
+            ..Effect::default()
+        };
+        let built = assets("MyMod", "Ghost", &tagged).unwrap().remove(0).1;
+        let header =
+            FLegacyPackageHeader::deserialize(&mut Cursor::new(&built.header), version).unwrap();
+        assert_eq!(
+            header.name_map.copy_raw_names()[FIRST_IMPORT_NAME],
+            "Gameplay.Untargetable"
+        );
+        assert_eq!(
+            built.exports[CLASS_EXPORT_END..CLASS_EXPORT_END + 4],
+            [0x06, 0x02, 0x1e, 0x03]
+        );
+        let game = include_bytes!("../tests/fixtures/effect_tag.uexp");
+        let mut component = game[0x95..0xb5].to_vec();
+        component[8] = FIRST_IMPORT_NAME as u8;
+        component[20] = FIRST_IMPORT_NAME as u8;
+        let start = (header.exports[2].serial_offset - header.exports[0].serial_offset) as usize;
+        assert_eq!(built.exports[start..start + 32], component);
+
+        assert_eq!(split_number("Stage_2"), ("Stage", 3));
+        assert_eq!(split_number("Stage_02"), ("Stage_02", 0));
+        assert!(assets("MyMod", "Empty", &Effect::default()).is_err());
+        let not_a_class = Effect {
+            abilities: vec!["GA_Dash".to_string()],
+            ..Effect::default()
+        };
+        assert!(assets("MyMod", "Dash", &not_a_class).is_err());
+    }
+
+    #[test]
     fn writes_a_container_with_its_pak() {
         let folder = tempfile::tempdir().unwrap();
         let utoc = folder.path().join("MyMod_Generated_P.utoc");
-        let built = asset("MyMod", "Gale", &[crit(Operation::Add)]).unwrap();
-        write_container(
-            &utoc,
-            &[("/Game/Mods/MyMod/Generated/Gale_Effect".to_string(), built)],
-        )
-        .unwrap();
+        let levels = Modifier {
+            attribute: "MaxHealth".to_string(),
+            operation: Operation::Add,
+            value: Magnitude::PerLevel(vec![10.0, 25.0]),
+        };
+        let effect = Effect {
+            modifiers: vec![crit(Operation::Add), levels],
+            abilities: vec!["/Game/A/GA_Dash.GA_Dash_C".to_string()],
+            tags: vec!["Gameplay.Untargetable".to_string()],
+        };
+        let built = assets("MyMod", "Gale", &effect).unwrap();
+        write_container(&utoc, &built).unwrap();
         for extension in ["utoc", "ucas", "pak"] {
             assert!(
                 utoc.with_extension(extension).metadata().unwrap().len() > 0,

@@ -237,6 +237,32 @@ mod tests {
     }
 
     #[test]
+    fn packages_the_effects_content_declares_and_installing_puts_them_in_the_game() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = new::create(parent.path(), "MyMod").unwrap();
+        std::fs::write(
+            root.join("content.json"),
+            r#"{ "items": [ { "id": "Gale", "kind": "seed",
+                 "effect": { "modifiers": [ { "attribute": "CritChance", "add": 5 } ] } } ] }"#,
+        )
+        .unwrap();
+        let path = build(&Project::find(&root).unwrap()).unwrap();
+        let names = entries(&path);
+        for extension in ["pak", "ucas", "utoc"] {
+            let name = format!("paks/MyMod_Generated_P.{extension}");
+            assert!(names.contains(&name), "{names:?}");
+        }
+        let (_folder, game) = crate::testing::game();
+        let installed = crate::install::install_mod(&std::fs::read(&path).unwrap(), &game).unwrap();
+        assert_eq!(installed.paks, 3);
+        assert!(
+            game.paks_dir()
+                .join("MyMod/MyMod_Generated_P.utoc")
+                .is_file()
+        );
+    }
+
+    #[test]
     fn the_same_project_packages_to_the_same_bytes() {
         let parent = tempfile::tempdir().unwrap();
         let root = new::create(parent.path(), "MyMod").unwrap();

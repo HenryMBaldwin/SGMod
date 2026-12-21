@@ -56,6 +56,20 @@ struct ContentItem {
     id: String,
     from: Option<String>,
     kind: Option<String>,
+    effect: Option<serde_json::Value>,
+}
+
+impl ContentItem {
+    /// The tags the item's declared effect grants.
+    fn effect_tags(&self) -> impl Iterator<Item = &str> {
+        self.effect
+            .as_ref()
+            .and_then(|effect| effect.get("tags"))
+            .and_then(|tags| tags.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|tag| tag.as_str())
+    }
 }
 
 /// Whether a mod can name a kind of item this: a letter, then letters, digits and underscores.
@@ -137,6 +151,11 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
             "GameplayTagList=(Tag=\"Item.{family}.{owner}_{}\",DevComment=\"SGMod {}\")",
             item.id, name
         ));
+        for tag in item.effect_tags() {
+            lines.push(format!(
+                "GameplayTagList=(Tag=\"{tag}\",DevComment=\"SGMod {name}\")"
+            ));
+        }
     }
     for kind in &content.kinds {
         if !is_kind_id(kind) || families.contains_key(kind) {
@@ -272,6 +291,21 @@ mod tests {
             "[/Script/GameplayTags.GameplayTagsList]\n\
              GameplayTagList=(Tag=\"Item.Seed.MyMod_Quickening\",DevComment=\"SGMod MyMod\")\n\
              GameplayTagList=(Tag=\"Item.Tree.MyMod_Blade\",DevComment=\"SGMod MyMod\")\n"
+        );
+    }
+
+    #[test]
+    fn an_effect_s_tags_are_listed_after_its_item() {
+        let (_folder, project, game) = setup(Some(
+            r#"{ "items": [ { "id": "Ghost", "kind": "seed",
+                 "effect": { "tags": ["MyMod.Ghostly"], "modifiers": [] } } ] }"#,
+        ));
+        let declared = declare(&project, &game).unwrap().unwrap();
+        assert_eq!(declared.added, 2);
+        assert!(
+            std::fs::read_to_string(&declared.file)
+                .unwrap()
+                .ends_with("GameplayTagList=(Tag=\"MyMod.Ghostly\",DevComment=\"SGMod MyMod\")\n")
         );
     }
 

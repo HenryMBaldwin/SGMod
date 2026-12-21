@@ -4,15 +4,162 @@
       "id": "Gale",
       "kind": "seed",
       "name": "Gale",
-      "description": "A seed with an effect of its own.",
       "unlock": false,
       "effect": {
         "modifiers": [
-          { "attribute": "CritChance", "add": 7 },
-          { "attribute": "MaxHealth", "multiply": 1.5 },
-          { "attribute": "CritMultiplier", "multiply_compound": 2 },
-          { "attribute": "MovementSpeed", "override": 900 },
-          { "attribute": "Strength", "add": 3 }
+          {
+            "attribute": "CritChance",
+            "add": 7
+          },
+          {
+            "attribute": "MaxHealth",
+            "multiply": 1.5
+          },
+          {
+            "attribute": "CritMultiplier",
+            "multiply_compound": 2
+          },
+          {
+            "attribute": "MovementSpeed",
+            "override": 900
+          },
+          {
+            "attribute": "Strength",
+            "add": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "Stack",
+      "kind": "seed",
+      "name": "Stack",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "MaxHealth",
+            "multiply": 1.5
+          },
+          {
+            "attribute": "MaxHealth",
+            "multiply": 1.5
+          },
+          {
+            "attribute": "CritMultiplier",
+            "multiply_compound": 1.5
+          },
+          {
+            "attribute": "CritMultiplier",
+            "multiply_compound": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "Levels",
+      "kind": "seed",
+      "name": "Levels",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "MaxEnergy",
+            "add": [10, 25, 40]
+          },
+          {
+            "attribute": "Luck",
+            "add": 1
+          },
+          {
+            "attribute": "MaxFatigue",
+            "multiply": [2, 3]
+          }
+        ]
+      }
+    },
+    {
+      "id": "Boon",
+      "kind": "blessing",
+      "name": "Boon",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Faith",
+            "add": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "Path",
+      "kind": "calling",
+      "name": "Path",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Intelligence",
+            "add": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": "Charm",
+      "kind": "relic",
+      "name": "Charm",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Stamina",
+            "add": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": "Maul",
+      "from": "weapon:Warhammer",
+      "name": "Maul",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": 48
+          }
+        ]
+      }
+    },
+    {
+      "id": "Summoner",
+      "kind": "seed",
+      "name": "Summoner",
+      "unlock": false,
+      "effect": {
+        "abilities": [
+          "/Game/GameplayAbilitySystem/Seeds/ProcSummon/GA_Seed_ProcSummon.GA_Seed_ProcSummon_C"
+        ]
+      }
+    },
+    {
+      "id": "Ghost",
+      "kind": "seed",
+      "name": "Ghost",
+      "unlock": false,
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Luck",
+            "add": 2
+          }
+        ],
+        "tags": ["SGProbeEffect.Marked"],
+        "abilities": [
+          "/Game/GameplayAbilitySystem/Seeds/ProcSummon/GA_Seed_ProcSummon.GA_Seed_ProcSummon_C"
         ]
       }
     }
