@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeEffect",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Equips a new seed whose gameplay effect was generated with no editor and records the player's crit chance. Run with SGTestRoom.",
+  "dependencies": []
+}
