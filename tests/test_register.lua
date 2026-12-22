@@ -117,6 +117,19 @@ return {
     },
 
     {
+        "a plain weapon adds no stats but the ones it sets",
+        function(stub)
+            allow_construction(stub)
+            stub.objects["/Script/NinjaGarden.NG_TreeItemAsset"] = stub.object("NG_TreeItemAsset", "Class")
+            require("sgmod")
+            local clone = require("sgmod.register.clone")
+            local item = assert(clone.item(nil, { id = "Blade", kind = "weapon", set = { Strength = 3 } }))
+            assert(item.object.Strength == 3 and item.object.Faith == 0 and item.object.Swiftness == 0)
+            assert(item.object.Finesse == nil)
+        end,
+    },
+
+    {
         "a class takes its relic, passive and flavor",
         function(stub)
             allow_construction(stub)

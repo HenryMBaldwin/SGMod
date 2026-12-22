@@ -42,6 +42,7 @@ local PLAIN_CLASSES = {
     class = game_paths.classes.class_asset,
 }
 
+local WEAPON_STATS = { "Strength", "Faith", "Intelligence", "Resilience", "Stamina", "Swiftness" }
 local WEAPON_CLASS_NAME = game_paths.short_name(game_paths.classes.weapon_asset)
 
 local function object_name(mod_name, id)
@@ -219,6 +220,12 @@ function Clone.make(owner, source, options)
             )
         if not util.valid(object) then
             error("StaticConstructObject returned no object")
+        end
+        if not source and options.kind == "weapon" then
+            -- A new weapon asset starts with 10 in each, and the game's weapons set them to 0.
+            for _, stat in ipairs(WEAPON_STATS) do
+                object[stat] = 0
+            end
         end
         apply(object, options, owner)
         return object
