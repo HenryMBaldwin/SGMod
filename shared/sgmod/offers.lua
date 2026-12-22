@@ -39,6 +39,7 @@ local Offers = {}
 ---@field kind SG.OfferKind
 ---@field fn fun(offer: SG.Offer)
 ---@field priority number
+---@field has (SG.Item|string)?
 ---@field owner string
 local OfferRule = {}
 OfferRule.__index = OfferRule
@@ -155,6 +156,8 @@ end
 -- write it back.
 local KINDS = {
     seed_chest = {
+        -- The chest rolls on the game of the player who opens it.
+        any_player = true,
         hook = function(run)
             return require("sgmod.hooks").blueprint(game_paths.functions.generate_loot_list, {
                 after = function(context)
@@ -417,11 +420,13 @@ run_rules = function(kind, source, held_count)
     offer.refilled = held_count ~= nil
     local before = spec.signature(offer)
     for _, rule in ipairs(rules[kind] or {}) do
-        local ok, err = pcall(rule.fn, offer)
-        if not ok then
-            log.core:error("%s's %s rule failed: %s", rule.owner, kind, tostring(err))
+        if rule.has == nil or require("sgmod.player").has(rule.has, offer.player) then
+            local ok, err = pcall(rule.fn, offer)
+            if not ok then
+                log.core:error("%s's %s rule failed: %s", rule.owner, kind, tostring(err))
+            end
+            offer.count = held_count or offer.count
         end
-        offer.count = held_count or offer.count
     end
     if spec.signature(offer) == before and not offer.filled then
         return
@@ -472,9 +477,10 @@ end
 
 ---@class SG.OfferRuleOptions
 ---@field priority number? Rules run from the lowest to the highest. Default 0.
+---@field has (SG.Item|string)? An item, or "<kind>:<id>". The rule runs only for a player who has it: the offer's player, or the local player for an offer with none.
 
---- Adds a rule that runs each time the game makes an offer of this kind. Chest and statue rules run on the host,
---- blessing_choices and shop rules on the game of the player they are for.
+--- Adds a rule that runs each time the game makes an offer of this kind. Statue rules run on the host, and
+--- seed_chest, blessing_choices and shop rules on the game of the player they are for.
 --- The rule changes offer.items in place: remove entries, reorder them, or put other items in.
 --- Each mod's rules run in turn on what the mods before it left.
 ---@param kind SG.OfferKind
@@ -495,12 +501,17 @@ function Offers.rule(kind, fn, options)
     arguments.check("sg.offers.rule", "options", options, "table", true)
     local priority = options and options.priority or 0
     arguments.check("sg.offers.rule", "options.priority", priority, "number")
+    local has = options and options.has
+    if has ~= nil and type(has) ~= "string" and not (type(has) == "table" and has.tag ~= nil) then
+        error('sg.offers.rule: options.has must be an item or "<kind>:<id>"', 2)
+    end
 
     local rule = setmetatable({
         active = true,
         kind = kind,
         fn = fn,
         priority = priority,
+        has = has,
         owner = require("sgmod.mod").find_name() or "unknown",
     }, OfferRule)
     rules[kind] = rules[kind] or {}

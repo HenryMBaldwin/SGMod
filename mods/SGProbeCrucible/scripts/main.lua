@@ -37,17 +37,19 @@ local seen_player = "no rule ran"
 
 sg.offers.rule("seed_chest", function(offer)
     seen_player = util.valid(offer.player) and "the chest's player" or "no player"
-    if sg.player.has("blessing:" .. mod.name .. "_Indecisive", offer.player) then
-        offer.count = offer.count + 2
-    end
-    if sg.player.has("blessing:" .. mod.name .. "_Restriction", offer.player) then
-        offer.count = offer.count - 1
-        offer.deities = {}
-        for index, id in ipairs(ALLOWED) do
-            offer.deities[index] = sg.content.deities.by_id(id)
-        end
-    end
 end)
+
+sg.offers.rule("seed_chest", function(offer)
+    offer.count = offer.count + 2
+end, { has = "blessing:" .. mod.name .. "_Indecisive" })
+
+sg.offers.rule("seed_chest", function(offer)
+    offer.count = offer.count - 1
+    offer.deities = {}
+    for index, id in ipairs(ALLOWED) do
+        offer.deities[index] = sg.content.deities.by_id(id)
+    end
+end, { has = "blessing:" .. mod.name .. "_Restriction" })
 
 -- Each case: its name, whether the chest has the game's By Ancient Decree, and the probe's blessings held.
 local CASES = {

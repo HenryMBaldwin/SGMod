@@ -257,6 +257,41 @@ return {
     },
 
     {
+        "a rule with has runs only for a player who has the item",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local sg = require("sgmod")
+            add_player_and_catalog(stub, {})
+            local blessing =
+                stub.object("Blessing", "NG_ItemAsset", { ItemTag = { TagName = FName("Item.Blessing.Indecisive") } })
+            local function player(equipped)
+                local state = stub.object("BP_PlayerState_C_9", "BP_PlayerState_C")
+                function state:GetEquippedItems()
+                    local wrapped = {}
+                    for index, object in ipairs(equipped) do
+                        wrapped[index] = stub.param(object)
+                    end
+                    return wrapped
+                end
+                return state
+            end
+            local runs = 0
+            sg.offers.rule("seed_chest", function()
+                runs = runs + 1
+            end, { has = { tag = "Item.Blessing.Indecisive" } })
+            for _, equipped in ipairs({ {}, { blessing } }) do
+                local chest, open = chest_with(stub, three_seeds(stub))
+                chest.PlayerStateRef = player(equipped)
+                chest.Tags = {}
+                open()
+            end
+            assert(runs == 1, runs)
+            local ok, err = pcall(sg.offers.rule, "seed_chest", function() end, { has = 4 })
+            assert(not ok and tostring(err):find("options.has must be an item", 1, true), tostring(err))
+        end,
+    },
+
+    {
         "rules run from the lowest priority, a failing rule is logged, and an unchanged offer is not written",
         function(stub)
             enable_blueprint_hooks(stub)

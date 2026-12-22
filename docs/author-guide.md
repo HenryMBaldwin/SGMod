@@ -1649,18 +1649,19 @@ end)
 An upgrade chest opened by a player with no seeds acts as a plain chest, and
 `upgrades` is false for it.
 
-`offer.player` is the state of the player the chest is for.
-`sg.player.has(item, offer.player)` says whether that player has an item, so a
-rule can belong to a blessing:
+A rule can belong to an item. With `has`, it runs only for a player who has that
+item, which is how the game's own blessings work: By Ancient Decree changes the
+chests of the player who holds it.
 
 ```lua
 -- A player with Indecisive sees two more seeds in their chests.
 sg.offers.rule("seed_chest", function(offer)
-    if sg.player.has("blessing:MyMod_Indecisive", offer.player) then
-        offer.count = offer.count + 2
-    end
-end)
+    offer.count = offer.count + 2
+end, { has = "blessing:MyMod_Indecisive" })
 ```
+
+`offer.player` is the state of the player the offer is for, and
+`sg.player.has(item, offer.player)` asks the same question inside a rule.
 
 With the game's By Ancient Decree, which takes 2 from the count, that player's
 chests show 3.

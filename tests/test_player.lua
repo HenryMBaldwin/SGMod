@@ -1,3 +1,5 @@
+---@diagnostic disable: missing-fields
+
 local function controller(stub, options)
     local world = stub.object(options.map or "L_Hub", "World")
     local state = options.state ~= false and stub.object("BP_PlayerState_C_0", "BP_PlayerState_C") or nil
