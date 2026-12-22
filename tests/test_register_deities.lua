@@ -187,6 +187,42 @@ return {
     },
 
     {
+        "a new statue gets the mesh of a deity that has a model",
+        function(stub)
+            settings(stub)
+            tag_library(stub, { [TAG] = true })
+            install_statue_copy()
+            local written = {}
+            local library = stub.object("Default__KismetStringTableLibrary", "KismetStringTableLibrary")
+            function library:GetTableId(asset)
+                return asset
+            end
+            function library:GetKeysFromStringTable()
+                return {}
+            end
+            function library:ImportTableFromCSVString(id, csv)
+                written[id] = csv
+                return true
+            end
+            stub.objects[paths.objects.string_table_library] = library
+            local models = stub.object("DeityModels", "StringTable")
+            stub.objects[STATUE_TABLE] = stub.object("DeityStatues", "StringTable")
+            stub.objects["/Game/Mods/SGMod/DeityModels.DeityModels"] = models
+            local options = {
+                id = OPTIONS.id,
+                name = OPTIONS.name,
+                statue = OPTIONS.statue,
+                blessings = OPTIONS.blessings,
+                model = "/Game/Mods/Storms/SM_Storm.SM_Storm",
+            }
+            assert(require("sgmod.register.deities").add("Storms", options))
+            local statue = stub.object("BP_Prayer_Statue_C_0", "BP_Prayer_Statue_C", { PrayerTagToText = {} })
+            stub.construct(paths.classes.prayer_statue, statue)
+            assert(written[models] == 'Key,SourceString\n"' .. TAG .. '","' .. options.model .. '"\n', written[models])
+        end,
+    },
+
+    {
         "the choice screen is given a deity's icon when it is told its deity",
         function(stub)
             settings(stub)
@@ -196,6 +232,8 @@ return {
             enable_blueprint_hooks(stub, SET_DEITY)
             local deities = require("sgmod.register.deities")
             assert(table.concat(deities.problems({ icon = "T_Storm" }), "; "):find("icon must be a texture", 1, true))
+            assert(table.concat(deities.problems({ symbol = 1 }), "; "):find("symbol must be a texture", 1, true))
+            assert(table.concat(deities.problems({ model = "SM" }), "; "):find("model must be a static mesh", 1, true))
             local rows
             local library = stub.object("Default__KismetStringTableLibrary", "KismetStringTableLibrary")
             function library:GetTableId()
@@ -218,15 +256,18 @@ return {
                 statue = OPTIONS.statue,
                 blessings = OPTIONS.blessings,
                 icon = "/Game/Mods/Storms/T_Storm.T_Storm",
+                symbol = "/Game/Mods/Storms/T_Symbol.T_Symbol",
             }
             local deity = assert(deities.add("Storms", options))
             assert(catalog.by_tag(TAG).blessing_icon == options.icon)
+            assert(catalog.by_tag(TAG).symbol == options.symbol)
             stub.call_hook(SET_DEITY)
             assert(rows == 'Key,SourceString\n"' .. TAG .. '","' .. options.icon .. '"\n', rows)
 
             deity:remove()
             assert(deities.add("Storms", OPTIONS))
             assert(catalog.by_tag(TAG).blessing_icon == catalog.by_id("heretic").blessing_icon)
+            assert(catalog.by_tag(TAG).symbol == catalog.by_id("heretic").symbol)
         end,
     },
 

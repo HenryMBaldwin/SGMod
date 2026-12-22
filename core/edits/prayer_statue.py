@@ -1,8 +1,14 @@
-"""Gives a deity the game does not know the statue of the game deity that a string table names for it."""
+"""Gives a deity the game does not know the mesh a string table names for it, or the statue of the game deity another names."""
 
 import copy
 
 TABLE_PACKAGE = "/Game/Mods/SGMod/DeityStatues"
+MODEL_TABLE_PACKAGE = "/Game/Mods/SGMod/DeityModels"
+# The Heretic's statue: a transform, a mesh component made with it, the component's mesh, and the end of the statue.
+PLAIN_TRANSFORM = 1075
+PLAIN_COMPONENT = 1174
+PLAIN_MESH = 1219
+PLAIN_END = 1458
 FUNCTION = "ExecuteUbergraph_BP_Prayer_Statue"
 FIRST_DEITY_CHECK = 6814
 UNKNOWN_DEITY = 7221
@@ -24,17 +30,56 @@ def edit(blueprint):
     def call(package, class_name, name, *parameters):
         return expression("EX_CallMath", StackNode=blueprint.function(package, class_name, name), Parameters=list(parameters))
 
-    def table():
-        asset = blueprint.asset(TABLE_PACKAGE, "/Script/Engine", "StringTable", TABLE_PACKAGE.rsplit("/", 1)[1])
+    def table(package=TABLE_PACKAGE):
+        asset = blueprint.asset(package, "/Script/Engine", "StringTable", package.rsplit("/", 1)[1])
         return call("/Script/Engine", "KismetStringTableLibrary", "GetTableId", expression("EX_ObjectConst", Value=asset))
 
     key = blueprint.local(FUNCTION, "SGMod_DeityKey", "StrProperty", 16)
     statue = blueprint.local(FUNCTION, "SGMod_DeityStatue", "StrProperty", 16)
     tag_name = call("/Script/GameplayTags", "BlueprintGameplayTagLibrary", "GetTagName", copy.deepcopy(deity_tag))
+    model = blueprint.local(FUNCTION, "SGMod_DeityModel", "StrProperty", 16)
+    set_mesh = copy.deepcopy(blueprint.at(FUNCTION, PLAIN_MESH))
+    mesh_call = set_mesh["AssignmentExpression"]
+    assert mesh_call["ContextExpression"]["VirtualFunctionName"] == "SetStaticMesh"
+    assert blueprint.at(FUNCTION, PLAIN_END)["$type"].endswith("EX_PopExecutionFlow, UAssetAPI")
+    loaded = call(
+        "/Script/Engine", "KismetSystemLibrary", "LoadAsset_Blocking", expression("EX_SoftObjectConst", Value=copy.deepcopy(model))
+    )
+    mesh_class = blueprint.native_class("/Script/Engine", "StaticMesh")
+    mesh_call["ContextExpression"]["Parameters"] = [expression("EX_DynamicCast", ClassPtr=mesh_class, Target=loaded)]
+    # The bytes the game skips when the component is missing: the cast and the load take 20 more than the mesh did.
+    mesh_call["Offset"] += 20
     unknown = Label()
+    by_name = Label()
     code = [
         named_statue := Label(),
         let(key, call("/Script/Engine", "KismetStringLibrary", "Conv_NameToString", tag_name)),
+        expression(
+            "EX_JumpIfNot",
+            CodeOffset=by_name,
+            BooleanExpression=call(
+                "/Script/Engine",
+                "KismetStringTableLibrary",
+                "IsRegisteredTableEntry",
+                table(MODEL_TABLE_PACKAGE),
+                copy.deepcopy(key),
+            ),
+        ),
+        let(
+            model,
+            call(
+                "/Script/Engine",
+                "KismetStringTableLibrary",
+                "GetTableEntrySourceString",
+                table(MODEL_TABLE_PACKAGE),
+                copy.deepcopy(key),
+            ),
+        ),
+        copy.deepcopy(blueprint.at(FUNCTION, PLAIN_TRANSFORM)),
+        copy.deepcopy(blueprint.at(FUNCTION, PLAIN_COMPONENT)),
+        set_mesh,
+        expression("EX_Jump", CodeOffset=PLAIN_END),
+        by_name,
         expression(
             "EX_JumpIfNot",
             CodeOffset=unknown,

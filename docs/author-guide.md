@@ -1180,6 +1180,8 @@ A deity is a statue to pray at and the blessings it offers. List yours in
 | `blessings` | What the statue offers. An id is one of your blessings, and `"<kind>:<id>"` is any item.               |
 | `prompt`    | The statue's whole prompt, if you want other words. Optional.                                          |
 | `icon`      | The texture in the middle of the choice screen, by full path. Optional.                                |
+| `symbol`    | The deity's `symbol` in `sg.content.deities`, a texture by full path. Optional.                        |
+| `model`     | A static mesh for the statue, by full path, such as `/Game/Mods/MyMod/SM_Storm.SM_Storm`. Optional.    |
 
 The game then treats the deity like its own. It picks it for statues after a
 stage, and praying there shows the usual choice screen with your blessings. The
@@ -1187,7 +1189,14 @@ screen shows four of them. The deity's tag is `Gameplay.Prayer.<your mod>_<id>`,
 and its id in `sg.content.deities` is `<your mod>_<id>`.
 
 Without `icon`, the choice screen shows the icon of the statue's deity. The
-Keeper has none.
+Keeper has none. Without `symbol`, the deity has the symbol of the statue's
+deity.
+
+With `model`, the statue is your mesh, standing where the game's would. Make it
+in centimetres with its base at the origin and its front along Y. The game's
+statues are one to two metres tall. Their material is
+`/Game/Props/M_Prop_Master`, with the textures `Base`, `Normal` and `ORM`, and
+an instance of it with your own textures works for yours.
 
 A blessing's `deity` says whose it is. A copy belongs to its source's deity
 until you give it yours. The card and sound of your deity's blessings are those
@@ -1559,6 +1568,18 @@ own, and returns its widget, or nil and a reason. Each widget you ticked as a
 variable is a field of it, such as `screen.Option1`. `sg.ui.on_click` returns a
 handle whose `remove()` stops the calls, or nil and a reason when the button's
 Blueprint has no click event. `sg.ui.close` closes the screen.
+
+For a list whose length you don't know ahead of time, make a widget Blueprint
+for one row and add rows to a panel of the screen:
+
+```lua
+local row = assert(sg.ui.create("/Game/Mods/MyMod/W_Row.W_Row_C"))
+screen.Rows:AddChild(row)
+```
+
+The game keeps a closed screen and hands it back the next time you open it, so
+call `screen.Rows:ClearChildren()` before you fill it. Set a row button's label
+with `row.Button:UpdateButtonText(FText("Dream"))` after the row is added.
 
 To open a screen when the player takes an item, such as a calling in the hub or
 a blessing at a statue, open it from `item_equipped`.

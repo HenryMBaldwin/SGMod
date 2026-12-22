@@ -168,6 +168,31 @@ return {
     },
 
     {
+        "create makes a widget of a class for the local player",
+        function(stub)
+            local ui = require("sgmod").ui
+            local path = "/Game/Mods/MyMod/W_Row.W_Row_C"
+            local missing, missing_err = ui.create(path)
+            assert(missing == nil and missing_err == "no widget class at " .. path, missing_err)
+            local class = stub.object("W_Row_C", "WidgetBlueprintGeneratedClass")
+            stub.loadable[path] = class
+            local controller = stub.object("BP_PlayerController_C_0", "BP_PlayerController_C")
+            function controller:IsLocalPlayerController()
+                return true
+            end
+            stub.instances.PlayerController = { controller }
+            local row = stub.object("W_Row_C_0", "W_Row_C")
+            local library = stub.object("Default__WidgetBlueprintLibrary", "WidgetBlueprintLibrary")
+            function library:Create(world, widget_class, owner)
+                assert(world == controller and owner == controller)
+                return widget_class == class and row or nil
+            end
+            stub.objects["/Script/UMG.Default__WidgetBlueprintLibrary"] = library
+            assert(ui.create(path) == row)
+        end,
+    },
+
+    {
         "on_click calls back for the clicked button only, and says when a button's class has no click event",
         function(stub)
             local util = require("sgmod.core.util")

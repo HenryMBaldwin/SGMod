@@ -1,9 +1,11 @@
--- Checks the installed SGCrucible mod: its chest and statue rules, Primordial Form and Mutiny. Run with SGTestRoom and --keep SGCrucible.
+-- Checks the installed SGCrucible mod. Run with --keep SGCrucible, and with SGTestRoom unless config.lua sets mode.
 
 local sg = require("sgmod")
 local util = require("sgmod.core.util")
 
-local mod = sg.mod({})
+-- mode: "room" checks the rules, Primordial Form and Mutiny in the test room, "hub" takes Trinitarian on the callings
+-- screen, "statue" stands the Crucible's statue in the room.
+local mod = sg.mod({ config = { mode = "room" } })
 
 -- How long after the run's map loads the room is shown and the player placed.
 local ROOM_READY_MS = 15000
@@ -51,11 +53,94 @@ local function state()
     return sg.player.state()
 end
 
+---@return any
+local function open_picker()
+    for _, screen in ipairs(FindAllOf("W_CruciblePicker_C") or {}) do
+        ---@cast screen any
+        if screen:IsValid() and screen:IsActivated() then
+            return screen
+        end
+    end
+end
+
+-- A screenshot with the game's screens in it, or of the world alone.
+local function screenshot(with_screens)
+    local controller = sg.player.controller()
+    ---@diagnostic disable-next-line: undefined-field
+    sg.assets
+        .find("/Script/Engine.Default__KismetSystemLibrary")
+        :ExecuteConsoleCommand(controller, with_screens == false and "Shot" or "Shot showui", controller)
+end
+
+-- Chooses the deities on the mod's picker, if it is open, and confirms.
+local function pick(name, ids, done)
+    local screen = open_picker()
+    if not screen then
+        return done()
+    end
+    local wanted, listed, before = {}, {}, {}
+    for _, id in ipairs(ids) do
+        wanted[id] = true
+    end
+    local by_name = {}
+    for _, deity in ipairs(sg.content.deities.all()) do
+        by_name[deity.name] = deity.id
+    end
+    for position = 0, screen.Options:GetChildrenCount() - 1 do
+        local row = screen.Options:GetChildAt(position)
+        local label = row.Button.ButtonRichText:GetText():ToString()
+        local id = by_name[label] or label
+        listed[#listed + 1] = id
+        local chosen = row.Icon:GetRenderOpacity() > 0.5
+        if chosen then
+            before[#before + 1] = id
+        end
+        if chosen ~= (wanted[id] == true) then
+            row.Button:BP_OnClicked()
+        end
+    end
+    sg.timer.after(1000, function()
+        local hint = screen.Hint:GetText():ToString()
+        local enabled = tostring(screen.Confirm:GetIsEnabled())
+        screenshot()
+        sg.timer.after(1500, function()
+            screen.Confirm:BP_OnClicked()
+            sg.timer.after(1000, function()
+                step(
+                    name,
+                    string.format(
+                        "listed %s; chosen before: %s; %s, confirm enabled %s; open after confirm: %s",
+                        table.concat(listed, ", "),
+                        table.concat(before, ", "),
+                        hint,
+                        enabled,
+                        tostring(open_picker() ~= nil)
+                    )
+                )
+                done()
+            end)
+        end)
+    end)
+end
+
+mod.log:info("mode %s", tostring(mod.config.mode))
+local RESTRICTION_DEITIES = { "matriarch", "reflection", "tree" }
+
 local function hold(items, fn)
     for _, item in ipairs(items) do
         state():EquipItem(item.object, 1, false)
     end
     sg.timer.after(SETTLE_MS, function()
+        if open_picker() then
+            return pick("picker: Earthly Restriction", RESTRICTION_DEITIES, function()
+                fn(function(done)
+                    for _, item in ipairs(items) do
+                        state():UnEquipItem(item.object, 1)
+                    end
+                    sg.timer.after(500, done)
+                end)
+            end)
+        end
         fn(function(done)
             for _, item in ipairs(items) do
                 state():UnEquipItem(item.object, 1)
@@ -268,12 +353,127 @@ local function probe()
     end)
 end
 
+local only_deity = nil
+sg.offers.rule("prayer_statues", function(offer)
+    if only_deity then
+        offer.items = { sg.content.deities.by_id(only_deity) }
+        offer.count = 1
+    end
+end)
+
+-- Stands the Crucible's statue beside the Heretic's in front of the player and records the meshes it is made of.
+local function statue()
+    only_deity = CRUCIBLE .. "_Crucible"
+    local at = pawn():K2_GetActorLocation()
+    local facing = { Pitch = 0, Yaw = 180, Roll = 0 }
+    pawn():K2_SetActorRotation(facing, true)
+    sg.player.controller():SetControlRotation({ Pitch = 8, Yaw = 180, Roll = 0 })
+    local seen
+    sg.events.on("statue_setup", function(event)
+        seen = event.statue
+    end)
+    pawn():GetWorld():SpawnActor(sg.assets.load(STATUES), { X = at.X - 750, Y = at.Y - 250, Z = at.Z }, {})
+    sg.timer.after(SETTLE_MS, function()
+        local crucible_statue = seen
+        only_deity = "heretic"
+        pawn():GetWorld():SpawnActor(sg.assets.load(STATUES), { X = at.X - 750, Y = at.Y + 250, Z = at.Z }, {})
+        sg.timer.after(SETTLE_MS, function()
+            seen = crucible_statue
+        end)
+    end)
+    sg.timer.after(SETTLE_MS * 4, function()
+        local meshes = {}
+        local class = sg.assets.find("/Script/Engine.StaticMeshComponent")
+        for _, component in ipairs(util.list(seen:K2_GetComponentsByClass(class))) do
+            local mesh = component.StaticMesh
+            meshes[#meshes + 1] = util.valid(mesh) and util.name(mesh) or "none"
+        end
+        step(
+            "the Crucible's statue",
+            string.format("%s: %s", table.concat(statue_deities, ", "), table.concat(meshes, ", "))
+        )
+        screenshot(false)
+        sg.timer.after(2000, function()
+            -- Prays at the Crucible's statue and records the choice screen's icon and blessings.
+            local location = seen:K2_GetActorLocation()
+            pawn():K2_SetActorLocation({ X = location.X + 150, Y = location.Y, Z = location.Z + 100 }, false, {}, true)
+            sg.timer.after(SETTLE_MS, function()
+                seen:PostInteract(pawn(), seen:GetComponentByClass(sg.assets.find("/Script/Engine.PrimitiveComponent")))
+                sg.timer.after(5000, function()
+                    ---@type any
+                    local screen = FindFirstOf("W_BlessingChoice_C")
+                    local places = {}
+                    for index, card in ipairs(util.list(screen.BlessingWidgetArray)) do
+                        places[index] = tostring(util.safe(function()
+                            return card.Item.ItemName:ToString()
+                        end))
+                    end
+                    step(
+                        "the choice screen",
+                        string.format(
+                            "icon %s: %s",
+                            tostring(util.name(screen.DietyIcon.Brush.ResourceObject)),
+                            table.concat(places, ", ")
+                        )
+                    )
+                    screenshot()
+                    sg.timer.after(2000, finish)
+                end)
+            end)
+        end)
+    end)
+end
+
+-- Takes Trinitarian with the game's callings screen open, chooses deities on the picker and records what is left open.
+local function hub()
+    step("map", sg.player.map())
+    local callings = sg.ui.push("/Game/UI/Callings/W_CallingsView.W_CallingsView_C") --[[@as any]]
+    sg.timer.after(3000, function()
+        local names = {}
+        for index, object in ipairs(util.list(callings.Callings:GetListItems())) do
+            names[index] = util.unwrap(object).ItemName:ToString()
+        end
+        step("callings the game's screen lists", #names .. ": " .. table.concat(names, ", "))
+        local calling = crucible("calling", "Trinitarian")
+        state():EquipItem(calling.object, 1, false)
+        sg.timer.after(SETTLE_MS, function()
+            step("picker open after Trinitarian is taken", tostring(open_picker() ~= nil))
+            pick("picker: Trinitarian", { "heretic", "matriarch", "reflection" }, function()
+                step("callings screen still open", tostring(callings:IsActivated()))
+                state():EquipItem(calling.object, 1, false)
+                sg.timer.after(SETTLE_MS, function()
+                    pick("picker: Trinitarian, taken again", { "heretic", "matriarch", "reflection" }, function()
+                        sg.ui.close(callings)
+                        state():EquipItem(calling.object, 1, false)
+                        sg.timer.after(SETTLE_MS, function()
+                            step(
+                                "picker open when taken with the callings screen closed",
+                                tostring(open_picker() ~= nil)
+                            )
+                            finish()
+                        end)
+                    end)
+                end)
+            end)
+        end)
+    end)
+end
+
 local loads = 0
 sg.events.on("map_loaded", function()
     loads = loads + 1
+    if loads == 1 and mod.config.mode == "hub" then
+        sg.timer.after(500, function()
+            local ok, err = pcall(hub)
+            if not ok then
+                step("hub", "error: " .. tostring(err))
+                finish()
+            end
+        end)
+    end
     if loads == 2 then
         sg.timer.after(ROOM_READY_MS, function()
-            local ok, err = pcall(probe)
+            local ok, err = pcall(mod.config.mode == "statue" and statue or probe)
             if not ok then
                 step("probe", "error: " .. tostring(err))
                 finish()

@@ -178,6 +178,7 @@ end
 
 local UI_LIBRARY = "/Script/NinjaGarden.Default__NG_UIBlueprintLibrary"
 local MENU_LAYER = "UI.Layer.GameMenu"
+local WIDGET_LIBRARY = "/Script/UMG.Default__WidgetBlueprintLibrary"
 
 --- Opens a screen of a widget class, such as one from your pak, on the local player's menu layer, as the game opens
 --- its own menus. Returns the screen's widget, or nil and why not.
@@ -206,6 +207,31 @@ function Ui.push(class_path)
         return nil, "the game did not open " .. class_path .. (ok and "" or (": " .. tostring(screen)))
     end
     return screen
+end
+
+--- Makes a widget of a class, such as a row from your pak, to add to a panel of a screen with the panel's AddChild.
+--- Returns the widget, or nil and why not.
+---@param class_path string A widget class's full path, such as "/Game/Mods/MyMod/W_Row.W_Row_C".
+---@return any? widget
+---@return string? err
+function Ui.create(class_path)
+    require("sgmod.core.arguments").check("sg.ui.create", "class_path", class_path, "string")
+    local class = require("sgmod.assets").load(class_path)
+    local controller = require("sgmod.player").controller()
+    if not util.valid(class) then
+        return nil, "no widget class at " .. class_path
+    end
+    if not controller then
+        return nil, "no local player yet"
+    end
+    local library = require("sgmod.assets").find(WIDGET_LIBRARY) --[[@as any]]
+    local ok, widget = pcall(function()
+        return library:Create(controller, class, controller)
+    end)
+    if not ok or not util.valid(widget) then
+        return nil, "the game did not make " .. class_path .. (ok and "" or (": " .. tostring(widget)))
+    end
+    return widget
 end
 
 --- Closes a screen opened with Ui.push.

@@ -18,6 +18,8 @@ local BLESSING_FAMILY = "Item." .. game_paths.item_families.blessing .. "."
 -- SGMod's edited copy of the prayer statue reads a new deity's statue from this table by the deity's tag.
 local STATUE_PAK = "SGModPrayerStatue_P"
 local STATUE_TABLE = "/Game/Mods/SGMod/DeityStatues.DeityStatues"
+-- The edited statue reads a deity's own mesh from this table, ahead of the statue the other table names.
+local MODEL_TABLE = "/Game/Mods/SGMod/DeityModels.DeityModels"
 -- SGMod's edited copy of the blessing choice screen reads a deity's icon from this table by the deity's tag.
 local ICON_PAK = "SGModBlessingChoice_P"
 local ICON_TABLE = "/Game/Mods/SGMod/DeityIcons.DeityIcons"
@@ -31,6 +33,8 @@ local PROMPT = 'Press <input name="IA_Interact"/> to profess your devotion to %s
 ---@field blessings string[] What its statue offers: your blessings' ids, or "<kind>:<id>" for any item. The statue shows the first four.
 ---@field prompt string? The statue's whole prompt, in place of the usual line with name.
 ---@field icon string? The texture the blessing choice screen shows, by full path. Default: that of the statue's deity.
+---@field symbol string? The deity's symbol texture in sg.content.deities, by full path. Default: that of the statue's deity.
+---@field model string? A static mesh for the statue, by full path, in place of the mesh of the statue's deity.
 
 ---@class SG.AddedDeity
 ---@field active boolean False once removed.
@@ -75,6 +79,14 @@ local function icon_rows()
     return rows
 end
 
+local function model_rows()
+    local rows = {}
+    for tag, deity in pairs(registered) do
+        rows[tag] = deity.model
+    end
+    return rows
+end
+
 -- Whether the player has a blessing of the deity equipped.
 local function blessed_by(player, deity_tag)
     local equipped = util.list(util.safe(function()
@@ -115,6 +127,7 @@ local function watch()
     watching = true
     require("sgmod.construct").on_construct(game_paths.classes.prayer_statue, function(statue)
         require("sgmod.string_tables").write(STATUE_TABLE, statue_rows())
+        require("sgmod.string_tables").write(MODEL_TABLE, model_rows())
         -- A statue made from a level's template takes its saved maps after it is constructed.
         require("sgmod.timer").after_frames(1, function()
             if not util.valid(statue) then
@@ -171,7 +184,16 @@ function Deities.problems(options)
     if type(options) ~= "table" then
         return { "must be a table of options" }
     end
-    local known = { id = true, name = true, statue = true, blessings = true, prompt = true, icon = true }
+    local known = {
+        id = true,
+        name = true,
+        statue = true,
+        blessings = true,
+        prompt = true,
+        icon = true,
+        symbol = true,
+        model = true,
+    }
     for key in pairs(options) do
         if not known[key] then
             problems[#problems + 1] = string.format("unknown field %q", tostring(key))
@@ -189,8 +211,16 @@ function Deities.problems(options)
     if options.prompt ~= nil and (type(options.prompt) ~= "string" or options.prompt == "") then
         problems[#problems + 1] = "prompt must be text"
     end
-    if options.icon ~= nil and (type(options.icon) ~= "string" or not options.icon:find("^/.+%.")) then
-        problems[#problems + 1] = 'icon must be a texture\'s full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon"'
+    for _, field in ipairs({ "icon", "symbol" }) do
+        local path = options[field]
+        if path ~= nil and (type(path) ~= "string" or not path:find("^/.+%.")) then
+            problems[#problems + 1] = field
+                .. ' must be a texture\'s full path, such as "/Game/Mods/MyMod/T_Icon.T_Icon"'
+        end
+    end
+    if options.model ~= nil and (type(options.model) ~= "string" or not options.model:find("^/.+%.")) then
+        problems[#problems + 1] =
+            'model must be a static mesh\'s full path, such as "/Game/Mods/MyMod/SM_Statue.SM_Statue"'
     end
     local blessings = options.blessings
     if type(blessings) ~= "table" or #blessings == 0 then
@@ -257,16 +287,21 @@ function Deities.add(owner, options)
             or ("blessing:" .. tags.owner(owner) .. "_" .. reference)
     end
     local icon = options.icon or like.blessing_icon
-    catalog.add(
-        { id = id, name = options.name, tag = tag, symbol = like.symbol, blessing_icon = icon, mod = owner },
-        offers
-    )
+    catalog.add({
+        id = id,
+        name = options.name,
+        tag = tag,
+        symbol = options.symbol or like.symbol,
+        blessing_icon = icon,
+        mod = owner,
+    }, offers)
     local handle = setmetatable({ active = true, id = id, tag = tag, owner = owner }, AddedDeity)
     registered[tag] = {
         handle = handle,
         statue_name = like.tag:match("[^.]+$"),
         kills_tag = kills_tag,
         icon = icon,
+        model = options.model,
         prompt = options.prompt or PROMPT:format(options.name),
     }
     watch()
