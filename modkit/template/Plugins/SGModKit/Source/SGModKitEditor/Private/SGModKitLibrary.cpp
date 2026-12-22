@@ -28,6 +28,11 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "Blueprint/WidgetBlueprintGeneratedClass.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/PanelWidget.h"
+#include "WidgetBlueprint.h"
+
 namespace
 {
 	FTransform ComponentSpaceRefPose(const FReferenceSkeleton& Skeleton, int32 BoneIndex)
@@ -336,7 +341,11 @@ namespace
 		}
 
 		UPackage* Package = CreatePackage(*PackageName);
-		UBlueprint* Blueprint = FKismetEditorUtilities::CreateBlueprint(Parent, Package, *AssetName, BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
+		bool bWidget = false;
+		Layout.TryGetBoolField(TEXT("widget"), bWidget);
+		UBlueprint* Blueprint = bWidget
+			? FKismetEditorUtilities::CreateBlueprint(Parent, Package, *AssetName, BPTYPE_Normal, UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass())
+			: FKismetEditorUtilities::CreateBlueprint(Parent, Package, *AssetName, BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
 		if (!Blueprint)
 		{
 			return TEXT("could not create ") + PackageName;
@@ -488,4 +497,31 @@ FString USGModKitLibrary::MakeStandIn(const FString& Blueprint)
 		ClassPath = Matches[0];
 	}
 	return MakeStandInAt(ClassPath, *Layouts);
+}
+
+UWidget* USGModKitLibrary::AddWidget(UWidgetBlueprint* Blueprint, TSubclassOf<UWidget> Class, FName Name, FName Parent)
+{
+	if (!Blueprint || !Blueprint->WidgetTree || !Class)
+	{
+		return nullptr;
+	}
+	UWidgetTree* Tree = Blueprint->WidgetTree;
+	UPanelWidget* Panel = Parent.IsNone() ? nullptr : Cast<UPanelWidget>(Tree->FindWidget(Parent));
+	if (!Parent.IsNone() && !Panel)
+	{
+		return nullptr;
+	}
+	UWidget* Widget = Tree->ConstructWidget<UWidget>(Class, Name);
+	Widget->bIsVariable = true;
+	Blueprint->OnVariableAdded(Widget->GetFName());
+	if (Panel)
+	{
+		Panel->AddChild(Widget);
+	}
+	else
+	{
+		Tree->RootWidget = Widget;
+	}
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+	return Widget;
 }

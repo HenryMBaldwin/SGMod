@@ -4,6 +4,8 @@
 #include "SGModKitLibrary.generated.h"
 
 class UPhysicsAsset;
+class UWidget;
+class UWidgetBlueprint;
 class USkeletalMesh;
 
 USTRUCT(BlueprintType)
@@ -66,6 +68,13 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static FString MakeStandIn(const FString& Blueprint);
+
+	/**
+	 * Adds a widget to a widget Blueprint's tree, as a variable, and returns it for its properties to be set.
+	 * Parent names a panel already in the tree. With no parent the widget becomes the root.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static UWidget* AddWidget(UWidgetBlueprint* Blueprint, TSubclassOf<UWidget> Class, FName Name, FName Parent);
 
 	/** Adds an event node for one of the parent class's Blueprint events, such as OnLevelStarted, so the Blueprint has that function. */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")

@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeScreen",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Opens a screen from this mod's pak, built from the game's own button, blur and footer widgets, and clicks one of its buttons.",
+  "dependencies": []
+}

@@ -40,6 +40,8 @@ REFERENCES = {
     "EnumProperty": ("enum", "em"),
 }
 GENERATED = "_GEN_VARIABLE"
+# The dump's class kinds a layout is written for, and whether the stand-in is a widget Blueprint.
+BLUEPRINT_KINDS = {"BlueprintGeneratedClass": False, "WidgetBlueprintGeneratedClass": True}
 
 
 class Unsupported(Exception):
@@ -125,6 +127,8 @@ class Layouts:
         parent = self.path_at(found["fields"].get("sps"), "parent")["path"]
         templates = self.components.get(owner, {})
         layout = {"parent": parent, "event_graph": False, "components": [], "variables": []}
+        if BLUEPRINT_KINDS[found["kind"]]:
+            layout["widget"] = True
         for entry in self.properties.get(owner, []):
             name = entry["name"]
             if name == "UberGraphFrame":
@@ -138,7 +142,7 @@ class Layouts:
     def all(self):
         layouts, skipped = {}, {}
         for address, found in self.objects.items():
-            if found.get("kind") != "BlueprintGeneratedClass" or not found["path"].startswith("/Game/"):
+            if found.get("kind") not in BLUEPRINT_KINDS or not found["path"].startswith("/Game/"):
                 continue
             try:
                 layouts[found["path"]] = self.layout(address, found)

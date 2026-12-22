@@ -132,4 +132,87 @@ return {
             end
         end,
     },
+    {
+        "push opens a widget class on the local player's menu layer and close deactivates it",
+        function(stub)
+            local ui = require("sgmod").ui
+            local path = "/Game/Mods/MyMod/W_Picker.W_Picker_C"
+            local missing, missing_err = ui.push(path)
+            assert(missing == nil and missing_err == "no widget class at " .. path, missing_err)
+            local class = stub.object("W_Picker_C", "WidgetBlueprintGeneratedClass")
+            stub.loadable[path] = class
+            local no_player, player_err = ui.push(path)
+            assert(no_player == nil and player_err == "no local player yet", player_err)
+
+            local controller =
+                stub.object("BP_PlayerController_C_0", "BP_PlayerController_C", { Player = "the player" })
+            function controller:IsLocalPlayerController()
+                return true
+            end
+            stub.instances.PlayerController = { controller }
+            local screen = stub.object("W_Picker_C_0", "W_Picker_C", { deactivated = 0 })
+            function screen:DeactivateWidget()
+                self.deactivated = self.deactivated + 1
+            end
+            local library = stub.object("Default__NG_UIBlueprintLibrary", "NG_UIBlueprintLibrary")
+            function library:PushContentToLayer_ForPlayer(player, layer, widget_class)
+                assert(player == "the player" and layer.TagName:ToString() == "UI.Layer.GameMenu")
+                return widget_class == class and screen or nil
+            end
+            stub.objects["/Script/NinjaGarden.Default__NG_UIBlueprintLibrary"] = library
+            assert(ui.push(path) == screen)
+            ui.close(screen)
+            ui.close(nil)
+            assert(screen.deactivated == 1)
+        end,
+    },
+
+    {
+        "on_click calls back for the clicked button only, and says when a button's class has no click event",
+        function(stub)
+            local util = require("sgmod.core.util")
+            local core_paths = require("sgmod.core.paths")
+            os.execute("mkdir -p '" .. core_paths.ue4ss_directory .. "/UE4SS_Signatures'")
+            util.write_file(
+                core_paths.ue4ss_directory .. "/UE4SS-settings.ini",
+                "[Hooks]\nHookProcessLocalScriptFunction = 1\n"
+            )
+            util.write_file(
+                core_paths.ue4ss_directory .. "/UE4SS_Signatures/ProcessLocalScriptFunction.lua",
+                "-- signature"
+            )
+            local ui = require("sgmod").ui
+            local function button(name, class_path)
+                local widget = stub.object(name, "W_Button_C")
+                local class = stub.object(name .. "_Class", "WidgetBlueprintGeneratedClass")
+                function class:GetFullName()
+                    return "WidgetBlueprintGeneratedClass " .. class_path
+                end
+                function widget:GetClass()
+                    return class
+                end
+                return widget
+            end
+            local class_path = "/Game/Mods/MyMod/W_Button.W_Button_C"
+            local event = class_path .. ":BP_OnClicked"
+            stub.loaded_functions[event] = true
+            stub.objects[event] = stub.object("BP_OnClicked", "Function")
+            local first, second = button("First", class_path), button("Second", class_path)
+            local clicks = {}
+            local handle = assert(ui.on_click(first, function(clicked)
+                clicks[#clicks + 1] = clicked
+            end))
+            assert(ui.on_click(second, function() end))
+            stub.call_hook(event, nil, stub.param(first))
+            stub.call_hook(event, nil, stub.param(second))
+            assert(#clicks == 1 and clicks[1] == first)
+            handle:remove()
+            stub.call_hook(event, nil, stub.param(first))
+            assert(#clicks == 1)
+
+            local plain = button("Plain", "/Game/UI/EscapeMenu/W_MenuButton_Base.W_MenuButton_Base_C")
+            local none, err = ui.on_click(plain, function() end)
+            assert(none == nil and tostring(err):find("has no BP_OnClicked event in its graph", 1, true), tostring(err))
+        end,
+    },
 }

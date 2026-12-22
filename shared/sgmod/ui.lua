@@ -176,4 +176,128 @@ function Ui.panel(options)
     return panel
 end
 
+local UI_LIBRARY = "/Script/NinjaGarden.Default__NG_UIBlueprintLibrary"
+local MENU_LAYER = "UI.Layer.GameMenu"
+
+--- Opens a screen of a widget class, such as one from your pak, on the local player's menu layer, as the game opens
+--- its own menus. Returns the screen's widget, or nil and why not.
+---@param class_path string A widget class's full path, such as "/Game/Mods/MyMod/W_Picker.W_Picker_C".
+---@return any? screen
+---@return string? err
+function Ui.push(class_path)
+    require("sgmod.core.arguments").check("sg.ui.push", "class_path", class_path, "string")
+    local class = require("sgmod.assets").load(class_path)
+    local controller = require("sgmod.player").controller() --[[@as any]]
+    if not util.valid(class) then
+        return nil, "no widget class at " .. class_path
+    end
+    if not controller then
+        return nil, "no local player yet"
+    end
+    local library = require("sgmod.assets").find(UI_LIBRARY) --[[@as any]]
+    local ok, screen = pcall(function()
+        return library:PushContentToLayer_ForPlayer(
+            controller.Player,
+            require("sgmod.core.tags").struct(MENU_LAYER),
+            class
+        )
+    end)
+    if not ok or not util.valid(screen) then
+        return nil, "the game did not open " .. class_path .. (ok and "" or (": " .. tostring(screen)))
+    end
+    return screen
+end
+
+--- Closes a screen opened with Ui.push.
+---@param screen any
+function Ui.close(screen)
+    if util.valid(screen) then
+        screen:DeactivateWidget()
+    end
+end
+
+local CLICK_EVENT = "BP_OnClicked"
+-- Each watched button's functions by its address, and the hook on each button class's click event.
+local click_handlers = {}
+local click_hooks = {}
+
+-- The path of the button's class, or the nearest Blueprint above it, whose graph handles a click.
+local function click_class(button)
+    local class = button:GetClass()
+    while util.valid(class) do
+        local path = class:GetFullName():gsub("^%S+ ", "")
+        if path:sub(1, 8) == "/Script/" then
+            return nil
+        end
+        if util.valid(StaticFindObject(path .. ":" .. CLICK_EVENT)) then
+            return path
+        end
+        class = util.safe(function()
+            return class:GetSuperStruct()
+        end)
+    end
+    return nil
+end
+
+---@class SG.ClickHandle
+---@field active boolean False once removed.
+---@field address any
+---@field fn fun(button: any)
+local ClickHandle = {}
+ClickHandle.__index = ClickHandle
+
+--- Stops the function being called. Safe to call more than once.
+function ClickHandle:remove()
+    if not self.active then
+        return
+    end
+    self.active = false
+    local list = click_handlers[self.address] or {}
+    for index, handler in ipairs(list) do
+        if handler == self then
+            table.remove(list, index)
+            break
+        end
+    end
+end
+
+--- Calls fn each time the player clicks a button on a screen, such as one opened with Ui.push.
+--- The button's Blueprint must have the event On Clicked (BP_OnClicked) in its graph, which the game's own button
+--- Blueprints lack: UE4SS sees a click only where a Blueprint handles it.
+---@param button any A button widget whose class is a Blueprint.
+---@param fn fun(button: any)
+---@return SG.ClickHandle? handle
+---@return string? err
+function Ui.on_click(button, fn)
+    arguments.check("sg.ui.on_click", "fn", fn, "function")
+    if not util.valid(button) then
+        error("sg.ui.on_click: button must be a live widget", 2)
+    end
+    local class_path = click_class(button)
+    if not class_path then
+        return nil,
+            string.format(
+                "%s has no %s event in its graph or its parents', so its clicks can't be watched",
+                tostring(util.name(button:GetClass())),
+                CLICK_EVENT
+            )
+    end
+    if not click_hooks[class_path] then
+        click_hooks[class_path] = require("sgmod.hooks").blueprint(class_path .. ":" .. CLICK_EVENT, {
+            after = function(context)
+                local clicked = context:get()
+                for _, handler in ipairs(click_handlers[util.address(clicked)] or {}) do
+                    handler.fn(clicked)
+                end
+            end,
+        })
+    end
+    local address = util.address(button) or "none"
+    local handle = setmetatable({ active = true, address = address, fn = fn }, ClickHandle)
+    local list = click_handlers[address] or {}
+    click_handlers[address] = list
+    list[#list + 1] = handle
+    return handle
+end
+
 return Ui

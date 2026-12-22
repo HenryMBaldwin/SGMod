@@ -114,6 +114,7 @@ Here's what each part of the code does:
   it returns, which mods call `sg` by convention.
 - `sg.mod()` gives you your mod's own logger, settings and saved data.
 - `sg.ui.panel` puts a text panel on the HUD.
+- `sg.ui.push` opens a screen of your own. See "Screens of your own".
 - `sg.events.on` runs a function when something happens in the game.
   `catalog_ready` fires once SGMod has read the game's item list, and
   `item_equipped` fires whenever the player gets an item.
@@ -1523,6 +1524,44 @@ A copy made from older game files can break the game, so `sgmod install` and
 so. The rest of the mod is installed. After a game update, the manager and every
 `sgmod` command remove the copies that no longer match. Only one installed mod
 can replace an asset, and installing a second one that replaces it fails.
+
+## Screens of your own
+
+A mod can open a screen built from the game's own widgets, so it looks like the
+game's menus. The screen is a widget Blueprint in your Unreal project (see
+"Meshes, textures and other assets" above), and your Lua opens it and hears its
+buttons.
+
+1. Run `sgmod unreal --standin W_MenuButton_Base`. It puts a stand-in for the
+   game's menu button in your project. Other widgets of the game work the same
+   way, such as `W_BlurOverlay`.
+2. In `Content/Mods/<YourMod>/`, make a widget Blueprint whose parent is
+   `W_MenuButton_Base`, such as `W_MyButton`, and add the event On Clicked to
+   its graph. The event can be empty. UE4SS hears a click only where a Blueprint
+   handles it, and the game's own button doesn't.
+3. Make a widget Blueprint whose parent is `NG_CommonActivatableWidget`, such as
+   `W_Picker`. Lay it out with your buttons. A button's label is its
+   `ButtonText`, with `Override Button Text` ticked. In the screen's class
+   defaults, set `InputConfig` to `Menu`, which gives it the cursor and the
+   confirm and back inputs.
+4. Run `sgmod pak`.
+
+```lua
+local screen = assert(sg.ui.push("/Game/Mods/MyMod/W_Picker.W_Picker_C"))
+assert(sg.ui.on_click(screen.Option1, function()
+    mod.log:info("the player chose the first option")
+    sg.ui.close(screen)
+end))
+```
+
+`sg.ui.push` opens the screen on the player's menu layer, as the game opens its
+own, and returns its widget, or nil and a reason. Each widget you ticked as a
+variable is a field of it, such as `screen.Option1`. `sg.ui.on_click` returns a
+handle whose `remove()` stops the calls, or nil and a reason when the button's
+Blueprint has no click event. `sg.ui.close` closes the screen.
+
+To open a screen when the player takes an item, such as a calling in the hub or
+a blessing at a statue, open it from `item_equipped`.
 
 ## Characters and objects to interact with
 
