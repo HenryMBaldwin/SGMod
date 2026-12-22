@@ -26,7 +26,7 @@ Events.MAP_WAIT_FRAMES = 600
 ---| "item_equipped" A player gets an item.
 ---| "enemy_died" An enemy starts to die.
 ---| "progression_tag_added" A player gains a progression tag, such as an unlock; host only.
----| "loot_list_generated" A seed chest decides what to offer; host only.
+---| "loot_list_generated" A seed chest decides what to offer, on the game of the player who opens it.
 ---| "statue_group_constructed" A pair of prayer statues is created.
 ---| "statue_setup" One prayer statue is given its deity.
 

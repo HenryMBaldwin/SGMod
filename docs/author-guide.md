@@ -432,8 +432,8 @@ end)
 - When `map_loaded` fires, the game may not have moved the player to their
   starting spot yet. Use `level_shown` for anything that depends on where the
   player stands.
-- `loot_list_generated` and `progression_tag_added` only fire on the machine
-  that hosts the game.
+- `loot_list_generated` fires on the game of the player who opens the chest.
+  `progression_tag_added` only fires on the machine that hosts the game.
 - `progression_tag_added` fires for the game's own tags, such as quest steps, as
   well as mods' unlocks. `count` is how many the game adds at once.
 - Events can't change what the game does. A seed chest's offer has already been
@@ -1742,12 +1742,12 @@ end)
 A new entry without `level` is sold at level 1, and without `cost` at the item's
 price. Each player's game rolls its own stock.
 
-Chest and statue rules run on the host. A `blessing_choices` or `shop` rule runs
-in the game of the player it is for. A mod's rules run from the lowest
-`priority` to the highest. Pass it as `{ priority = 10 }` in a third argument.
-The default is 0. When several mods have rules for the same offer, each mod's
-rules run on what the mods before it left, in the order the mods load.
-`remove()` on the returned handle stops a rule.
+Each player's game makes its own offers, so a rule runs in the game of the
+player the offer is for, and each player needs the mod. A mod's rules run from
+the lowest `priority` to the highest. Pass it as `{ priority = 10 }` in a third
+argument. The default is 0. When several mods have rules for the same offer,
+each mod's rules run on what the mods before it left, in the order the mods
+load. `remove()` on the returned handle stops a rule.
 
 ## Hooks
 

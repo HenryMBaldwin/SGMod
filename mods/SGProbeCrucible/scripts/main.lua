@@ -10,6 +10,7 @@ local ROOM_READY_MS = 15000
 local CHEST = "/Game/Blueprints/Chests/BP_SeedChoice_NewSeed.BP_SeedChoice_NewSeed_C"
 local ALLOWED = { "dream", "heretic", "tree" }
 local SETTLE_MS = 1500
+local STATUES = "/Game/Levels/GustenTest/Prayer/BP_Prayer_Statue_Group.BP_Prayer_Statue_Group_C"
 
 local report = { steps = {}, status = "partial" }
 
@@ -51,6 +52,51 @@ sg.offers.rule("seed_chest", function(offer)
     end
 end, { has = "blessing:" .. mod.name .. "_Restriction" })
 
+sg.offers.rule("prayer_statues", function(offer)
+    offer.count = 1
+    offer.items = {}
+    for index, id in ipairs(ALLOWED) do
+        offer.items[index] = sg.content.deities.by_id(id)
+    end
+end, { has = "calling:" .. mod.name .. "_Trinitarian" })
+
+local statue_deities = {}
+sg.events.on("statue_setup", function(event)
+    statue_deities[#statue_deities + 1] = tostring(event.deity and event.deity.id or event.deity_tag)
+end)
+
+-- Spawns a set of prayer statues `rounds` times and records the deities each set shows.
+local function statues(name, rounds, done)
+    if rounds == 0 then
+        return done()
+    end
+    ---@type any
+    local pawn = sg.player.controller().Pawn
+    local at = pawn:K2_GetActorLocation()
+    statue_deities = {}
+    ---@type any
+    local group = pawn:GetWorld():SpawnActor(sg.assets.load(STATUES), { X = at.X - 600, Y = at.Y, Z = at.Z }, {})
+    sg.timer.after(SETTLE_MS, function()
+        step(name, string.format("%d statues: %s", #statue_deities, table.concat(statue_deities, ", ")))
+        group:K2_DestroyActor()
+        sg.timer.after(500, function()
+            statues(name, rounds - 1, done)
+        end)
+    end)
+end
+
+local function statue_cases()
+    ---@type any
+    local state = sg.player.state()
+    local calling = sg.content.items.get("calling", mod.name .. "_Trinitarian") --[[@as any]]
+    statues("statues without the calling", 3, function()
+        state:EquipItem(calling.object, 1, false)
+        sg.timer.after(SETTLE_MS, function()
+            statues("statues with Trinitarian", 4, finish)
+        end)
+    end)
+end
+
 -- Each case: its name, whether the chest has the game's By Ancient Decree, and the probe's blessings held.
 local CASES = {
     { "nothing", false, {} },
@@ -66,7 +112,7 @@ local CASES = {
 local function run_case(index)
     local case = CASES[index]
     if not case then
-        return finish()
+        return statue_cases()
     end
     ---@type any
     local state = sg.player.state()

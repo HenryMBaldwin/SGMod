@@ -5,14 +5,27 @@
       "kind": "blessing",
       "name": "Indecisive",
       "unlock": false,
-      "effect": { "tags": ["SGProbeCrucible.Indecisive"] }
+      "effect": {
+        "tags": ["SGProbeCrucible.Indecisive"]
+      }
     },
     {
       "id": "Restriction",
       "kind": "blessing",
       "name": "Earthly Restriction",
       "unlock": false,
-      "effect": { "tags": ["SGProbeCrucible.Restriction"] }
+      "effect": {
+        "tags": ["SGProbeCrucible.Restriction"]
+      }
+    },
+    {
+      "id": "Trinitarian",
+      "kind": "calling",
+      "name": "Trinitarian",
+      "unlock": false,
+      "effect": {
+        "tags": ["SGProbeCrucible.Trinitarian"]
+      }
     }
   ]
 }

@@ -27,7 +27,7 @@ local Offers = {}
 ---@field picks integer? For seed_chest, how many of the seeds shown the player may take. More than 1 needs SGMod's own game files.
 ---@field upgrades boolean? For seed_chest, whether the chest offers upgrades of seeds the player has.
 ---@field deities SG.Deity[]? For seed_chest, the deities its seeds may come from. Nil for any. SGMod draws the seeds a limit removes again, by the game's own roll.
----@field player any? For seed_chest and blessing_choices, the state of the player the offer is for.
+---@field player any? The state of the player the offer is for. A set of statues is for the local player.
 ---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
 ---@field refilled boolean? Internal.
@@ -268,6 +268,8 @@ local KINDS = {
         end,
     },
     prayer_statues = {
+        -- Each player's game picks the deities of its own statues.
+        any_player = true,
         hook = function(run)
             require("sgmod.construct").on_construct(game_paths.classes.statue_group, run)
             return { active = true }
@@ -278,7 +280,11 @@ local KINDS = {
             for index, name in ipairs(tags.names(group.PrayerTags)) do
                 pool[index] = deities.by_tag(name) or { tag = name }
             end
-            return { items = pool, count = group.DisableSecondStatue and 1 or 2 }
+            return {
+                items = pool,
+                count = group.DisableSecondStatue and 1 or 2,
+                player = require("sgmod.player").state(),
+            }
         end,
         signature = function(offer)
             return table.concat(pool_tags(offer), ",") .. "|" .. tostring(offer.count)
@@ -479,8 +485,7 @@ end
 ---@field priority number? Rules run from the lowest to the highest. Default 0.
 ---@field has (SG.Item|string)? An item, or "<kind>:<id>". The rule runs only for a player who has it: the offer's player, or the local player for an offer with none.
 
---- Adds a rule that runs each time the game makes an offer of this kind. Statue rules run on the host, and
---- seed_chest, blessing_choices and shop rules on the game of the player they are for.
+--- Adds a rule that runs each time the game makes an offer of this kind, on the game of the player it is for.
 --- The rule changes offer.items in place: remove entries, reorder them, or put other items in.
 --- Each mod's rules run in turn on what the mods before it left.
 ---@param kind SG.OfferKind
