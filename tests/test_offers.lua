@@ -1,4 +1,4 @@
----@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field
+---@diagnostic disable: need-check-nil, param-type-mismatch, undefined-field, missing-fields, assign-type-mismatch
 -- Tests for sg.offers.rule.
 local paths = require("sgmod.game.paths")
 
