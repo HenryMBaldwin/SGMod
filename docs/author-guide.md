@@ -563,10 +563,9 @@ your items' tags.
 `sgmod dev` and `sgmod package` turn the effect into a gameplay effect class and
 write it to `paks/<YourMod>_Generated_P`. You don't need Unreal Editor. They
 stop with an error if the game has no attribute of a name you gave. The game
-loads paks when it starts, so restart it after you change an effect.
-`sgmod effects` writes the pak and does nothing else. A new project's
-`.gitignore` leaves the generated pak out of git, since the tool writes it again
-each time.
+loads paks when it starts, so restart it after you change an effect. A new
+project's `.gitignore` leaves the generated pak out of git, since the tool
+writes it again each time.
 
 `effect` can also be the path of a gameplay effect class in your pak, such as
 `"/Game/Mods/MyMod/GE_Gale.GE_Gale_C"`. See "Items, effects and Blueprints of
@@ -763,8 +762,8 @@ The game shows a weapon as an actor in the player's hand. Yours is a Blueprint
 in your Unreal project (see "Meshes, textures and other assets" below):
 
 1. Import your model as a skeletal mesh. One bone is enough.
-2. Run `sgmod standin BP_TreeWeaponActorBase`. It puts a stand-in for the game's
-   weapon actor in your project.
+2. Run `sgmod unreal --standin BP_TreeWeaponActorBase`. It puts a stand-in for
+   the game's weapon actor in your project.
 3. In `Content/Mods/<YourMod>/`, make a Blueprint with `BP_TreeWeaponActorBase`
    as its parent, such as `BP_Blade`. Set its `Mesh` component's skeletal mesh
    to yours.
@@ -1450,7 +1449,7 @@ its parent needs a stand-in for it. Name the game's Blueprint and `sgmod` makes
 the stand-in:
 
 ```sh
-sgmod standin BP_Interactable_Base
+sgmod unreal --standin BP_Interactable_Base
 ```
 
 The stand-in is a Blueprint in your project with the game's name and folder. It
@@ -1467,7 +1466,7 @@ interface added to its stand-in, your interactable can override
 `GetInteractionInfo` to set its own prompt.
 
 Seven of the game's Blueprints use structs that are the game's own assets, and
-`sgmod standin` says so for those. In the editor's Python console,
+`sgmod unreal --standin` says so for those. In the editor's Python console,
 `unreal.SGModKitLibrary.make_stand_in("BP_Interactable_Base")` does what the
 command does.
 

@@ -44,18 +44,15 @@ enum Command {
         /// Bring an existing Unreal project's kit files up to this version of sgmod
         #[arg(long)]
         update: bool,
-    },
-    /// Cook the assets in the mod's Unreal project and pack them into paks/
-    Pak {
-        /// The Unreal Engine 5.8 folder that contains Engine (default: a standard install)
+        /// Make a stand-in for one of the game's Blueprints, such as BP_TreeWeaponActorBase, for yours to have as its parent
+        #[arg(long, value_name = "BLUEPRINT", num_args = 1..)]
+        standin: Vec<String>,
+        /// The Unreal Engine 5.8 folder that contains Engine, which --standin runs (default: a standard install)
         #[arg(long, env = "UE_ROOT")]
         engine: Option<PathBuf>,
     },
-    /// Make stand-ins in the mod's Unreal project for the game's Blueprints, for your Blueprints to have as parents
-    Standin {
-        /// The game's Blueprints by name, such as BP_TreeWeaponActorBase
-        #[arg(required = true)]
-        blueprints: Vec<String>,
+    /// Cook the assets in the mod's Unreal project and pack them into paks/
+    Pak {
         /// The Unreal Engine 5.8 folder that contains Engine (default: a standard install)
         #[arg(long, env = "UE_ROOT")]
         engine: Option<PathBuf>,
@@ -66,14 +63,13 @@ enum Command {
         #[arg(long)]
         all: bool,
     },
-    /// Write the gameplay tags for the items and unlocks in content.json, which dev also does
-    Tags {
+    /// Write the mod's gameplay tags and generated paks, as dev does before it copies the mod
+    #[command(hide = true)]
+    Prepare {
         /// The folder that contains NinjaGarden (default: the Steam install)
         #[arg(long, env = "SG_GAME_DIR")]
         game: Option<PathBuf>,
     },
-    /// Write the gameplay effects and weapon models that items declare in content.json into paks/, which dev and package also do
-    Effects,
     /// Install or upgrade SGMod in the game, offering to install UE4SS first if it is missing
     Setup {
         /// A release zip, a link to one, or a GitHub repository
@@ -258,34 +254,11 @@ fn main() -> Result<()> {
                 print(Ok(deploy::deploy(&project, &game)?));
             }
         }
-        Command::Tags { game } => {
+        Command::Prepare { game } => {
             let project = Project::find(&current)?;
             let game = locate(game.as_deref())?;
-            match tags::declare(&project, &game)? {
-                Some(declared) => println!(
-                    "{}: {} new gameplay tags",
-                    declared.file.display(),
-                    declared.added
-                ),
-                None => println!("no content.json in {}", project.root.display()),
-            }
-        }
-        Command::Effects => {
-            let project = Project::find(&current)?;
-            let generated = effect::generate(&project)?;
-            if generated.effects + generated.instances == 0 {
-                println!("no item in content.json declares an effect or a model of its own");
-            } else {
-                let plural = |count: usize| if count == 1 { "" } else { "s" };
-                println!(
-                    "{}: {} gameplay effect{}, {} weapon model{}",
-                    generated.container.display(),
-                    generated.effects,
-                    plural(generated.effects),
-                    generated.instances,
-                    plural(generated.instances)
-                );
-            }
+            effect::generate(&project)?;
+            tags::declare(&project, &game)?;
         }
         Command::Setup { source, yes, game } => {
             let game = Game::locate_without_ue4ss(game.as_deref())?;
@@ -413,19 +386,31 @@ fn main() -> Result<()> {
             install::remove(&name, &game)?;
             println!("removed {name}");
         }
-        Command::Unreal { update: true } => {
+        Command::Unreal {
+            update,
+            standin,
+            engine,
+        } => {
             let project = Project::find(&current)?;
-            unreal::update(&project)?;
-            println!("updated {}", project.unreal_dir().display());
-        }
-        Command::Unreal { update: false } => {
-            let project = Project::find(&current)?;
-            let content = unreal::create(&project)?;
-            println!("created {}", project.unreal_dir().display());
-            println!(
-                "put the mod's assets in {}, then run sgmod pak",
-                content.display()
-            );
+            if update {
+                unreal::update(&project)?;
+                println!("updated {}", project.unreal_dir().display());
+            }
+            if !standin.is_empty() {
+                let engine = Engine::locate(engine.as_deref())?;
+                pak::stand_ins(&project, &engine, &standin, |step| println!("{step}"))?;
+                for blueprint in &standin {
+                    println!("made the stand-in for {blueprint}");
+                }
+            }
+            if !update && standin.is_empty() {
+                let content = unreal::create(&project)?;
+                println!("created {}", project.unreal_dir().display());
+                println!(
+                    "put the mod's assets in {}, then run sgmod pak",
+                    content.display()
+                );
+            }
         }
         Command::Pak { engine } => {
             let project = Project::find(&current)?;
@@ -436,14 +421,6 @@ fn main() -> Result<()> {
             }
             for path in &built.paks {
                 println!("wrote {}", path.display());
-            }
-        }
-        Command::Standin { blueprints, engine } => {
-            let project = Project::find(&current)?;
-            let engine = Engine::locate(engine.as_deref())?;
-            pak::stand_ins(&project, &engine, &blueprints, |step| println!("{step}"))?;
-            for blueprint in &blueprints {
-                println!("made the stand-in for {blueprint}");
             }
         }
         Command::Package { all: false } => {

@@ -132,9 +132,10 @@ if [[ $launch -eq 1 && -f "$user_settings" ]]; then
 fi
 
 snapshot="$(mktemp -d "$ue4ss/.sgmod-unattended.XXXXXX")"
-mkdir -p "$snapshot/mods" "$snapshot/tags"
+mkdir -p "$snapshot/mods" "$snapshot/tags" "$snapshot/paks"
 for run_mod in "${run_mods[@]}"; do
     [[ -e "$mods_directory/$run_mod" ]] && cp -a "$mods_directory/$run_mod" "$snapshot/mods/$run_mod"
+    [[ -e "$paks_directory/$run_mod" ]] && cp -a "$paks_directory/$run_mod" "$snapshot/paks/$run_mod"
     [[ -e "$tags_directory/SGMod_$run_mod.ini" ]] && cp -a "$tags_directory/SGMod_$run_mod.ini" "$snapshot/tags/"
 done
 cp -a "$mods_txt" "$snapshot/mods.txt"
@@ -169,6 +170,10 @@ restore() {
         [[ -e "$snapshot/mods/$run_mod" ]] && mv "$snapshot/mods/$run_mod" "$mods_directory/$run_mod"
         rm -f "$tags_directory/SGMod_$run_mod.ini"
         [[ -d "$repo/mods/$run_mod/paks" ]] && rm -rf "${paks_directory:?}/$run_mod"
+        if [[ -e "$snapshot/paks/$run_mod" ]]; then
+            rm -rf "${paks_directory:?}/$run_mod"
+            mv "$snapshot/paks/$run_mod" "$paks_directory/$run_mod"
+        fi
         [[ -e "$snapshot/tags/SGMod_$run_mod.ini" ]] && mv "$snapshot/tags/SGMod_$run_mod.ini" "$tags_directory/"
     done
     rm -rf "$snapshot"
