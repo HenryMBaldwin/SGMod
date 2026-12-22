@@ -42,7 +42,11 @@ local function class_names(enemy)
     return names
 end
 
-local function owns_tag(enemy, tag)
+--- Whether an actor owns a gameplay tag, as itself or as the parent of one it owns.
+---@param enemy any
+---@param tag string
+---@return boolean
+function Drops.owns_tag(enemy, tag)
     -- The container goes back into UE4SS badly, so match its tags and their parents here.
     local owned = util.safe(function()
         ---@diagnostic disable-next-line: undefined-field
@@ -66,7 +70,7 @@ local function matches(drop, enemy, enemy_classes)
     if options.enemy and not enemy_classes[(options.enemy:gsub("_C$", ""))] then
         return false
     end
-    if options.enemy_tag and not owns_tag(enemy, options.enemy_tag) then
+    if options.enemy_tag and not Drops.owns_tag(enemy, options.enemy_tag) then
         return false
     end
     return true

@@ -88,6 +88,7 @@ local function describe_settings()
 end
 
 local NEW_DEITY = "Gameplay.Prayer.SGProbeDeity_Storm"
+local BOSS = "/Game/Characters/Enemies/Attaresh/Commoner/BP_Commoner.BP_Commoner_C"
 
 -- Leaves the new deity as the only one the game can pick, so a statue of it is the game's own choice.
 local function disable_game_deities()
@@ -187,11 +188,47 @@ local function pray()
         end
         return table.concat(parts, ", ")
     end)
-    attempt("stand at the statue", function()
-        local location = statue:K2_GetActorLocation()
-        pawn:K2_SetActorLocation({ X = location.X + 150, Y = location.Y, Z = location.Z + 100 }, false, {}, true)
+    local kills_tag = "Progression.KillsFor.SGProbeDeity_Storm"
+    local function kills()
+        ---@type any
+        local state = sg.player.state()
+        local struct = require("sgmod.core.tags").struct(kills_tag)
+        return string.format(
+            "at least 1: %s, at least 3: %s",
+            tostring(state:HasMatchingProgressionTag(struct, 1)),
+            tostring(state:HasMatchingProgressionTag(struct, 3))
+        )
+    end
+    step("boss kills for the deity at the start", kills())
+    attempt("take a blessing of the deity and kill a boss", function()
+        ---@type any
+        local state = sg.player.state()
+        local gale = sg.content.items.get("blessing", "SGProbeDeity_Gale") --[[@as any]]
+        state:EquipItem(gale.object, 1, false)
+        local at = pawn:K2_GetActorLocation()
+        local boss = pawn:GetWorld():SpawnActor(sg.assets.load(BOSS), { X = at.X + 400, Y = at.Y, Z = at.Z }, {})
+        -- A boss spawned outside its arena can't be killed, so a Commoner stands in with the boss's tag.
+        local library = sg.assets.find("/Script/GameplayAbilities.Default__AbilitySystemBlueprintLibrary") --[[@as any]]
+        library:AddLooseGameplayTags(
+            boss,
+            { GameplayTags = { require("sgmod.core.tags").struct("Character.Type.Boss") }, ParentTags = {} },
+            false
+        )
+        sg.timer.after(2500, function()
+            attempt("kill", function()
+                boss:KillCharacter(true)
+            end)
+        end)
+        return util.name(boss:GetClass())
     end)
-    sg.timer.after(2000, function()
+    sg.timer.after(13000, function()
+        step("boss kills for the deity after one", kills())
+        attempt("stand at the statue", function()
+            local location = statue:K2_GetActorLocation()
+            pawn:K2_SetActorLocation({ X = location.X + 150, Y = location.Y, Z = location.Z + 100 }, false, {}, true)
+        end)
+    end)
+    sg.timer.after(16000, function()
         attempt("prompt", popup_text)
         attempt("pray", function()
             statue:PostInteract(pawn, statue:GetComponentByClass(sg.assets.find("/Script/Engine.PrimitiveComponent")))
@@ -221,6 +258,22 @@ local function pray()
                 end
                 local gale = sg.content.items.get("blessing", "SGProbeDeity_Gale")
                 return table.concat(deities, ", ") .. "; Gale in the catalog: " .. tostring(gale and gale.deity)
+            end)
+            attempt("the six places", function()
+                ---@type any
+                local screen = FindFirstOf("W_BlessingChoice_C")
+                local places = {}
+                for index, card in ipairs(util.list(screen.BlessingWidgetArray)) do
+                    places[index] = string.format(
+                        "%d %s%s",
+                        index,
+                        tostring(util.safe(function()
+                            return card.Item.ItemName:ToString()
+                        end)),
+                        card.Disabled and " (locked: " .. card.AwarenessLockedText:GetText():ToString() .. ")" or ""
+                    )
+                end
+                return table.concat(places, " | ")
             end)
             attempt("the choice screen", function()
                 ---@type any
@@ -257,6 +310,13 @@ local function pray()
         end)
     end)
 end
+
+sg.events.on("enemy_died", function(event)
+    step(
+        "enemy died",
+        string.format("%s, boss %s", tostring(util.name(event.enemy:GetClass())), tostring(event.is_boss))
+    )
+end)
 
 local loads = 0
 sg.events.on("map_loaded", function()

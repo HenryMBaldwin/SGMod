@@ -11,6 +11,10 @@ local util = require("sgmod.core.util")
 local Deities = {}
 
 local PARENT = "Gameplay.Prayer"
+-- The game counts a player's boss kills "while blessed by this god" under this tag, and opens a deity's fifth
+-- blessing at 1 and its sixth at 3.
+local KILLS_PARENT = "Progression.KillsFor"
+local BLESSING_FAMILY = "Item." .. game_paths.item_families.blessing .. "."
 -- SGMod's edited copy of the prayer statue reads a new deity's statue from this table by the deity's tag.
 local STATUE_PAK = "SGModPrayerStatue_P"
 local STATUE_TABLE = "/Game/Mods/SGMod/DeityStatues.DeityStatues"
@@ -71,6 +75,38 @@ local function icon_rows()
     return rows
 end
 
+-- Whether the player has a blessing of the deity equipped.
+local function blessed_by(player, deity_tag)
+    local equipped = util.list(util.safe(function()
+        return player:GetEquippedItems({}, {})
+    end))
+    for _, item in ipairs(equipped) do
+        local is_deity_blessing = util.safe(function()
+            return item.ItemTag.TagName:ToString():sub(1, #BLESSING_FAMILY) == BLESSING_FAMILY
+                and item.PrayerTag.TagName:ToString() == deity_tag
+        end)
+        if is_deity_blessing then
+            return true
+        end
+    end
+    return false
+end
+
+-- Counts a boss's death for each player blessed by one of this Lua state's deities, as the game does for its own.
+local function count_boss_kill()
+    if not require("sgmod.player").is_host() then
+        return
+    end
+    for _, player in ipairs(require("sgmod.unlocks").players()) do
+        for tag, deity in pairs(registered) do
+            if tags.registered(deity.kills_tag, KILLS_PARENT) and blessed_by(player, tag) then
+                player:ServerAddProgressionTag(tags.struct(deity.kills_tag), 1, -1, true)
+                log.core:info("counted a boss kill for %s", tag)
+            end
+        end
+    end
+end
+
 -- Gives statues the looks and prompts of the deities this Lua state added, and has a prayer offer their blessings.
 local function watch()
     if watching then
@@ -89,13 +125,23 @@ local function watch()
             end
         end)
     end)
-    if require("sgmod.capabilities").edited_copy(ICON_PAK) then
-        require("sgmod.hooks").blueprint(game_paths.assets.blessing_choice_set_deity, {
-            after = function()
+    local shows_icons = require("sgmod.capabilities").edited_copy(ICON_PAK)
+    require("sgmod.hooks").blueprint(game_paths.assets.blessing_choice_set_deity, {
+        after = function(context)
+            if shows_icons then
                 require("sgmod.string_tables").write(ICON_TABLE, icon_rows())
-            end,
-        })
-    end
+            end
+            local screen = context:get()
+            for tag, deity in pairs(registered) do
+                screen.PrayerToKillsForTag:Add(tags.struct(tag), tags.struct(deity.kills_tag))
+            end
+        end,
+    })
+    require("sgmod.events").on("enemy_died", function(event)
+        if event.is_boss then
+            count_boss_kill()
+        end
+    end)
     require("sgmod.offers").watch("blessing_choices")
     require("sgmod.unload").add(function()
         for _, deity in pairs(registered) do
@@ -181,6 +227,13 @@ function Deities.add(owner, options)
         end
         return nil, tag .. " is new; the game registers it when it next starts"
     end
+    local kills_tag = KILLS_PARENT .. "." .. id
+    if not tags.registered(kills_tag, KILLS_PARENT) then
+        local declared, err = tags.declare(owner, kills_tag)
+        if not declared then
+            log.core:warn("could not write the tag file for %s: %s", kills_tag, tostring(err))
+        end
+    end
     local like = catalog.by_id(options.statue) --[[@as SG.Deity]]
     local ok, err = pcall(function()
         local source = blessings_entry(like.tag)
@@ -212,6 +265,7 @@ function Deities.add(owner, options)
     registered[tag] = {
         handle = handle,
         statue_name = like.tag:match("[^.]+$"),
+        kills_tag = kills_tag,
         icon = icon,
         prompt = options.prompt or PROMPT:format(options.name),
     }

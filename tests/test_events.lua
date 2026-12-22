@@ -63,7 +63,7 @@ return {
             local names = table.concat(events.names(), ",")
             assert(
                 names
-                    == "catalog_ready,hud_ready,item_equipped,level_shown,loot_list_generated,map_loaded,progression_tag_added,statue_group_constructed,statue_setup"
+                    == "catalog_ready,enemy_died,hud_ready,item_equipped,level_shown,loot_list_generated,map_loaded,progression_tag_added,statue_group_constructed,statue_setup"
             )
             local ok, err = pcall(events.on, "statue_spawned", function() end)
             assert(not ok and tostring(err):match('unknown event "statue_spawned"; known events: catalog_ready'), err)
@@ -144,6 +144,42 @@ return {
             stub.call_hook(paths.functions.equip_item, nil, stub.param(other_state), stub.param(item), stub.param(1))
             assert(#calls == 2 and calls[1].object == item and calls[1].item.id == "KillHeal")
             assert(calls[1].level == 2 and calls[1].is_local == true and calls[2].is_local == false)
+        end,
+    },
+
+    {
+        "enemy_died fires once when an enemy starts to die, and not for a player",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local events = require("sgmod").events
+            local function character(name, player_controlled)
+                local actor = stub.object(name, "BP_Commoner_C")
+                function actor:IsPlayerControlled()
+                    return player_controlled
+                end
+                local component = stub.object(name .. "_Attributes", "NG_SharedAttributeComponent")
+                function component:GetOwner()
+                    return actor
+                end
+                return actor, component
+            end
+            local enemy, enemy_component = character("Commoner", false)
+            local _, player_component = character("Player", true)
+            local calls, handler = recorder()
+            events.on("enemy_died", handler)
+            local function change(component, old, new)
+                stub.call_hook(
+                    paths.functions.handle_death,
+                    nil,
+                    stub.param(component),
+                    stub.param({ DeathState = old }),
+                    stub.param({ DeathState = new })
+                )
+            end
+            change(enemy_component, 0, 2)
+            change(enemy_component, 2, 3)
+            change(player_component, 0, 2)
+            assert(#calls == 1 and calls[1].enemy == enemy and calls[1].is_boss == false)
         end,
     },
 

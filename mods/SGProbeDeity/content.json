@@ -4,7 +4,15 @@
       "id": "Storm",
       "name": "the Storm",
       "statue": "heretic",
-      "blessings": ["blessing:Burning", "blessing:NoSuchBlessing", "Gale"],
+      "blessings": [
+        "blessing:Burning",
+        "blessing:NoSuchBlessing",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "Gale"
+      ],
       "icon": "/Game/Textures/UI/Deities/UI_HousesSymbol_Keeper_01.UI_HousesSymbol_Keeper_01"
     }
   ],
@@ -20,6 +28,62 @@
           {
             "attribute": "Faith",
             "add": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "B2",
+      "kind": "blessing",
+      "name": "Storm 2",
+      "deity": "Storm",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Luck",
+            "add": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "B3",
+      "kind": "blessing",
+      "name": "Storm 3",
+      "deity": "Storm",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Luck",
+            "add": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "kind": "blessing",
+      "name": "Storm 4",
+      "deity": "Storm",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Luck",
+            "add": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "B5",
+      "kind": "blessing",
+      "name": "Storm 5",
+      "deity": "Storm",
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "Luck",
+            "add": 5
           }
         ]
       }

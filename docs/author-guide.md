@@ -412,6 +412,7 @@ end)
 | `map_loaded`               | a new map has loaded and the player is in it             | `map`, `pawn`                                         |
 | `level_shown`              | a new stage of a run has loaded and the player is placed | `game_state`                                          |
 | `item_equipped`            | a player gets an item                                    | `item`, `object`, `level`, `is_local`, `player_state` |
+| `enemy_died`               | an enemy starts to die                                   | `enemy`, `is_boss`                                    |
 | `loot_list_generated`      | a seed chest decides what to offer                       | `items`, `objects`, `chest`                           |
 | `progression_tag_added`    | a player gains a progression tag, such as an unlock      | `tag`, `count`, `is_local`, `player_state`            |
 | `statue_group_constructed` | a pair of prayer statues is created                      | `group`                                               |
@@ -1190,6 +1191,11 @@ of the statue's deity.
 
 In Lua, `sg.register.deity(options)` takes the same fields. It returns a handle
 whose `remove()` takes the deity out again, or nil and a reason.
+
+A prayer offers up to six blessings. The game keeps a deity's fifth blessing
+locked until the player has killed a boss while holding one of that deity's
+blessings, and its sixth until they have killed three. Your deity follows the
+same rule, and SGMod keeps the count.
 
 Deities rely on SGMod's edited copies of the game's prayer statue, choice screen
 and blessing card. After a game update, those copies are removed until an SGMod

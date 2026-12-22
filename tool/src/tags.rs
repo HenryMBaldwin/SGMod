@@ -180,6 +180,10 @@ pub fn declare_for(name: &str, folder: &Path, game: &Game) -> Result<Option<Decl
             "GameplayTagList=(Tag=\"Gameplay.Prayer.{owner}_{}\",DevComment=\"SGMod {name}\")",
             deity.id
         ));
+        lines.push(format!(
+            "GameplayTagList=(Tag=\"Progression.KillsFor.{owner}_{}\",DevComment=\"SGMod {name}\")",
+            deity.id
+        ));
     }
     for unlock in &content.unlocks {
         let (id, card) = match unlock {
@@ -317,7 +321,8 @@ mod tests {
         let declared = declare(&project, &game).unwrap().unwrap();
         let written = std::fs::read_to_string(&declared.file).unwrap();
         assert!(
-            written.contains("Tag=\"Gameplay.Prayer.MyMod_Storm\""),
+            written.contains("Tag=\"Gameplay.Prayer.MyMod_Storm\"")
+                && written.contains("Tag=\"Progression.KillsFor.MyMod_Storm\""),
             "{written}"
         );
 

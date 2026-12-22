@@ -9,6 +9,9 @@ local util = require("sgmod.core.util")
 
 local Events = {}
 
+-- ENG_DeathState's value for a character that has started to die.
+local DEATH_DYING = 2
+
 --- Frames a newly constructed HUD widget has to reach the viewport before it is ignored.
 Events.HUD_WAIT_FRAMES = 600
 
@@ -21,6 +24,7 @@ Events.MAP_WAIT_FRAMES = 600
 ---| "map_loaded" A new map has loaded and the player is in it.
 ---| "level_shown" A new stage of a run has loaded and the player is placed.
 ---| "item_equipped" A player gets an item.
+---| "enemy_died" An enemy starts to die.
 ---| "progression_tag_added" A player gains a progression tag, such as an unlock; host only.
 ---| "loot_list_generated" A seed chest decides what to offer; host only.
 ---| "statue_group_constructed" A pair of prayer statues is created.
@@ -45,6 +49,10 @@ Events.MAP_WAIT_FRAMES = 600
 ---@field level integer
 ---@field is_local boolean Whether the item went to this machine's player.
 ---@field player_state any The receiving player's state.
+
+---@class SG.EnemyDiedEvent
+---@field enemy any The enemy's actor, still in the world.
+---@field is_boss boolean Whether it owns the tag Character.Type.Boss.
 
 ---@class SG.ProgressionTagAddedEvent
 ---@field tag string Such as "Progression.Item.Wildfire" or a mod's "Progression.Mod.<Mod>.<id>".
@@ -163,6 +171,29 @@ local DEFINITIONS = {
                         item = items.from_object(object),
                         level = util.unwrap(level_param),
                         is_local = same_object(player_state, require("sgmod.player").state()),
+                    })
+                end,
+            })
+            return hook.reason
+        end,
+    },
+
+    enemy_died = {
+        start = function(fire)
+            local hook = require("sgmod.hooks").native(game_paths.functions.handle_death, {
+                after = function(context, _, new_state)
+                    local state = util.safe(function()
+                        return new_state:get().DeathState
+                    end)
+                    local enemy = util.safe(function()
+                        return context:get():GetOwner()
+                    end)
+                    if state ~= DEATH_DYING or not util.valid(enemy) or enemy:IsPlayerControlled() then
+                        return
+                    end
+                    fire({
+                        enemy = enemy,
+                        is_boss = require("sgmod.register.drops").owns_tag(enemy, "Character.Type.Boss"),
                     })
                 end,
             })
@@ -339,6 +370,7 @@ end
 ---@overload fun(name: "map_loaded", fn: fun(event: SG.MapLoadedEvent)): SG.EventHandle
 ---@overload fun(name: "level_shown", fn: fun(event: SG.LevelShownEvent)): SG.EventHandle
 ---@overload fun(name: "item_equipped", fn: fun(event: SG.ItemEquippedEvent)): SG.EventHandle
+---@overload fun(name: "enemy_died", fn: fun(event: SG.EnemyDiedEvent)): SG.EventHandle
 ---@overload fun(name: "progression_tag_added", fn: fun(event: SG.ProgressionTagAddedEvent)): SG.EventHandle
 ---@overload fun(name: "loot_list_generated", fn: fun(event: SG.LootListGeneratedEvent)): SG.EventHandle
 ---@overload fun(name: "statue_group_constructed", fn: fun(event: SG.StatueGroupConstructedEvent)): SG.EventHandle
