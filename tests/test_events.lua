@@ -180,6 +180,16 @@ return {
             change(enemy_component, 2, 3)
             change(player_component, 0, 2)
             assert(#calls == 1 and calls[1].enemy == enemy and calls[1].is_boss == false)
+            assert(#calls[1].players == 0)
+            local killer = stub.object("BP_PlayerState_C_3", "BP_PlayerState_C")
+            local credited, credited_component = character("Elite", false)
+            credited.TotalDamageContribution = {
+                ForEach = function(_, visit)
+                    visit(stub.param(killer), stub.param(12))
+                end,
+            }
+            change(credited_component, 0, 2)
+            assert(#calls == 2 and calls[2].players[1] == killer)
         end,
     },
 

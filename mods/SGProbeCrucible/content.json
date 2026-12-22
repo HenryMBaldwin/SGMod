@@ -26,6 +26,15 @@
       "effect": {
         "tags": ["SGProbeCrucible.Trinitarian"]
       }
+    },
+    {
+      "id": "Primordial",
+      "kind": "blessing",
+      "name": "Primordial Form",
+      "unlock": false,
+      "effect": {
+        "tags": ["Ability.Cooldown.Utility"]
+      }
     }
   ]
 }

@@ -415,7 +415,7 @@ end)
 | `map_loaded`               | a new map has loaded and the player is in it             | `map`, `pawn`                                         |
 | `level_shown`              | a new stage of a run has loaded and the player is placed | `game_state`                                          |
 | `item_equipped`            | a player gets an item                                    | `item`, `object`, `level`, `is_local`, `player_state` |
-| `enemy_died`               | an enemy starts to die                                   | `enemy`, `is_boss`                                    |
+| `enemy_died`               | an enemy starts to die                                   | `enemy`, `is_boss`, `players`                         |
 | `loot_list_generated`      | a seed chest decides what to offer                       | `items`, `objects`, `chest`                           |
 | `progression_tag_added`    | a player gains a progression tag, such as an unlock      | `tag`, `count`, `is_local`, `player_state`            |
 | `statue_group_constructed` | a pair of prayer statues is created                      | `group`                                               |
@@ -432,6 +432,8 @@ end)
 - When `map_loaded` fires, the game may not have moved the player to their
   starting spot yet. Use `level_shown` for anything that depends on where the
   player stands.
+- `enemy_died` gives `players`, the states of the players who damaged the enemy.
+  The game credits each of them with the kill.
 - `loot_list_generated` fires on the game of the player who opens the chest.
   `progression_tag_added` only fires on the machine that hosts the game.
 - `progression_tag_added` fires for the game's own tags, such as quest steps, as

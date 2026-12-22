@@ -53,6 +53,7 @@ Events.MAP_WAIT_FRAMES = 600
 ---@class SG.EnemyDiedEvent
 ---@field enemy any The enemy's actor, still in the world.
 ---@field is_boss boolean Whether it owns the tag Character.Type.Boss.
+---@field players any[] The states of the players who damaged it, whom the game credits with the kill.
 
 ---@class SG.ProgressionTagAddedEvent
 ---@field tag string Such as "Progression.Item.Wildfire" or a mod's "Progression.Mod.<Mod>.<id>".
@@ -191,9 +192,17 @@ local DEFINITIONS = {
                     if state ~= DEATH_DYING or not util.valid(enemy) or enemy:IsPlayerControlled() then
                         return
                     end
+                    -- The game credits a kill to each player who damaged the enemy.
+                    local players = {}
+                    util.safe(function()
+                        enemy.TotalDamageContribution:ForEach(function(player_state)
+                            players[#players + 1] = player_state:get()
+                        end)
+                    end)
                     fire({
                         enemy = enemy,
                         is_boss = require("sgmod.register.drops").owns_tag(enemy, "Character.Type.Boss"),
+                        players = players,
                     })
                 end,
             })
