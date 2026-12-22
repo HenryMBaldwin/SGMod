@@ -157,9 +157,26 @@ local function swing(name, ability, done)
     end)
 end
 
+local DAMAGE_TYPES = { "Physical", "Fire", "Lightning", "Blight", "Soul", "Sanguine" }
+local DAMAGE_WEAPONS = { "Physical", "Fire", "Lightning", "Blight", "Soul", "Sanguine" }
+local STATS = { "Strength", "Faith", "Intelligence", "Resilience", "Stamina", "Swiftness", "Finesse", "Luck" }
+
+local function stats()
+    ---@type any
+    local state = sg.player.state()
+    local parts = {}
+    for index, stat in ipairs(STATS) do
+        parts[index] = string.format("%s %.0f", stat, state.PlayerAttributeSet[stat].CurrentValue)
+    end
+    local shared = abilities():GetAttributeSet(find("/Script/NinjaGarden.NG_SharedAttributeSet"))
+    return table.concat(parts, ", ")
+        .. string.format(", base physical damage %.1f", shared.BasePhysicalDamage.CurrentValue)
+end
+
 local function probe()
     local start = equipped_weapon() --[[@as any]]
     step("weapon at the start", start and start.id or "none")
+    step("stats at the start", stats())
     local item = sg.content.items.get("weapon", mod.name .. "_Blade") --[[@as any]]
     if not item then
         step("item", "not in the catalog")
@@ -187,21 +204,56 @@ local function probe()
     sg.timer.after(SETTLE_MS * 2, function()
         local now = equipped_weapon()
         step("weapon equipped", now and now.id or "none")
+        step("stats with the blade", stats())
+        attempt("the blade's card", function()
+            local lines = {}
+            object.PhysicalDamage.Scalars:ForEach(function(key, value)
+                lines[#lines + 1] = key:get().TagName:ToString() .. " " .. string.format("%.2f", value:get())
+            end)
+            return string.format("%s + %s", tostring(object.PhysicalDamage.BaseValue), table.concat(lines, ", "))
+        end)
         step("weapon actors", weapon_actors())
         attempt("abilities", function()
             return ability_lines(object)
         end)
         swing("primary", object.PrimaryAbility, function()
             swing("primary again", object.PrimaryAbility, function()
-                attempt("equip the first weapon again", function()
-                    state:EquipItem(start.object, 1, false)
-                end)
-                sg.timer.after(SETTLE_MS * 2, function()
-                    local last = equipped_weapon()
-                    step("weapon at the end", last and last.id or "none")
-                    step("weapon actors at the end", weapon_actors())
-                    finish()
-                end)
+                local function damage_type(index)
+                    local id = DAMAGE_WEAPONS[index]
+                    if not id then
+                        return finish()
+                    end
+                    local typed = sg.content.items.get("weapon", mod.name .. "_" .. id) --[[@as any]]
+                    attempt(id .. ": equip", function()
+                        state:EquipItem(typed.object, 1, false)
+                    end)
+                    sg.timer.after(SETTLE_MS * 2, function()
+                        attempt(id .. ": base damage on the player", function()
+                            local shared =
+                                abilities():GetAttributeSet(find("/Script/NinjaGarden.NG_SharedAttributeSet"))
+                            local parts = {}
+                            for _, kind in ipairs(DAMAGE_TYPES) do
+                                local value = shared["Base" .. kind .. "Damage"].CurrentValue
+                                if value ~= 0 then
+                                    parts[#parts + 1] = string.format("%s %.1f", kind, value)
+                                end
+                            end
+                            return table.concat(parts, ", ")
+                        end)
+                        step(id .. ": stats", stats())
+                        local function try(tries)
+                            swing(id .. " swing " .. tries, typed.object.PrimaryAbility, function()
+                                local last = report.steps[#report.steps - 1].value
+                                if tostring(last):find("^0.0 ") and tries < 3 then
+                                    return try(tries + 1)
+                                end
+                                damage_type(index + 1)
+                            end)
+                        end
+                        try(1)
+                    end)
+                end
+                damage_type(1)
             end)
         end)
     end)

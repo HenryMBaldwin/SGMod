@@ -24,11 +24,216 @@
         "modifiers": [
           {
             "attribute": "BasePhysicalDamage",
-            "add": 30
+            "add": 20
+          },
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": {
+              "of": "Strength",
+              "times": 0.6
+            }
           },
           {
             "attribute": "BaseFatigueDamage",
             "add": 100
+          }
+        ]
+      }
+    },
+    {
+      "id": "Physical",
+      "kind": "weapon",
+      "name": "Physical",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BasePhysicalDamage",
+            "add": {
+              "of": "Strength",
+              "times": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Fire",
+      "kind": "weapon",
+      "name": "Fire",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseFireDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BaseFireDamage",
+            "add": {
+              "of": "Faith",
+              "times": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Lightning",
+      "kind": "weapon",
+      "name": "Lightning",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseLightningDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BaseLightningDamage",
+            "add": {
+              "of": "Intelligence",
+              "times": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Blight",
+      "kind": "weapon",
+      "name": "Blight",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseBlightDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BaseBlightDamage",
+            "add": {
+              "of": "Swiftness",
+              "times": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Soul",
+      "kind": "weapon",
+      "name": "Soul",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseSoulDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BaseSoulDamage",
+            "add": {
+              "of": "Stamina",
+              "times": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Sanguine",
+      "kind": "weapon",
+      "name": "Sanguine",
+      "unlock": false,
+      "weapon": {
+        "model": "weapon:Warhammer",
+        "attacks": "weapon:Warhammer"
+      },
+      "set": {
+        "Strength": 1,
+        "Faith": 2,
+        "Intelligence": 3,
+        "Swiftness": 4,
+        "Stamina": 5,
+        "Resilience": 6
+      },
+      "effect": {
+        "modifiers": [
+          {
+            "attribute": "BaseSanguineDamage",
+            "add": 20
+          },
+          {
+            "attribute": "BaseSanguineDamage",
+            "add": {
+              "of": "Resilience",
+              "times": 1
+            }
           }
         ]
       }
