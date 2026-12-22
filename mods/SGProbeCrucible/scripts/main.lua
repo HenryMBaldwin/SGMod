@@ -151,8 +151,7 @@ local function mutiny(done)
     pawn:K2_SetActorRotation(facing, true)
     sg.player.controller():SetControlRotation(facing)
     local class = sg.assets.load(COMMONER)
-    ---@type any
-    local enemy = pawn:GetWorld():SpawnActor(class, { X = at.X + 130, Y = at.Y, Z = at.Z }, facing)
+    pawn:GetWorld():SpawnActor(class, { X = at.X + 130, Y = at.Y, Z = at.Z }, facing)
     local weapon
     for _, item in ipairs(sg.player.equipped_items()) do
         if item.kind == "weapon" then
