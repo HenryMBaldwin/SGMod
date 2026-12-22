@@ -223,8 +223,10 @@ function Clone.make(owner, source, options)
         end
         if not source and options.kind == "weapon" then
             -- A new weapon asset starts with 10 in each, and the game's weapons set them to 0.
+            ---@type any
+            local asset = object
             for _, stat in ipairs(WEAPON_STATS) do
-                object[stat] = 0
+                asset[stat] = 0
             end
         end
         apply(object, options, owner)
