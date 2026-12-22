@@ -210,6 +210,53 @@ return {
     },
 
     {
+        "a deity limit keeps a chest's seeds of those deities and draws the rest again by the game's roll",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local sg = require("sgmod")
+            local function seed_of(name, deity)
+                return stub.object("Seed_" .. name, "NG_ItemAsset", {
+                    ItemTag = { TagName = FName("Item.Seed." .. name) },
+                    PrayerTag = { TagName = FName("Gameplay.Prayer." .. deity) },
+                })
+            end
+            local kept, dropped = seed_of("Alpha", "Tree"), seed_of("Beta", "Dream")
+            local draws = { seed_of("Gamma", "Dream"), seed_of("Alpha2", "Tree"), seed_of("Delta", "Tree") }
+            add_player_and_catalog(stub, { kept, dropped, draws[1], draws[2], draws[3] })
+            local ignored_at_draw = {}
+            local library = stub.objects[LIBRARY]
+            function library:GetRandomItem(_, family, ignore, can_drop_only, by_rarity)
+                assert(family.GameplayTags[1].TagName:ToString() == "Item.Seed" and can_drop_only and by_rarity)
+                ignored_at_draw[#ignored_at_draw + 1] = #ignore.GameplayTags
+                return stub.param(table.remove(draws, 1))
+            end
+            local owned = seed_of("Owned", "Tree")
+            local state = stub.object("BP_PlayerState_C_9", "BP_PlayerState_C")
+            function state:GetEquippedItems()
+                return { stub.param(owned) }
+            end
+            local chest, open = chest_with(stub, { kept, dropped })
+            chest.PlayerStateRef = state
+            chest["Item Type Tag"] = { TagName = FName("Item.Seed") }
+            chest.Tags = {}
+            local seen_player
+            sg.offers.rule("seed_chest", function(offer)
+                seen_player = offer.player
+                offer.deities = { { tag = "Gameplay.Prayer.Tree" } }
+            end)
+            open()
+            assert(seen_player == state)
+            assert(names(chest) == "Seed_Alpha,Seed_Alpha2", names(chest))
+            assert(ignored_at_draw[1] == 3 and ignored_at_draw[2] == 3, table.concat(ignored_at_draw, ","))
+            local limit
+            for _, name in ipairs(chest.Tags) do
+                limit = limit or name:ToString():match("^SGMod%.Deity%.(.+)$")
+            end
+            assert(limit == "Gameplay.Prayer.Tree", tostring(limit))
+        end,
+    },
+
+    {
         "rules run from the lowest priority, a failing rule is logged, and an unchanged offer is not written",
         function(stub)
             enable_blueprint_hooks(stub)

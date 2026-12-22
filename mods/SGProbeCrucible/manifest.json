@@ -1,0 +1,7 @@
+{
+  "name": "SGProbeCrucible",
+  "version_number": "0.1.0",
+  "website_url": "",
+  "description": "Rolls seed chests with rules tied to blessings the player holds, alone and with the game's By Ancient Decree. Run with SGTestRoom.",
+  "dependencies": []
+}

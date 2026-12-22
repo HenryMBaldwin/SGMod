@@ -375,7 +375,10 @@ A mod's deity has the id `<Mod>_<id>`, the name of its mod in `mod`, and the
 `sg.player` has functions for the local player:
 
 - `sg.player.equipped_items()` lists the items they have, as catalog entries.
-  `sg.player.equipped_objects()` lists the same items as the game's objects.
+- `sg.player.has(item, player_state)` says whether a player has an item. `item`
+  is a catalog entry or `<kind>:<id>`. Without `player_state` it asks about the
+  local player. `sg.player.equipped_objects()` lists the same items as the
+  game's objects.
 - `sg.player.map()` returns the current map's name, such as `"L_Hub"`.
 - `sg.player.is_host()` tells you whether this machine runs the game, which is
   always true in single player.
@@ -1645,6 +1648,39 @@ end)
 
 An upgrade chest opened by a player with no seeds acts as a plain chest, and
 `upgrades` is false for it.
+
+`offer.player` is the state of the player the chest is for.
+`sg.player.has(item, offer.player)` says whether that player has an item, so a
+rule can belong to a blessing:
+
+```lua
+-- A player with Indecisive sees two more seeds in their chests.
+sg.offers.rule("seed_chest", function(offer)
+    if sg.player.has("blessing:MyMod_Indecisive", offer.player) then
+        offer.count = offer.count + 2
+    end
+end)
+```
+
+With the game's By Ancient Decree, which takes 2 from the count, that player's
+chests show 3.
+
+`offer.deities` limits the deities a chest's seeds come from. SGMod drops the
+seeds of other deities and has the game roll for each one again until it gives a
+seed of a deity you allow:
+
+```lua
+sg.offers.rule("seed_chest", function(offer)
+    offer.deities = {
+        sg.content.deities.by_id("dream"),
+        sg.content.deities.by_id("heretic"),
+        sg.content.deities.by_id("tree"),
+    }
+end)
+```
+
+A rule that finds `offer.deities` already set by another mod should take deities
+out of it, not replace it.
 
 More than one pick needs the edited seed chest in SGMod's own game files. On a
 game without it, SGMod logs a warning and the chest gives one pick.

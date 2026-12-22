@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "id": "Indecisive",
+      "kind": "blessing",
+      "name": "Indecisive",
+      "unlock": false,
+      "effect": { "tags": ["SGProbeCrucible.Indecisive"] }
+    },
+    {
+      "id": "Restriction",
+      "kind": "blessing",
+      "name": "Earthly Restriction",
+      "unlock": false,
+      "effect": { "tags": ["SGProbeCrucible.Restriction"] }
+    }
+  ]
+}

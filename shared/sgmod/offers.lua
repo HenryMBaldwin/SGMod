@@ -26,6 +26,8 @@ local Offers = {}
 ---@field count integer How many of items are shown: seeds for seed_chest, 1 or 2 statues for prayer_statues, and every entry for blessing_choices and shop.
 ---@field picks integer? For seed_chest, how many of the seeds shown the player may take. More than 1 needs SGMod's own game files.
 ---@field upgrades boolean? For seed_chest, whether the chest offers upgrades of seeds the player has.
+---@field deities SG.Deity[]? For seed_chest, the deities its seeds may come from. Nil for any. SGMod draws the seeds a limit removes again, by the game's own roll.
+---@field player any? For seed_chest and blessing_choices, the state of the player the offer is for.
 ---@field deity SG.Deity? For blessing_choices, the statue's deity. A deity the game does not know has only its tag.
 ---@field source any The game object making the offer, such as the chest or the statue group.
 ---@field refilled boolean? Internal.
@@ -54,6 +56,10 @@ local refilling = false
 
 local PICK_AGAIN = "SGMod.PickAgain"
 local PICKED = "SGMod.Picked"
+-- A chest tag for each deity its seeds may come from, which every mod's Lua state reads.
+local DEITY_PREFIX = "SGMod.Deity."
+-- How many times the game's roll is tried for each seed a deity limit leaves a chest short of.
+local DRAW_TRIES = 60
 local SEED_CHEST_PAK = "SGModSeedChest_P"
 local ROLL_PREFIX = "sgmod.seed_chest_roll."
 -- The item family of the last of a shop's rolls.
@@ -104,6 +110,47 @@ local function begins_roll(chest)
     return true
 end
 
+-- Drops the chest's seeds of other deities and draws as many again from the deities allowed, by the game's roll.
+local function limit_to_deities(chest, offer)
+    local allowed = {}
+    for _, deity in ipairs(offer.deities) do
+        allowed[deity.tag] = true
+    end
+    local kept, ignored = {}, {}
+    for _, item in ipairs(offer.items) do
+        if allowed[item.deity_tag] then
+            kept[#kept + 1] = item
+        end
+        ignored[#ignored + 1] = tags.struct(item.tag)
+    end
+    for _, object in
+        ipairs(util.list(util.safe(function()
+            return offer.player:GetEquippedItems({}, {})
+        end)))
+    do
+        ignored[#ignored + 1] = tags.struct(object.ItemTag.TagName:ToString())
+    end
+    local missing = math.min(offer.count, #offer.items) - #kept
+    local library = require("sgmod.assets").find(game_paths.objects.item_library) --[[@as any]]
+    local controller = require("sgmod.player").controller()
+    local family = { GameplayTags = { tags.struct(chest["Item Type Tag"].TagName:ToString()) }, ParentTags = {} }
+    for _ = 1, missing * DRAW_TRIES do
+        if missing == 0 then
+            break
+        end
+        local object = util.unwrap(
+            library:GetRandomItem(controller, family, { GameplayTags = ignored, ParentTags = {} }, true, true)
+        )
+        local item = util.valid(object) and (items.from_object(object) or items.describe(object))
+        if item and allowed[item.deity_tag] then
+            kept[#kept + 1] = item
+            ignored[#ignored + 1] = tags.struct(item.tag)
+            missing = missing - 1
+        end
+    end
+    offer.items = kept
+end
+
 -- For each kind: how to watch for the offer, read it from the game object, tell whether rules changed it, and
 -- write it back.
 local KINDS = {
@@ -125,8 +172,20 @@ local KINDS = {
             local names = tag_names(chest)
             local again, taken = count_of(names, PICK_AGAIN), count_of(names, PICKED)
             local first = begins_roll(chest)
+            local limited
+            for _, name in ipairs(names) do
+                if name:sub(1, #DEITY_PREFIX) == DEITY_PREFIX then
+                    local tag = name:sub(#DEITY_PREFIX + 1)
+                    limited = limited or {}
+                    limited[#limited + 1] = require("sgmod.content.deities").by_tag(tag) or { tag = tag }
+                end
+            end
             -- A reroll after a pick deals as many seeds as were left.
             return {
+                deities = limited,
+                player = util.unwrap(util.safe(function()
+                    return chest.PlayerStateRef
+                end)),
                 items = offered,
                 count = first and math.max(chest.NumberOfItems - taken, 1) or chest.NumberOfItems,
                 picks = first and 1 or again + taken + 1,
@@ -140,7 +199,14 @@ local KINDS = {
             for index, item in ipairs(offer.items) do
                 parts[index] = tostring(util.address(item.object))
             end
-            return table.concat(parts, ",") .. "|" .. tostring(offer.count) .. "|" .. tostring(offer.picks)
+            local limit = offer.deities and table.concat(pool_tags({ items = offer.deities }), ",") or "any"
+            return limit
+                .. "|"
+                .. table.concat(parts, ",")
+                .. "|"
+                .. tostring(offer.count)
+                .. "|"
+                .. tostring(offer.picks)
         end,
         -- The chest shows NumberOfItems seeds drawn from LootList. When rules ask for more than the list holds, the
         -- game rolls a longer list and the rules run once more on it with the count held.
@@ -169,6 +235,9 @@ local KINDS = {
                 return run_rules("seed_chest", chest, offer.count)
             end
             chest.NumberOfItems = offer.count
+            if offer.deities and not offer.upgrades then
+                limit_to_deities(chest, offer)
+            end
             local objects = {}
             for index, item in ipairs(offer.items) do
                 objects[index] = item.object
@@ -182,9 +251,12 @@ local KINDS = {
             end
             local names = {}
             for _, name in ipairs(tag_names(chest)) do
-                if name ~= PICK_AGAIN then
+                if name ~= PICK_AGAIN and name:sub(1, #DEITY_PREFIX) ~= DEITY_PREFIX then
                     names[#names + 1] = FName(name)
                 end
+            end
+            for _, deity in ipairs(offer.deities or {}) do
+                names[#names + 1] = FName(DEITY_PREFIX .. deity.tag)
             end
             for _ = 1, again do
                 names[#names + 1] = FName(PICK_AGAIN)
@@ -311,7 +383,10 @@ KINDS.blessing_choices = {
         if filled then
             offered = deities.blessings(deity.id)
         end
-        return { items = offered, count = #offered, deity = deity, filled = filled }
+        local player = util.unwrap(util.safe(function()
+            return ability:GetOwningActorFromActorInfo().PlayerState
+        end))
+        return { items = offered, count = #offered, deity = deity, filled = filled, player = player }
     end,
     signature = function(offer)
         local parts = {}

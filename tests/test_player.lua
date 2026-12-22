@@ -88,4 +88,25 @@ return {
             assert(#items == 2 and items[1] == seed and items[2] == blessing)
         end,
     },
+    {
+        "has says whether a player has an item equipped, by item or by kind and id",
+        function(stub)
+            local player = require("sgmod.player")
+            local function asset(tag)
+                return stub.object(tag, "NG_ItemAsset", { ItemTag = { TagName = FName(tag) } })
+            end
+            local local_controller = controller(stub, { equipped = { asset("Item.Seed.Wildfire") } })
+            stub.instances.PlayerController = { local_controller }
+            local other = stub.object("BP_PlayerState_C_1", "BP_PlayerState_C")
+            function other:GetEquippedItems()
+                return { stub.param(asset("Item.Blessing.Burning")) }
+            end
+            assert(player.has({ tag = "Item.Seed.Wildfire" }) and not player.has({ tag = "Item.Blessing.Burning" }))
+            assert(
+                player.has({ tag = "Item.Blessing.Burning" }, other)
+                    and not player.has({ tag = "Item.Seed.Wildfire" }, other)
+            )
+            assert(not player.has("seed:NoSuchSeed") and not player.has({ tag = "Item.Seed.Wildfire" }, {}))
+        end,
+    },
 }

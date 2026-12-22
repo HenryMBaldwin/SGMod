@@ -97,6 +97,35 @@ function Player.equipped_items()
     return entries
 end
 
+--- Whether a player has an item equipped.
+---@param item SG.Item|string An item, or "<kind>:<id>" such as "blessing:MyMod_Gale".
+---@param player_state any? The player's state. Default the local player's.
+---@return boolean
+function Player.has(item, player_state)
+    local tag = type(item) == "table" and item.tag or nil
+    if type(item) == "string" then
+        local kind, id = item:match("^([%w_.]+):(.+)$")
+        local found = kind and require("sgmod.content.items").get(kind, id)
+        tag = found and found.tag
+    end
+    player_state = player_state or Player.state()
+    if not tag or not util.valid(player_state) then
+        return false
+    end
+    local equipped = util.list(util.safe(function()
+        return player_state:GetEquippedItems({}, {})
+    end))
+    for _, object in ipairs(equipped) do
+        local equipped_tag = util.safe(function()
+            return object.ItemTag.TagName:ToString()
+        end)
+        if equipped_tag == tag then
+            return true
+        end
+    end
+    return false
+end
+
 --- The player character's bones in skeleton order, as { name, parent } with lowercase names.
 ---@type { name: SG.PlayerBone, parent: SG.PlayerBone? }[]
 Player.bones = require("sgmod.game.generated.bones")

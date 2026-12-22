@@ -1,0 +1,133 @@
+-- Rolls seed chests with rules tied to blessings the player holds, alone and with the game's By Ancient Decree. Run with SGTestRoom.
+
+local sg = require("sgmod")
+local util = require("sgmod.core.util")
+
+local mod = sg.mod({})
+
+-- How long after the run's map loads the room is shown and the player placed.
+local ROOM_READY_MS = 15000
+local CHEST = "/Game/Blueprints/Chests/BP_SeedChoice_NewSeed.BP_SeedChoice_NewSeed_C"
+local ALLOWED = { "dream", "heretic", "tree" }
+local SETTLE_MS = 1500
+
+local report = { steps = {}, status = "partial" }
+
+local function step(name, value)
+    local steps = report.steps
+    steps[#steps + 1] = { name = name, value = value }
+    mod.log:info("%s: %s", name, tostring(value))
+    util.save_table(mod.paths.root .. "/capture/report.lua", report)
+end
+
+local function finish()
+    report.status = "complete"
+    util.save_table(mod.paths.root .. "/capture/report.lua", report)
+    util.write_file(mod.paths.root .. "/capture/complete", "complete\n")
+    sg.timer.after_frames(30, function()
+        local controller = sg.player.controller()
+        ---@diagnostic disable-next-line: undefined-field
+        sg.assets.find("/Script/Engine.Default__KismetSystemLibrary"):QuitGame(controller, controller, 0, true)
+    end)
+end
+
+ModRef:SetSharedVariable("SGTestRoom.Guest", true)
+
+local seen_player = "no rule ran"
+
+sg.offers.rule("seed_chest", function(offer)
+    seen_player = util.valid(offer.player) and "the chest's player" or "no player"
+    if sg.player.has("blessing:" .. mod.name .. "_Indecisive", offer.player) then
+        offer.count = offer.count + 2
+    end
+    if sg.player.has("blessing:" .. mod.name .. "_Restriction", offer.player) then
+        offer.count = offer.count - 1
+        offer.deities = {}
+        for index, id in ipairs(ALLOWED) do
+            offer.deities[index] = sg.content.deities.by_id(id)
+        end
+    end
+end)
+
+-- Each case: its name, whether the chest has the game's By Ancient Decree, and the probe's blessings held.
+local CASES = {
+    { "nothing", false, {} },
+    { "Indecisive", false, { "Indecisive" } },
+    { "By Ancient Decree", true, {} },
+    { "By Ancient Decree and Indecisive", true, { "Indecisive" } },
+    { "Earthly Restriction", false, { "Restriction" } },
+    { "Earthly Restriction and Indecisive", false, { "Restriction", "Indecisive" } },
+    { "Earthly Restriction and By Ancient Decree", true, { "Restriction" } },
+    { "all three", true, { "Restriction", "Indecisive" } },
+}
+
+local function run_case(index)
+    local case = CASES[index]
+    if not case then
+        return finish()
+    end
+    ---@type any
+    local state = sg.player.state()
+    ---@type any
+    local pawn = sg.player.controller().Pawn
+    local held = {}
+    for _, id in ipairs(case[3]) do
+        local item = sg.content.items.get("blessing", mod.name .. "_" .. id) --[[@as any]]
+        state:EquipItem(item.object, 1, false)
+        held[#held + 1] = item
+    end
+    sg.timer.after(SETTLE_MS, function()
+        local at = pawn:K2_GetActorLocation()
+        ---@type any
+        local chest = pawn:GetWorld():SpawnActor(sg.assets.load(CHEST), { X = at.X + 300, Y = at.Y, Z = at.Z }, {})
+        sg.timer.after(SETTLE_MS, function()
+            seen_player = "no rule ran"
+            local ok, err = pcall(function()
+                -- The game sets the chest's player when one opens it.
+                chest.PlayerStateRef = state
+                chest.FathersFavor = case[2]
+                chest:GenerateLootList()
+            end)
+            sg.timer.after(500, function()
+                local seeds = {}
+                for position, object in ipairs(util.list(chest.LootList)) do
+                    local item = sg.content.items.from_object(object)
+                    seeds[position] = item and (item.id .. " (" .. tostring(item.deity) .. ")") or "unknown"
+                end
+                step(
+                    case[1],
+                    ok
+                            and string.format(
+                                "%d shown of %d rolled, rule saw %s: %s",
+                                chest.NumberOfItems,
+                                #seeds,
+                                seen_player,
+                                table.concat(seeds, ", ")
+                            )
+                        or ("error: " .. tostring(err))
+                )
+                chest:K2_DestroyActor()
+                for _, item in ipairs(held) do
+                    state:UnEquipItem(item.object, 1)
+                end
+                sg.timer.after(500, function()
+                    run_case(index + 1)
+                end)
+            end)
+        end)
+    end)
+end
+
+local loads = 0
+sg.events.on("map_loaded", function()
+    loads = loads + 1
+    if loads == 2 then
+        sg.timer.after(ROOM_READY_MS, function()
+            local ok, err = pcall(run_case, 1)
+            if not ok then
+                step("probe", "error: " .. tostring(err))
+                finish()
+            end
+        end)
+    end
+end)
