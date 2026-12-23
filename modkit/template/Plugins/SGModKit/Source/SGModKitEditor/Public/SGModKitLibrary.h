@@ -79,4 +79,11 @@ public:
 	/** Adds an event node for one of the parent class's Blueprint events, such as OnLevelStarted, so the Blueprint has that function. */
 	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
 	static bool AddEvent(UBlueprint* Blueprint, FName Event);
+
+	/**
+	 * Makes a screen give focus to Target when it opens, which a controller needs to move around it.
+	 * Target names a widget in the tree, or a new widget variable for a script to set before the screen is shown.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "SGMod Kit")
+	static bool SetFocusTarget(UWidgetBlueprint* Blueprint, FName Target);
 };

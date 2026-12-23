@@ -3,6 +3,8 @@
 #include "EdGraph/EdGraph.h"
 #include "Engine/Blueprint.h"
 #include "K2Node_Event.h"
+#include "K2Node_FunctionResult.h"
+#include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 
@@ -160,6 +162,50 @@ bool USGModKitLibrary::AddEvent(UBlueprint* Blueprint, FName Event)
 		return false;
 	}
 	Node->SetEnabledState(ENodeEnabledState::Enabled, true);
+	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+	return true;
+}
+
+bool USGModKitLibrary::SetFocusTarget(UWidgetBlueprint* Blueprint, FName Target)
+{
+	static const FName Function(TEXT("BP_GetDesiredFocusTarget"));
+	UClass* Parent = Blueprint ? Blueprint->ParentClass.Get() : nullptr;
+	if (!Parent || !Parent->FindFunctionByName(Function) || FindObject<UEdGraph>(Blueprint, *Function.ToString()))
+	{
+		return false;
+	}
+	if (!Blueprint->WidgetTree->FindWidget(Target))
+	{
+		FEdGraphPinType Type;
+		Type.PinCategory = UEdGraphSchema_K2::PC_Object;
+		Type.PinSubCategoryObject = UWidget::StaticClass();
+		if (!FBlueprintEditorUtils::AddMemberVariable(Blueprint, Target, Type))
+		{
+			return false;
+		}
+	}
+	// The variable is on the class the graph reads only once the Blueprint is compiled.
+	FKismetEditorUtilities::CompileBlueprint(Blueprint);
+	UEdGraph* Graph = FBlueprintEditorUtils::CreateNewGraph(Blueprint, Function, UEdGraph::StaticClass(), UEdGraphSchema_K2::StaticClass());
+	FBlueprintEditorUtils::AddFunctionGraph<UClass>(Blueprint, Graph, false, Parent);
+	TArray<UK2Node_FunctionResult*> Results;
+	Graph->GetNodesOfClass(Results);
+	if (Results.IsEmpty())
+	{
+		return false;
+	}
+	UK2Node_VariableGet* Get = NewObject<UK2Node_VariableGet>(Graph);
+	Get->VariableReference.SetSelfMember(Target);
+	Graph->AddNode(Get, false, false);
+	Get->CreateNewGuid();
+	Get->PostPlacedNewNode();
+	Get->AllocateDefaultPins();
+	UEdGraphPin* Value = Get->GetValuePin();
+	UEdGraphPin* Return = Results[0]->FindPin(UEdGraphSchema_K2::PN_ReturnValue);
+	if (!Value || !Return || !Graph->GetSchema()->TryCreateConnection(Value, Return))
+	{
+		return false;
+	}
 	FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
 	return true;
 }

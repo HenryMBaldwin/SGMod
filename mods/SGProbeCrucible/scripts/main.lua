@@ -78,7 +78,7 @@ local function pick(name, ids, done)
     if not screen then
         return done()
     end
-    local wanted, listed, before = {}, {}, {}
+    local wanted, listed, before, cards = {}, {}, {}, {}
     for _, id in ipairs(ids) do
         wanted[id] = true
     end
@@ -87,33 +87,39 @@ local function pick(name, ids, done)
         by_name[deity.name] = deity.id
     end
     for position = 0, screen.Options:GetChildrenCount() - 1 do
-        local row = screen.Options:GetChildAt(position)
-        local label = row.Name:GetText():ToString()
+        local card = screen.Options:GetChildAt(position)
+        local label = card.Name:GetText():ToString()
         local id = by_name[label] or label
         listed[#listed + 1] = id
-        local chosen = row.Content:GetRenderOpacity() > 0.5
+        local chosen = card.Content:GetRenderOpacity() > 0.5
         if chosen then
             before[#before + 1] = id
         end
-        if chosen ~= (wanted[id] == true) then
-            row.Button:BP_OnClicked()
+        cards[#cards + 1] = { widget = card, chosen = chosen, wanted = wanted[id] == true }
+    end
+    -- A full hand takes no more, so the unwanted are put down before the wanted are taken.
+    for _, take in ipairs({ false, true }) do
+        for _, card in ipairs(cards) do
+            if card.chosen ~= card.wanted and card.wanted == take then
+                card.widget:BP_OnClicked()
+            end
         end
     end
     sg.timer.after(1000, function()
         local hint = screen.Hint:GetText():ToString()
-        local enabled = tostring(screen.Confirm:GetIsEnabled())
+        local focused = tostring(cards[1] and cards[1].widget:HasAnyUserFocus())
         screenshot()
         sg.timer.after(1500, function()
-            screen.Confirm:BP_OnClicked()
+            sg.ui.close(screen)
             sg.timer.after(1000, function()
                 step(
                     name,
                     string.format(
-                        "listed %s; chosen before: %s; %s, confirm enabled %s; open after confirm: %s",
+                        "listed %s; chosen before: %s; %s; first card focused %s; open after back: %s",
                         table.concat(listed, ", "),
                         table.concat(before, ", "),
                         hint,
-                        enabled,
+                        focused,
                         tostring(open_picker() ~= nil)
                     )
                 )
@@ -435,6 +441,7 @@ local function hub()
         end
         step("callings the game's screen lists", #names .. ": " .. table.concat(names, ", "))
         local calling = crucible("calling", "Trinitarian")
+        callings.Callings:BP_ClearSelection()
         callings.Callings:BP_SetSelectedItem(calling.object)
         sg.timer.after(SETTLE_MS, function()
             step("picker open after Trinitarian is taken", tostring(open_picker() ~= nil))
@@ -460,12 +467,54 @@ local function hub()
     end)
 end
 
+local function describe(screen)
+    local controller = sg.player.controller() --[[@as any]]
+    return string.format(
+        "activated %s, visibility %s, input %s, back handler %s, modal %s, cursor %s, capture %s, hide cursor %s, "
+            .. "activation focus %s, restore focus %s, focusable %s, set visibility %s",
+        tostring(screen:IsActivated()),
+        tostring(screen:GetVisibility()),
+        tostring(screen.InputConfig),
+        tostring(screen.bIsBackHandler),
+        tostring(screen.bIsModal),
+        tostring(controller.bShowMouseCursor),
+        tostring(screen.GameMouseCaptureMode),
+        tostring(screen.bInHideCursorDuringViewportCapture),
+        tostring(screen.bSupportsActivationFocus),
+        tostring(screen.bAutoRestoreFocus),
+        tostring(screen.bIsFocusable),
+        tostring(screen.bSetVisibilityOnActivated)
+    )
+end
+
+local function look()
+    local callings = sg.ui.push("/Game/UI/Callings/W_CallingsView.W_CallingsView_C") --[[@as any]]
+    sg.timer.after(3000, function()
+        step("callings screen alone", describe(callings))
+        screenshot()
+        sg.timer.after(1500, function()
+            callings.Callings:BP_ClearSelection()
+            callings.Callings:BP_SetSelectedItem(crucible("calling", "Trinitarian").object)
+            sg.timer.after(SETTLE_MS, function()
+                local picker = open_picker() --[[@as any]]
+                step("picker", picker and describe(picker) or "not open")
+                step("callings screen under the picker", describe(callings))
+                step("the picker's focus target", picker and tostring(util.name(picker.FocusTarget)) or "none")
+                pick("picker", { "heretic", "matriarch", "tree" }, function()
+                    step("callings screen after the picker closes", describe(callings))
+                    finish()
+                end)
+            end)
+        end)
+    end)
+end
+
 local loads = 0
 sg.events.on("map_loaded", function()
     loads = loads + 1
-    if loads == 1 and mod.config.mode == "hub" then
+    if loads == 1 and (mod.config.mode == "hub" or mod.config.mode == "look") then
         sg.timer.after(500, function()
-            local ok, err = pcall(hub)
+            local ok, err = pcall(mod.config.mode == "look" and look or hub)
             if not ok then
                 step("hub", "error: " .. tostring(err))
                 finish()

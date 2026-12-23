@@ -243,19 +243,19 @@ function Ui.close(screen)
 end
 
 local CLICK_EVENT = "BP_OnClicked"
--- Each watched button's functions by its address, and the hook on each button class's click event.
-local click_handlers = {}
-local click_hooks = {}
+-- Each watched widget's functions by its event and address, and the hook on each widget class's event.
+local event_handlers = {}
+local event_hooks = {}
 
--- The path of the button's class, or the nearest Blueprint above it, whose graph handles a click.
-local function click_class(button)
-    local class = button:GetClass()
+-- The path of the widget's class, or the nearest Blueprint above it, whose graph handles the event.
+local function event_class(widget, event)
+    local class = widget:GetClass()
     while util.valid(class) do
         local path = class:GetFullName():gsub("^%S+ ", "")
         if path:sub(1, 8) == "/Script/" then
             return nil
         end
-        if util.valid(StaticFindObject(path .. ":" .. CLICK_EVENT)) then
+        if util.valid(StaticFindObject(path .. ":" .. event)) then
             return path
         end
         class = util.safe(function()
@@ -265,20 +265,20 @@ local function click_class(button)
     return nil
 end
 
----@class SG.ClickHandle
+---@class SG.WidgetEventHandle
 ---@field active boolean False once removed.
----@field address any
----@field fn fun(button: any)
-local ClickHandle = {}
-ClickHandle.__index = ClickHandle
+---@field key string
+---@field fn fun(widget: any)
+local WidgetEventHandle = {}
+WidgetEventHandle.__index = WidgetEventHandle
 
 --- Stops the function being called. Safe to call more than once.
-function ClickHandle:remove()
+function WidgetEventHandle:remove()
     if not self.active then
         return
     end
     self.active = false
-    local list = click_handlers[self.address] or {}
+    local list = event_handlers[self.key] or {}
     for index, handler in ipairs(list) do
         if handler == self then
             table.remove(list, index)
@@ -287,43 +287,61 @@ function ClickHandle:remove()
     end
 end
 
+--- Calls fn each time one of a widget's Blueprint events runs, such as "BP_OnHovered" on a button of a screen opened
+--- with Ui.push. The widget's Blueprint must have the event in its graph: UE4SS sees an event only where a Blueprint
+--- handles it.
+---@param widget any A widget whose class is a Blueprint.
+---@param event string The event's function name, such as "BP_OnClicked".
+---@param fn fun(widget: any)
+---@return SG.WidgetEventHandle? handle
+---@return string? err
+function Ui.on(widget, event, fn)
+    arguments.check("sg.ui.on", "event", event, "string")
+    arguments.check("sg.ui.on", "fn", fn, "function")
+    if not util.valid(widget) then
+        error("sg.ui.on: widget must be a live widget", 2)
+    end
+    local class_path = event_class(widget, event)
+    if not class_path then
+        return nil,
+            string.format(
+                "%s has no %s event in its graph or its parents', so it can't be watched",
+                tostring(util.name(widget:GetClass())),
+                event
+            )
+    end
+    local hook_path = class_path .. ":" .. event
+    if not event_hooks[hook_path] then
+        event_hooks[hook_path] = require("sgmod.hooks").blueprint(hook_path, {
+            after = function(context)
+                local source = context:get()
+                for _, handler in ipairs(event_handlers[event .. "@" .. tostring(util.address(source))] or {}) do
+                    handler.fn(source)
+                end
+            end,
+        })
+    end
+    local key = event .. "@" .. tostring(util.address(widget) or "none")
+    local handle = setmetatable({ active = true, key = key, fn = fn }, WidgetEventHandle)
+    local list = event_handlers[key] or {}
+    event_handlers[key] = list
+    list[#list + 1] = handle
+    return handle
+end
+
 --- Calls fn each time the player clicks a button on a screen, such as one opened with Ui.push.
 --- The button's Blueprint must have the event On Clicked (BP_OnClicked) in its graph, which the game's own button
---- Blueprints lack: UE4SS sees a click only where a Blueprint handles it.
+--- Blueprints lack.
 ---@param button any A button widget whose class is a Blueprint.
 ---@param fn fun(button: any)
----@return SG.ClickHandle? handle
+---@return SG.WidgetEventHandle? handle
 ---@return string? err
 function Ui.on_click(button, fn)
     arguments.check("sg.ui.on_click", "fn", fn, "function")
     if not util.valid(button) then
         error("sg.ui.on_click: button must be a live widget", 2)
     end
-    local class_path = click_class(button)
-    if not class_path then
-        return nil,
-            string.format(
-                "%s has no %s event in its graph or its parents', so its clicks can't be watched",
-                tostring(util.name(button:GetClass())),
-                CLICK_EVENT
-            )
-    end
-    if not click_hooks[class_path] then
-        click_hooks[class_path] = require("sgmod.hooks").blueprint(class_path .. ":" .. CLICK_EVENT, {
-            after = function(context)
-                local clicked = context:get()
-                for _, handler in ipairs(click_handlers[util.address(clicked)] or {}) do
-                    handler.fn(clicked)
-                end
-            end,
-        })
-    end
-    local address = util.address(button) or "none"
-    local handle = setmetatable({ active = true, address = address, fn = fn }, ClickHandle)
-    local list = click_handlers[address] or {}
-    click_handlers[address] = list
-    list[#list + 1] = handle
-    return handle
+    return Ui.on(button, CLICK_EVENT, fn)
 end
 
 return Ui

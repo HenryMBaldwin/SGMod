@@ -1551,9 +1551,12 @@ buttons.
 3. Make a widget Blueprint whose parent is `NG_CommonActivatableWidget`, such as
    `W_Picker`. Lay it out with your buttons. A button's label is its
    `ButtonText`, with `Override Button Text` ticked. In the screen's class
-   defaults, set `InputConfig` to `Menu`, which gives it the cursor and the
-   confirm and back inputs.
-4. Run `sgmod pak`.
+   defaults, set `InputConfig` to `Menu`, `GameMouseCaptureMode` to `No Capture`
+   and tick `Is Back Handler`. The game's own menus have these. They give the
+   screen the cursor and let the back input close it.
+4. Override the function Get Desired Focus Target and return the widget a
+   controller starts on. Without it a controller can't move around the screen.
+5. Run `sgmod pak`.
 
 ```lua
 local screen = assert(sg.ui.push("/Game/Mods/MyMod/W_Picker.W_Picker_C"))
@@ -1569,6 +1572,11 @@ variable is a field of it, such as `screen.Option1`. `sg.ui.on_click` returns a
 handle whose `remove()` stops the calls, or nil and a reason when the button's
 Blueprint has no click event. `sg.ui.close` closes the screen.
 
+`sg.ui.on(widget, "BP_OnHovered", fn)` hears any other event of a widget in the
+same way, such as a button's `BP_OnHovered`, `BP_OnUnhovered`,
+`BP_OnFocusReceived` and `BP_OnFocusLost`, to show which button a mouse or
+controller is on. The widget's Blueprint needs that event in its graph too.
+
 For a list whose length you don't know ahead of time, make a widget Blueprint
 for one row and add rows to a panel of the screen:
 
@@ -1580,6 +1588,19 @@ screen.Rows:AddChild(row)
 The game keeps a closed screen and hands it back the next time you open it, so
 call `screen.Rows:ClearChildren()` before you fill it. Set a row button's label
 with `row.Button:UpdateButtonText(FText("Dream"))` after the row is added.
+
+When the widget a controller starts on is one of those rows, return a widget
+variable from Get Desired Focus Target and set it once the rows are added:
+`screen.FocusTarget = row`.
+
+A script that builds the screen in the editor has the kit's
+`unreal.SGModKitLibrary.add_event(blueprint, "BP_OnClicked")` for the events and
+`set_focus_target(blueprint, "FocusTarget")` for the focus function.
+
+The game's screens are drawn from its own textures, such as the frame and
+backdrop of the callings screen. To use one, put a texture or material of any
+content at the same path in your project and point your widget at it. It is not
+packed, and the game's is drawn in its place.
 
 To open a screen when the player takes an item, such as a calling in the hub or
 a blessing at a statue, open it from `item_equipped`.

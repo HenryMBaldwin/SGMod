@@ -235,6 +235,17 @@ return {
             stub.call_hook(event, nil, stub.param(first))
             assert(#clicks == 1)
 
+            local hover = class_path .. ":BP_OnHovered"
+            stub.loaded_functions[hover] = true
+            stub.objects[hover] = stub.object("BP_OnHovered", "Function")
+            local hovers = 0
+            assert(ui.on(first, "BP_OnHovered", function()
+                hovers = hovers + 1
+            end))
+            stub.call_hook(hover, nil, stub.param(first))
+            stub.call_hook(event, nil, stub.param(first))
+            assert(hovers == 1 and #clicks == 1)
+
             local plain = button("Plain", "/Game/UI/EscapeMenu/W_MenuButton_Base.W_MenuButton_Base_C")
             local none, err = ui.on_click(plain, function() end)
             assert(none == nil and tostring(err):find("has no BP_OnClicked event in its graph", 1, true), tostring(err))
