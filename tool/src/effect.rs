@@ -907,10 +907,20 @@ pub fn write_container(utoc: &Path, assets: &[(String, Asset)]) -> Result<()> {
         converted.write(&mut writer)?;
     }
     writer.finalize()?;
-    let pak = std::fs::File::create(utoc.with_extension("pak"))?;
+    write_empty_pak(&utoc.with_extension("pak"))
+}
+
+/// Writes the pak with no files that the game needs beside a container to mount it.
+///
+/// # Errors
+///
+/// Fails when the file cannot be written.
+pub fn write_empty_pak(pak: &Path) -> Result<()> {
+    let file =
+        std::fs::File::create(pak).with_context(|| format!("could not write {}", pak.display()))?;
     repak::PakBuilder::new()
         .writer(
-            &mut std::io::BufWriter::new(pak),
+            &mut std::io::BufWriter::new(file),
             repak::Version::V11,
             MOUNT_POINT.to_string(),
             None,

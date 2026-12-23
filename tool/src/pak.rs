@@ -284,10 +284,7 @@ pub fn build(project: &Project, engine: &Engine, mut report: impl FnMut(&str)) -
                 .with_context(|| format!("could not replace {}", pak.display()))?;
         }
     }
-    let mut pak = Command::new(engine.binary(host::UNREAL_PAK));
-    pak.arg(&paks[0])
-        .arg(format!("-create={}", response.display()));
-    run(pak, &logs.join("pak.log"), "writing the pak")?;
+    crate::effect::write_empty_pak(&paks[0])?;
 
     let commands = logs.join("iostore-commands.txt");
     std::fs::write(

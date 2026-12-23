@@ -88,10 +88,10 @@ local function pick(name, ids, done)
     end
     for position = 0, screen.Options:GetChildrenCount() - 1 do
         local row = screen.Options:GetChildAt(position)
-        local label = row.Button.ButtonRichText:GetText():ToString()
+        local label = row.Name:GetText():ToString()
         local id = by_name[label] or label
         listed[#listed + 1] = id
-        local chosen = row.Icon:GetRenderOpacity() > 0.5
+        local chosen = row.Content:GetRenderOpacity() > 0.5
         if chosen then
             before[#before + 1] = id
         end
