@@ -148,6 +148,22 @@ return {
     },
 
     {
+        "item_equipped fires for a calling taken on the hub's callings screen, and not when one is put down",
+        function(stub)
+            enable_blueprint_hooks(stub)
+            local events = require("sgmod").events
+            local item = seed(stub)
+            local local_state = add_player_and_catalog(stub, { item })
+            local calls, handler = recorder()
+            events.on("item_equipped", handler)
+            local equip = paths.functions.equip_default_calling
+            stub.call_hook(equip, nil, stub.param(local_state), stub.param(item), stub.param(1))
+            stub.call_hook(equip, nil, stub.param(local_state), stub.param(nil), stub.param(1))
+            assert(#calls == 1 and calls[1].object == item and calls[1].is_local == true)
+        end,
+    },
+
+    {
         "enemy_died fires once when an enemy starts to die, and not for a player",
         function(stub)
             enable_blueprint_hooks(stub)

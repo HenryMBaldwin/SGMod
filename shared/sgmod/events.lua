@@ -162,20 +162,25 @@ local DEFINITIONS = {
 
     item_equipped = {
         start = function(fire)
-            local hook = require("sgmod.hooks").native(game_paths.functions.equip_item, {
-                after = function(context, item_param, level_param)
-                    local player_state = context:get()
-                    local object = util.unwrap(item_param)
-                    fire({
-                        player_state = player_state,
-                        object = object,
-                        item = items.from_object(object),
-                        level = util.unwrap(level_param),
-                        is_local = same_object(player_state, require("sgmod.player").state()),
-                    })
-                end,
-            })
-            return hook.reason
+            local function equipped(context, item_param, level_param)
+                local player_state = context:get()
+                local object = util.unwrap(item_param)
+                if not util.valid(object) then
+                    return
+                end
+                fire({
+                    player_state = player_state,
+                    object = object,
+                    item = items.from_object(object),
+                    level = util.unwrap(level_param),
+                    is_local = same_object(player_state, require("sgmod.player").state()),
+                })
+            end
+            local hooks = require("sgmod.hooks")
+            local item_hook = hooks.native(game_paths.functions.equip_item, { after = equipped })
+            -- The hub's callings screen equips through this function, with no item when a calling is put down.
+            local calling_hook = hooks.native(game_paths.functions.equip_default_calling, { after = equipped })
+            return item_hook.reason or calling_hook.reason
         end,
     },
 
