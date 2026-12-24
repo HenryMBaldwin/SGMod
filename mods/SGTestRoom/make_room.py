@@ -1,18 +1,40 @@
 import unreal
 
 FOLDER = "/Game/Mods/SGTestRoom"
-MATERIAL_FOLDER = "/Game/Characters/Enemies/Majin/BerserkerBoss/Materials"
-MATERIAL_NAME = "MI_BerserkerBoss_Armor"
+PARENT_MATERIAL = "/Engine/BasicShapes/BasicShapeMaterial"
+WALL_GREY = 0.28
+FLOOR_GREY = 0.2
+ROUGHNESS = 0.9
 PORTAL_CLASS = "/Game/Blueprints/Portal/BP_Portal_EndOfLevel.BP_Portal_EndOfLevel_C"
 SIZE = 6000.0
 WALL = 800.0
+# Lux; with EXPOSURE_BIAS 0 a luminance of about 1 cd/m2 is white.
+SUN_LUX = 1.5
+FILL_LUX = 1.0
+FILL_PITCH = -20
+EXPOSURE_BIAS = 0.8
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 editor_assets = unreal.EditorAssetLibrary
-material = tools.create_asset(MATERIAL_NAME, MATERIAL_FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-editor_assets.save_loaded_asset(material)
+materials = unreal.MaterialEditingLibrary
+if editor_assets.does_directory_exist(FOLDER):
+    editor_assets.delete_directory(FOLDER)
+
+
+def grey(name, value):
+    instance = tools.create_asset(name, FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    materials.set_material_instance_parent(instance, unreal.load_asset(PARENT_MATERIAL))
+    materials.set_material_instance_vector_parameter_value(instance, "Color", unreal.LinearColor(value, value, value, 1))
+    materials.set_material_instance_scalar_parameter_value(instance, "Roughness", ROUGHNESS)
+    materials.update_material_instance(instance)
+    editor_assets.save_loaded_asset(instance)
+    return instance
+
+
+wall_material = grey("MI_Wall", WALL_GREY)
+floor_material = grey("MI_Floor", FLOOR_GREY)
 box = editor_assets.duplicate_asset("/Engine/BasicShapes/Cube", FOLDER + "/SM_Box")
-box.set_material(0, material)
+box.set_material(0, wall_material)
 editor_assets.save_loaded_asset(box)
 
 # A plain actor with a mesh, for probes that need an actor class from a mod's pak.
@@ -38,21 +60,36 @@ def slab(name, location, scale):
     return actor
 
 half = SIZE / 2
-slab("Floor", (0, 0, -50), (SIZE / 100, SIZE / 100, 1))
+slab("Floor", (0, 0, -50), (SIZE / 100, SIZE / 100, 1)).static_mesh_component.set_material(0, floor_material)
 slab("WallNorth", (half, 0, WALL / 2), (1, SIZE / 100, WALL / 100))
 slab("WallSouth", (-half, 0, WALL / 2), (1, SIZE / 100, WALL / 100))
 slab("WallEast", (0, half, WALL / 2), (SIZE / 100, 1, WALL / 100))
 slab("WallWest", (0, -half, WALL / 2), (SIZE / 100, 1, WALL / 100))
 
 sun = actors.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), unreal.Rotator(0, -60, 30))
+sun.set_actor_label("Sun")
 sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-sun.light_component.set_intensity(2.0)
-for index, (x, y) in enumerate(((-1500, -1500), (1500, -1500), (-1500, 1500), (1500, 1500), (0, 0))):
-    lamp = actors.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x, y, 600))
-    lamp.set_actor_label("Lamp%d" % index)
-    lamp.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    lamp.light_component.set_intensity(2500.0)
-    lamp.light_component.set_attenuation_radius(4000.0)
+sun.light_component.set_intensity(SUN_LUX)
+for index, yaw in enumerate((45, 135, 225, 315)):
+    fill = actors.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), unreal.Rotator(0, FILL_PITCH, yaw))
+    fill.set_actor_label("Fill%d" % index)
+    fill.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    fill.light_component.set_intensity(FILL_LUX)
+    fill.light_component.set_cast_shadows(False)
+
+exposure = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+exposure.set_actor_label("Exposure")
+exposure.set_editor_property("unbound", True)
+exposure.set_editor_property("priority", 100.0)
+settings = exposure.get_editor_property("settings")
+for name, value in (
+    ("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL),
+    ("auto_exposure_apply_physical_camera_exposure", False),
+    ("auto_exposure_bias", EXPOSURE_BIAS),
+):
+    settings.set_editor_property("override_" + name, True)
+    settings.set_editor_property(name, value)
+exposure.set_editor_property("settings", settings)
 
 start_class = unreal.PlayerStart
 for index in range(4):
