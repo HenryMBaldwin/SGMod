@@ -423,45 +423,146 @@ local function statue()
                         )
                     )
                     screenshot()
-                    sg.timer.after(2000, finish)
+                    local restriction = crucible("blessing", "EarthlyRestriction")
+                    local held_card
+                    for _, card in ipairs(util.list(screen.BlessingWidgetArray)) do
+                        if util.valid(card.Item) and util.address(card.Item) == util.address(restriction.object) then
+                            held_card = card
+                        end
+                    end
+                    if not held_card then
+                        step("Earthly Restriction's card", "not offered")
+                        sg.timer.after(2000, finish)
+                        return
+                    end
+                    local function after_choosing()
+                        sg.timer.after(3000, function()
+                            step(
+                                "after choosing",
+                                string.format(
+                                    "blessing held %s; picker open %s",
+                                    tostring(sg.player.has(restriction)),
+                                    tostring(open_picker() ~= nil)
+                                )
+                            )
+                            finish()
+                        end)
+                    end
+                    local function after_backing_out()
+                        step(
+                            "after backing out",
+                            string.format(
+                                "choice screen active %s; blessing held %s",
+                                tostring(screen:IsActivated()),
+                                tostring(sg.player.has(restriction))
+                            )
+                        )
+                        held_card:BP_OnClicked()
+                        sg.timer.after(SETTLE_MS, function()
+                            pick("picker: Earthly Restriction", { "heretic", "tree", "dream" }, after_choosing)
+                        end)
+                    end
+                    sg.timer.after(2000, function()
+                        held_card:BP_OnClicked()
+                        sg.timer.after(SETTLE_MS, function()
+                            step("picker open when Earthly Restriction is clicked", tostring(open_picker() ~= nil))
+                            pick("picker: Earthly Restriction, backed out of", {}, after_backing_out)
+                        end)
+                    end)
                 end)
             end)
         end)
     end)
 end
 
+-- Screenshots each deity's statue up close, one after another.
+local function gallery()
+    local ids = { "dream", "heretic", "keeper", "matriarch", "reflection", "tree", CRUCIBLE .. "_Crucible" }
+    local at = pawn():K2_GetActorLocation()
+    pawn():K2_SetActorRotation({ Pitch = 0, Yaw = 180, Roll = 0 }, true)
+    sg.player.controller():SetControlRotation({ Pitch = mod.config.pitch or 0, Yaw = 180, Roll = 0 })
+    pawn():SetActorHiddenInGame(true)
+    local seen
+    sg.events.on("statue_setup", function(event)
+        seen = event.statue
+    end)
+    local function show(index)
+        if index > #ids then
+            return finish()
+        end
+        only_deity = ids[index]
+        local distance = mod.config.distance or 420
+        local group = pawn()
+            :GetWorld()
+            :SpawnActor(sg.assets.load(STATUES), { X = at.X - distance, Y = at.Y, Z = at.Z }, {})
+        sg.timer.after(SETTLE_MS * 3, function()
+            step("statue " .. ids[index], tostring(seen and util.name(seen)))
+            screenshot(false)
+            sg.timer.after(1500, function()
+                if util.valid(seen) then
+                    seen:K2_DestroyActor()
+                end
+                group:K2_DestroyActor()
+                show(index + 1)
+            end)
+        end)
+    end
+    show(1)
+end
+
 -- Takes Trinitarian with the game's callings screen open, chooses deities on the picker and records what is left open.
 local function hub()
     step("map", sg.player.map())
     local callings = sg.ui.push("/Game/UI/Callings/W_CallingsView.W_CallingsView_C") --[[@as any]]
+    local calling = crucible("calling", "Trinitarian")
+    local chosen = { "heretic", "matriarch", "reflection" }
+    local function select_trinitarian(then_do)
+        callings.Callings:BP_SetSelectedItem(calling.object)
+        sg.timer.after(SETTLE_MS, then_do)
+    end
+    local function closed_screen()
+        sg.ui.close(callings)
+        state():EquipDefaultCalling(calling.object, 1)
+        sg.timer.after(SETTLE_MS, function()
+            step("picker open when taken with the callings screen closed", tostring(open_picker() ~= nil))
+            finish()
+        end)
+    end
+    local function again()
+        callings.Callings:BP_ClearSelection()
+        select_trinitarian(function()
+            pick("picker: Trinitarian, taken again", chosen, closed_screen)
+        end)
+    end
+    local function choose()
+        select_trinitarian(function()
+            pick("picker: Trinitarian", chosen, function()
+                step("callings screen still open", tostring(callings:IsActivated()))
+                again()
+            end)
+        end)
+    end
     sg.timer.after(3000, function()
         local names = {}
         for index, object in ipairs(util.list(callings.Callings:GetListItems())) do
             names[index] = util.unwrap(object).ItemName:ToString()
         end
         step("callings the game's screen lists", #names .. ": " .. table.concat(names, ", "))
-        local calling = crucible("calling", "Trinitarian")
         callings.Callings:BP_ClearSelection()
-        callings.Callings:BP_SetSelectedItem(calling.object)
-        sg.timer.after(SETTLE_MS, function()
+        select_trinitarian(function()
             step("picker open after Trinitarian is taken", tostring(open_picker() ~= nil))
-            pick("picker: Trinitarian", { "heretic", "matriarch", "reflection" }, function()
-                step("callings screen still open", tostring(callings:IsActivated()))
-                callings.Callings:BP_ClearSelection()
-                callings.Callings:BP_SetSelectedItem(calling.object)
-                sg.timer.after(SETTLE_MS, function()
-                    pick("picker: Trinitarian, taken again", { "heretic", "matriarch", "reflection" }, function()
-                        sg.ui.close(callings)
-                        state():EquipDefaultCalling(calling.object, 1)
-                        sg.timer.after(SETTLE_MS, function()
-                            step(
-                                "picker open when taken with the callings screen closed",
-                                tostring(open_picker() ~= nil)
-                            )
-                            finish()
-                        end)
-                    end)
-                end)
+            pick("picker: Trinitarian, backed out of", {}, function()
+                local selected = callings.Callings:BP_GetSelectedItem()
+                step(
+                    "after backing out",
+                    string.format(
+                        "callings screen active %s; selected %s; Trinitarian held %s",
+                        tostring(callings:IsActivated()),
+                        util.valid(selected) and util.unwrap(selected).ItemName:ToString() or "none",
+                        tostring(sg.player.has(calling))
+                    )
+                )
+                choose()
             end)
         end)
     end)
@@ -523,7 +624,8 @@ sg.events.on("map_loaded", function()
     end
     if loads == 2 then
         sg.timer.after(ROOM_READY_MS, function()
-            local ok, err = pcall(mod.config.mode == "statue" and statue or probe)
+            local ok, err =
+                pcall(mod.config.mode == "gallery" and gallery or mod.config.mode == "statue" and statue or probe)
             if not ok then
                 step("probe", "error: " .. tostring(err))
                 finish()
